@@ -7,7 +7,7 @@ namespace AstroScout
     public static class Sfx
     {
         const int SR = 22050;
-        static AudioSource one, jetSrc, ambSrc;
+        static AudioSource one, jetSrc, ambSrc, musSrc;
         static AudioClip click, scan, found, jump, land, warn, beep, refill, radio, launch, whoosh, jetLoop, windLoop, humLoop, step;
         public static bool On = true;
 
@@ -60,6 +60,62 @@ namespace AstroScout
             windLoop = MakeLoop("wind", 4.0f, t => { lp += (n() - lp) * 0.012f; return lp * 3.2f * (0.6f + 0.4f * Mathf.Sin(t * Mathf.PI * 2f / 4f)); });
             humLoop = MakeLoop("hum", 2.0f, t => (Mathf.Sin(t * 2f * Mathf.PI * 55f) * 0.5f + Mathf.Sin(t * 2f * Mathf.PI * 82.5f) * 0.3f + Mathf.Sin(t * 2f * Mathf.PI * 110f) * 0.15f) * 0.5f);
             jetSrc.clip = jetLoop;
+
+            musSrc = host.AddComponent<AudioSource>(); musSrc.playOnAwake = false; musSrc.loop = true; musSrc.volume = 0f;
+            musSrc.clip = MakeMusic();
+            host.AddComponent<MusicTick>();
+        }
+
+        // ---------------------------------------------------------- music
+        const float MusicVol = 0.2f, MusicDuckVol = 0.06f;   // ducked while a discovery card (and its explainer) is open
+
+        // One calm 16 s loop: Am - F - C - G, a soft pad under a slow plucked arpeggio.
+        // It loops with no click: the pad fades to zero at every bar line and note tails wrap around the end.
+        static AudioClip MakeMusic()
+        {
+            const float bar = 4f, step = 0.5f, len = 16f;
+            float[][] chords =
+            {
+                new[] { 220f, 261.63f, 329.63f },      // Am
+                new[] { 174.61f, 220f, 261.63f },      // F
+                new[] { 196f, 261.63f, 329.63f },      // C
+                new[] { 196f, 246.94f, 293.66f },      // G
+            };
+            int[] arp = { 0, 1, 2, 1, 0, 2, 1, 2 };
+            int steps = (int)(len / step), count = (int)(len * SR);
+            var d = new float[count];
+            const float tau = 2f * Mathf.PI;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SR;
+                var ch = chords[(int)(t / bar) % 4];
+                float e = Mathf.Sin(Mathf.PI * (t % bar) / bar); e *= e;
+                float v = (Mathf.Sin(tau * ch[0] * 0.5f * t) + 0.6f * Mathf.Sin(tau * ch[1] * t) + 0.5f * Mathf.Sin(tau * ch[2] * t)) * e * 0.1f;
+                int k = (int)(t / step);
+                for (int j = 0; j < 5; j++)   // the last five notes are still ringing
+                {
+                    int n = ((k - j) % steps + steps) % steps;
+                    float dt = t - (k - j) * step;
+                    float f = chords[n / 8 % 4][arp[n % 8]] * 2f;
+                    v += (Mathf.Sin(tau * f * dt) + 0.25f * Mathf.Sin(tau * 2f * f * dt)) * Mathf.Exp(-dt * 3f) * Mathf.Min(1f, dt * 200f) * 0.16f;
+                }
+                d[i] = Mathf.Clamp(v, -1f, 1f);
+            }
+            var c = AudioClip.Create("music", count, 1, SR, false);
+            c.SetData(d, 0);
+            return c;
+        }
+
+        // Follows the sound toggle (Save.Sound -> On) and ducks under cards. Called every frame by MusicTick.
+        public static void TickMusic()
+        {
+            if (musSrc == null) return;
+            var g = Game.I;
+            bool duck = g != null && g.card != null && g.card.IsOpen;
+            float target = !On ? 0f : duck ? MusicDuckVol : MusicVol;
+            musSrc.volume = Mathf.MoveTowards(musSrc.volume, target, Time.unscaledDeltaTime * 0.4f);
+            if (On && !musSrc.isPlaying) musSrc.Play();
+            else if (!On && musSrc.volume <= 0f && musSrc.isPlaying) musSrc.Pause();
         }
 
         static float Env(float t, float a, float len)
@@ -145,4 +201,6 @@ namespace AstroScout
             if (!on) { if (jetSrc != null) jetSrc.Stop(); if (ambSrc != null) ambSrc.Stop(); }
         }
     }
+
+    class MusicTick : MonoBehaviour { void Update() { Sfx.TickMusic(); } }
 }

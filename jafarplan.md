@@ -53,9 +53,9 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 
 ## Step 4: Sound (`Core/Sfx.cs`)
 
-- [ ] Add one light music loop. Make it procedural like the existing SFX, or use one CC0 track in `Resources`. It follows the existing sound on/off toggle (`Save.Sound`).
-- [ ] Lower the music while a card or explainer is open.
-- [ ] Check that `StopJet` runs on pause, cards and menus.
+- [x] Add one light music loop. Make it procedural like the existing SFX, or use one CC0 track in `Resources`. It follows the existing sound on/off toggle (`Save.Sound`).
+- [x] Lower the music while a card or explainer is open.
+- [x] Check that `StopJet` runs on pause, cards and menus.
 
 ## Step 5: Touch controls (`UI/Controls.cs`)
 
