@@ -59,10 +59,11 @@ namespace AstroScout
             }
             transform.position = Vector3.SmoothDamp(transform.position, goal, ref smoothVel, scanning ? 0.35f : 0.45f, 25f, dt);
 
-            Vector3 look = lookTarget != null ? lookTarget.position : (scanning ? scanTarget : camPos);
-            Vector3 dir = look - transform.position; dir.y *= 0.4f;
+            // Bip always looks at the player (the camera), even while scanning: the scan beam aims on its own.
+            // lookTarget (nearest discovery) is no longer used for facing; the compass shows the way.
+            Vector3 dir = camPos - transform.position; dir.y *= 0.8f;
             if (dir.sqrMagnitude > 0.01f)
-                shell.rotation = Quaternion.Slerp(shell.rotation, Quaternion.LookRotation(dir), dt * 4f);
+                shell.rotation = Quaternion.Slerp(shell.rotation, Quaternion.LookRotation(dir), dt * 6f);
             shell.localPosition = new Vector3(0, Mathf.Sin(t * 2.3f) * 0.04f, 0);
             ringT.localRotation = Quaternion.Euler(Mathf.Sin(t * 1.3f) * 8f, t * 90f, 0);
 

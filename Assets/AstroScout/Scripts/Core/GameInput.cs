@@ -63,7 +63,9 @@ namespace AstroScout
             if (ms != null)
             {
                 float sc = ms.scroll.ReadValue().y;
-                if (Mathf.Abs(sc) > 0.01f) zoom -= Mathf.Clamp(sc, -240f, 240f) / 120f * 0.12f;
+                // Input System 1.20 reports scroll as about ±1 per notch (ScrollDeltaBehavior.UniformAcrossAllPlatforms),
+                // not Windows' ±120: dividing by 120 made each notch zoom ~6 mm.
+                if (Mathf.Abs(sc) > 0.001f) zoom -= Mathf.Clamp(sc, -3f, 3f) * 0.12f;
                 if (ms.rightButton.isPressed) cam += ms.delta.ReadValue() * 0.25f;
             }
             var gp = Gamepad.current;
