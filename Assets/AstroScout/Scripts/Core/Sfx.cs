@@ -8,7 +8,7 @@ namespace AstroScout
     {
         const int SR = 22050;
         static AudioSource one, jetSrc, ambSrc, musSrc, rainSrc;
-        static AudioClip click, scan, found, jump, land, warn, beep, refill, radio, launch, whoosh, jetLoop, windLoop, humLoop, step, rainLoop;
+        static AudioClip click, scan, found, jump, land, warn, beep, refill, radio, launch, whoosh, jetLoop, windLoop, humLoop, step, rainLoop, ping, perfect, tick;
         public static bool On = true;
 
         public static void Init(GameObject host)
@@ -42,6 +42,14 @@ namespace AstroScout
                     s += (Mathf.Sin(st * 2f * Mathf.PI * f) + 0.3f * Mathf.Sin(st * 4f * Mathf.PI * f)) * Mathf.Exp(-st * 3.2f);
                 }
                 return s * 0.18f;
+            });
+            ping = Make("ping", 0.12f, t => Mathf.Sin(t * 2f * Mathf.PI * 1760f) * Env(t, 0.003f, 0.12f) * 0.22f);
+            tick = Make("tick", 0.08f, t => Mathf.Sin(t * 2f * Mathf.PI * (1400f + t * 4000f)) * Env(t, 0.002f, 0.08f) * 0.3f);
+            perfect = Make("perfect", 0.6f, t =>
+            {
+                float a = Mathf.Sin(t * 2f * Mathf.PI * 1046.5f) * Mathf.Exp(-t * 6f);
+                float st = t - 0.09f; float b = st > 0f ? Mathf.Sin(st * 2f * Mathf.PI * 1568f) * Mathf.Exp(-st * 5f) : 0f;
+                return (a + b) * 0.22f;
             });
             float lp = 0f;
             jump = Make("jump", 0.35f, t => { lp += (n() - lp) * 0.08f; return (lp * 2.2f + Mathf.Sin(t * 2f * Mathf.PI * (180f + t * 500f)) * 0.3f) * Env(t, 0.02f, 0.35f) * 0.5f; });
@@ -184,6 +192,10 @@ namespace AstroScout
         public static void Beep() { Play(beep, 0.7f, UnityEngine.Random.Range(0.92f, 1.1f)); }
         public static void Scan() { Play(scan, 0.8f); }
         public static void Found() { Play(found, 0.9f); }
+        public static void Found(float pitch) { Play(found, 0.9f, pitch); }
+        public static void Ping(float vol = 0.5f) { Play(ping, vol); }
+        public static void Perfect() { Play(perfect, 0.8f); }
+        public static void Tick() { Play(tick, 0.5f, UnityEngine.Random.Range(0.95f, 1.08f)); }
         public static void Jump() { Play(jump, 0.5f); }
         public static void Land(float k) { Play(land, Mathf.Clamp01(k) * 0.8f); }
         public static void Step() { Play(step, 0.25f, UnityEngine.Random.Range(0.85f, 1.15f)); }

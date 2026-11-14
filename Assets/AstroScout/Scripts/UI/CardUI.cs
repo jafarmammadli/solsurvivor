@@ -153,8 +153,53 @@ namespace AstroScout
             cg.alpha = a;
         }
 
+        // Step captions: explainers call Step(0..2) at their beats; the card lights the matching chip.
+        public static System.Action<int> OnStep;
+        public static void Step(int i) { if (OnStep != null) OnStep(i); }
+
+        // One tap of interaction: a pulsing chip, then wait for a tap on the stage (or Space), or give up after
+        // a few seconds so the loop never stalls in a demo.
+        public static bool Tapped;
+        public static IEnumerator WaitTap(Vector2 pos, float timeout = 3.5f)
+        {
+            Text t;
+            var chip = UI.Pill(Root, "Tap", Loc.T("tap"), Theme.Primary, Theme.Ink, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, 64, 0, out t, 34);
+            Tapped = false;
+            float time = 0f;
+            while (!Tapped && time < timeout && chip != null)
+            {
+                if (GameInput.JumpDown) Tapped = true;
+                time += Time.unscaledDeltaTime;
+                chip.transform.localScale = Vector3.one * (1f + Mathf.PingPong(time * 3f, 1f) * 0.18f);
+                yield return null;
+            }
+            if (chip != null) Object.Destroy(chip.gameObject);
+            Sfx.Click();
+        }
+
+        // Fading ghost copies behind a moving image (radio pulses, drops, pebbles).
+        public static IEnumerator Trail(Image src, float dur, float every = 0.05f)
+        {
+            float t = 0f, next = 0f;
+            while (t < dur && src != null)
+            {
+                if (t >= next)
+                {
+                    next += every;
+                    var g = UI.Img(src.transform.parent, "Ghost", src.sprite, Gfx.A(src.color, src.color.a * 0.5f), new Vector2(0.5f, 0.5f), src.rectTransform.anchoredPosition, src.rectTransform.sizeDelta * 0.8f);
+                    g.transform.SetSiblingIndex(src.transform.GetSiblingIndex());
+                    H.StartCoroutine(Fade(g, 0f, 0.4f));
+                    H.StartCoroutine(Scale(g.transform, 0.3f, 0.4f));
+                }
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+        public static MonoBehaviour H;   // the card's coroutine host (set by CardUI)
+
         public static void Clear()
         {
+            Step(-1);
             if (Root == null) return;
             for (int i = Root.childCount - 1; i >= 0; i--) Object.Destroy(Root.GetChild(i).gameObject);
         }
@@ -169,6 +214,7 @@ namespace AstroScout
         RectTransform root, panel, stageContent, stage;
         Text tag, title, body, dataLbl, dataVal, source, badge; RectTransform bodyBox; float bodyX;
         Image tagImg, dataImg, badgeImg;
+        RectTransform shine; readonly Image[] stepImg = new Image[3]; readonly Text[] stepTxt = new Text[3];
         Button cont, replay;
         AnimHost host;
         System.Action onClose;
@@ -185,11 +231,37 @@ namespace AstroScout
             var p = UI.Surface(root, "Panel", PanelStyle.Card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PW, PH), null, Theme.Radius, true);
             panel = (RectTransform)p.transform;
 
-            var st = UI.Surface(panel, "Stage", PanelStyle.Inset, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 0), new Vector2(800, 812), Theme.Stage, Theme.RadiusSm);
+            var st = UI.Surface(panel, "Stage", PanelStyle.Inset, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 34), new Vector2(800, 740), Theme.Stage, Theme.RadiusSm, true);
             stage = (RectTransform)st.transform;
             stage.gameObject.AddComponent<RectMask2D>();
+            var tapBtn = stage.gameObject.AddComponent<Button>(); tapBtn.transition = Selectable.Transition.None;
+            var nav = tapBtn.navigation; nav.mode = Navigation.Mode.None; tapBtn.navigation = nav;
+            tapBtn.onClick.AddListener(() => A2.Tapped = true);
+            // twinkling stars behind every explainer (not cleared with the animation)
+            var sky = UI.Fill(stage, "Stars");
+            var rnd = new System.Random(3);
+            for (int i = 0; i < 46; i++)
+            {
+                var d = UI.Img(sky, "Star", UI.Soft, Gfx.A(Theme.Text, 0.6f), new Vector2(0.5f, 0.5f), new Vector2((float)rnd.NextDouble() * 780f - 390f, (float)rnd.NextDouble() * 720f - 360f), Vector2.one * (4f + (float)rnd.NextDouble() * 9f));
+                var tw = d.gameObject.AddComponent<Twinkle>(); tw.phase = (float)rnd.NextDouble() * 6.28f; tw.speed = 0.8f + (float)rnd.NextDouble() * 2.2f;
+            }
             stageContent = UI.Box(stage, "Content", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 720));
             host = stage.gameObject.AddComponent<AnimHost>();
+
+            // step chips under the stage: 1 · 2 · 3, lit by the explainer as it plays
+            for (int i = 0; i < 3; i++)
+            {
+                stepImg[i] = UI.Pill(panel, "Step", "", Theme.PanelLo, Theme.TextDim, new Vector2(0, 0), new Vector2(0.5f, 0.5f), new Vector2(34 + 134 + i * 266, 54), 54, 254, out stepTxt[i], 22);
+                stepTxt[i].horizontalOverflow = HorizontalWrapMode.Wrap; stepTxt[i].resizeTextForBestFit = true; stepTxt[i].resizeTextMinSize = 14; stepTxt[i].resizeTextMaxSize = 22;
+                stepImg[i].gameObject.AddComponent<PopIn>().from = 1.3f;
+            }
+            A2.OnStep = LightStep;
+
+            // one shine sweep across the card when it lands
+            var sm = UI.Fill(panel, "Shine mask"); sm.gameObject.AddComponent<RectMask2D>();
+            var sh = UI.Img(sm, "Shine", UI.WhiteSprite, Gfx.A(Theme.Paper, 0.22f), new Vector2(0.5f, 0.5f), new Vector2(-1200, 0), new Vector2(140, 1400));
+            sh.rectTransform.localRotation = Quaternion.Euler(0, 0, -18f);
+            shine = sh.rectTransform;
 
             var tl = new Vector2(0, 1);
             tagImg = UI.Pill(panel, "Tag", "", Theme.Brand, Theme.Ink, tl, new Vector2(0, 0.5f), new Vector2(X0, -64), 48, 0, out tag, 22);
@@ -218,7 +290,9 @@ namespace AstroScout
             root.gameObject.SetActive(false);
         }
 
-        public void Show(WorldDef w, DiscoveryDef d, int idx, bool fresh, System.Action closed)
+        public void Show(WorldDef w, DiscoveryDef d, int idx, bool fresh, System.Action closed) { Show(w, d, idx, fresh, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), closed); }
+
+        public void Show(WorldDef w, DiscoveryDef d, int idx, bool fresh, Vector2 fromScreen, System.Action closed)
         {
             wdef = w; ddef = d; index = idx; isNew = fresh; onClose = closed;
             root.gameObject.SetActive(true);
@@ -226,8 +300,75 @@ namespace AstroScout
             Fit();
             Relabel();
             Replay();
-            host.StartCoroutine(Pop());
+            Vector2 lp;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, fromScreen, null, out lp);
+            intro = host.StartCoroutine(Intro(lp));
             UI.Focus(cont);
+        }
+
+        Coroutine intro;
+
+        // the card flies out of the found site, a shine sweeps across, NEW slams on, the real number counts up
+        IEnumerator Intro(Vector2 from)
+        {
+            float target = Mathf.Min(1f, (UI.Size.x - 60f) / 1660f);
+            Sfx.Whoosh();
+            badgeImg.transform.localScale = Vector3.zero;
+            shine.anchoredPosition = new Vector2(-1200, 0);
+            string full = dataVal.text;
+            var num = System.Text.RegularExpressions.Regex.Match(full, @"\d[\d,]*(\.\d+)?");
+            float value = 0f; int dec = num.Groups[1].Success ? num.Groups[1].Value.Length - 1 : 0; bool commas = num.Value.Contains(",");
+            bool count = num.Success && float.TryParse(num.Value.Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) && value > 0f && !(num.Value.Length == 4 && num.Index > 0 && value > 1900f);
+            if (count) dataVal.text = full.Substring(0, num.Index) + Format(0f, dec, commas) + full.Substring(num.Index + num.Length);
+            yield return A2.Tween(0.45f, k =>
+            {
+                panel.anchoredPosition = Vector2.LerpUnclamped(from, Vector2.zero, k);
+                panel.localScale = Vector3.one * Mathf.LerpUnclamped(target * 0.08f, target, k);
+            }, Ease.Back);
+            panel.anchoredPosition = Vector2.zero; panel.localScale = Vector3.one * target;
+            host.StartCoroutine(A2.Tween(0.6f, k => shine.anchoredPosition = new Vector2(Mathf.Lerp(-1200f, 1200f, k), 0), Ease.InOut));
+            if (isNew)
+            {
+                Sfx.Land(0.5f);
+                host.StartCoroutine(A2.Tween(0.3f, k => badgeImg.transform.localScale = Vector3.one * Mathf.LerpUnclamped(2.2f, 1f, k), Ease.Back));
+            }
+            else badgeImg.transform.localScale = Vector3.one;
+            if (count)
+            {
+                yield return A2.Tween(0.9f, k =>
+                {
+                    dataVal.text = full.Substring(0, num.Index) + Format(value * k, dec, commas) + full.Substring(num.Index + num.Length);
+                }, Ease.Out);
+                dataVal.text = full;
+                Sfx.Tick();
+                yield return A2.Tween(0.25f, k => dataImg.transform.localScale = Vector3.one * Mathf.LerpUnclamped(1.1f, 1f, k), Ease.Back);
+            }
+        }
+
+        static string Format(float v, int dec, bool commas)
+        {
+            return v.ToString((commas ? "N" : "F") + dec, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        void LightStep(int i)
+        {
+            if (ddef == null) return;
+            bool has = ddef.steps != null && ddef.steps.Length >= 3;
+            if (i < 0)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    stepImg[k].gameObject.SetActive(has);
+                    if (!has) continue;
+                    stepImg[k].color = Theme.PanelLo; stepTxt[k].color = Theme.TextDim;
+                    stepTxt[k].text = (k + 1) + "  " + ddef.steps[k];
+                }
+                return;
+            }
+            if (!has || i > 2) return;
+            stepImg[i].color = wdef.accent; stepTxt[i].color = Theme.Ink;
+            stepImg[i].gameObject.SetActive(false); stepImg[i].gameObject.SetActive(true);   // pop
+            Sfx.Tick();
         }
 
         void Fit()
@@ -235,12 +376,6 @@ namespace AstroScout
             float cw = UI.Size.x;
             float s = Mathf.Min(1f, (cw - 60f) / 1660f);
             panel.localScale = Vector3.one * s;
-        }
-
-        IEnumerator Pop()
-        {
-            panel.localScale *= 0.9f; float target = Mathf.Min(1f, (UI.Size.x - 60f) / 1660f);
-            yield return A2.Scale(panel, target, 0.3f, Ease.Back);
         }
 
         public void Relabel()
@@ -264,9 +399,20 @@ namespace AstroScout
         void Replay()
         {
             host.StopAllCoroutines();
-            A2.Root = stageContent;
+            if (intro != null) { FinishIntro(); intro = null; }
+            A2.Root = stageContent; A2.H = host;
             A2.Clear();
             host.StartCoroutine(Explainers.Run(ddef.kind, wdef, host));
+        }
+
+        // Replay pressed mid-intro: jump to the end state
+        void FinishIntro()
+        {
+            float target = Mathf.Min(1f, (UI.Size.x - 60f) / 1660f);
+            panel.anchoredPosition = Vector2.zero; panel.localScale = Vector3.one * target;
+            badgeImg.transform.localScale = Vector3.one; dataImg.transform.localScale = Vector3.one;
+            shine.anchoredPosition = new Vector2(-1200, 0);
+            if (ddef != null) dataVal.text = ddef.data;
         }
 
         public void Close()
@@ -279,5 +425,14 @@ namespace AstroScout
         }
 
         public void Hide() { if (root != null && root.gameObject.activeSelf) { host.StopAllCoroutines(); A2.Clear(); root.gameObject.SetActive(false); onClose = null; } }
+    }
+
+    // A star on the explainer stage that slowly twinkles.
+    public class Twinkle : MonoBehaviour
+    {
+        public float phase, speed = 1f;
+        Image img;
+        void Awake() { img = GetComponent<Image>(); }
+        void Update() { if (img != null) img.color = Gfx.A(img.color, 0.2f + 0.5f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * speed + phase))); }
     }
 }

@@ -27,6 +27,8 @@ namespace AstroScout
         public Vector2 vestPos = new Vector2(5.5f, -5.2f);
         public Pit pit; public Crater psr;
         public Renderer padRing; Material padRingMat;
+        // set by Game each frame: the pad pulses faster while refilling, the shield bubble lights up in a storm
+        public bool refilling; public float shield; float shieldK; Material shieldMat; Transform shieldT;
         public Transform skyRoot, sunDisc;
         Material skyMat; Cubemap reflCube;
         public Billboards bb = new Billboards();
@@ -302,6 +304,10 @@ namespace AstroScout
             dome.position = Ground(domeCenter.x, domeCenter.y) - Vector3.up * 0.3f;
             dome.rotation = Quaternion.Euler(0, -90f, 0);
             blockers.Add(new Blocker { c = domeCenter, r = 4.1f, top = 3.2f });
+            // storm shield over the habitat: hidden until particles hit
+            shieldMat = Gfx.Hologram(Gfx.Hex("#4cc9f0"), 1.6f, 22f);
+            shieldT = Gfx.MeshObj("Shield", MeshKit.Sphere(24, 32), shieldMat, transform, Ground(domeCenter.x, domeCenter.y), new Vector3(11f, 8.6f, 11f), false, false).transform;
+            shieldT.gameObject.SetActive(false);
 
             // the shield vest only matters where radiation is the hazard
             if (!HasVest) return;
@@ -404,6 +410,7 @@ namespace AstroScout
             if (prints != null) prints.Clear();
             if (streaks != null) streaks.Clear();
             dustLvl = 0f; wetK = 0f; ApplyWet();
+            shield = 0f; shieldK = 0f; refilling = false; if (shieldT != null) shieldT.gameObject.SetActive(false);
             if (def.hazard == Hazard.SolarStorm) { stormLvl = 0f; stormFlash = 0f; stormWas = false; ApplySolarStorm(SpaceWeather.Strength, 0f); }
             if (rain != null && rain.raining) rain.SetRain(false);
         }
@@ -684,7 +691,19 @@ namespace AstroScout
                 if (!p.found && p.beam != null)   // gentle pulse, each beam on its own phase
                     Gfx.SetBase(p.beam.sharedMaterial, Gfx.A(def.accent, Models.BeamAlpha + Mathf.Sin(t * 2.2f + p.index) * 0.1f));
             }
-            if (padRingMat != null) Gfx.SetGlow(padRingMat, PadGlow, 1.4f + Mathf.Sin(t * 3f) * 0.6f);
+            if (padRingMat != null) Gfx.SetGlow(padRingMat, PadGlow, refilling ? 2.6f + Mathf.Sin(t * 10f) * 1.2f : 1.4f + Mathf.Sin(t * 3f) * 0.6f);
+            shieldK = Mathf.MoveTowards(shieldK, shield, dt * 1.5f);
+            if (shieldT != null)
+            {
+                shieldT.gameObject.SetActive(shieldK > 0.01f);
+                if (shieldK > 0.01f)
+                {
+                    // flickers as storm particles hit it
+                    float a = shieldK * (0.55f + 0.25f * Mathf.PerlinNoise(t * 6f, 0.3f) + (Random.value < 0.04f ? 0.4f : 0f));
+                    if (shieldMat.HasProperty("_Alpha")) shieldMat.SetFloat("_Alpha", a);
+                    else Gfx.SetBase(shieldMat, Gfx.A(Gfx.Hex("#4cc9f0"), a * 0.6f));
+                }
+            }
             foreach (var d in devils) d.Tick(dt, land);
             foreach (var pl in plumes) pl.Tick(dt);
             if (rain != null) { rain.Tick(dt, land); TickWet(dt); }

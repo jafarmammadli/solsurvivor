@@ -11,7 +11,13 @@ namespace AstroScout
         public const int MaxRescues = 3;
         public bool locked, scanning, inBase, atVest, sheltered, over;
         public Poi candidate; public float scanProgress; Poi scanPoi;
-        public float elapsed, o2Back;   // o2Back: oxygen % per second while running home (HUD uses it for the return warning)
+        public float elapsed, o2Back;
+        // score: points per find (x combo for quick finds in a row), bonuses for perfect scans, storms, goals
+        public int score, combo = 1, perfects, stormsSurvived;
+        public float doseSaved;                     // dose the base / cave kept off you this run
+        public bool[] goalDone = new bool[3];
+        public const float ComboWindow = 25f, PerfectA = 0.55f, PerfectB = 0.78f, RefillO2 = 22f, RefillPow = 16f;
+        float lastFindAt = -999f, stormTime, stormShelter, glideRun; bool perfectTried;   // o2Back: oxygen % per second while running home (HUD uses it for the return warning)
 
         // hazards
         public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;   // hazardPhase: 0 calm, 1 warning, 2 active, 3 all clear
@@ -30,6 +36,7 @@ namespace AstroScout
         public void Begin()
         {
             o2 = 100f; power = 100f; dose = 0f; rescues = 0; newFinds = 0; powerOuts = 0; elapsed = 0f;
+            score = 0; combo = 1; perfects = 0; stormsSurvived = 0; doseSaved = 0f; goalDone = new bool[3]; lastFindAt = -999f; glideRun = 0f;
             locked = false; scanning = false; over = false; stormActive = false; dustActive = false; hazardPhase = 0;
             // first hazard comes at a random time so it isn't the same every visit.
             // Moon's storm stays late (>= 90 s) so the first world still feels like a tutorial.
@@ -73,10 +80,60 @@ namespace AstroScout
             p.firstTime = !Save.IsFound(w.def.id, p.index);
             if (p.firstTime) newFinds++;
             Save.SetFound(w.def.id, p.index);
+            combo = elapsed - lastFindAt < ComboWindow ? Mathf.Min(4, combo + 1) : 1;
+            lastFindAt = elapsed;
+            int pts = (100 + (p.firstTime ? 50 : 0)) * combo;
+            score += pts;
+            hud.Points(pts, combo > 1 ? Loc.F("pts_combo", combo) : Loc.T("pts_find"));
+            if (p.def.kind == "vault" && a.vest) Goal("vault_vest");
             w.SetFoundLook(p);
             Sfx.Found();
             if (OnDiscover != null) OnDiscover(p);
         }
+
+        public void Award(int pts, string key)
+        {
+            score += pts;
+            hud.Points(pts, Loc.T(key));
+        }
+
+        // A bonus goal of this world (WorldDef.goals) is done: points, a tick in the HUD.
+        public void Goal(string key)
+        {
+            if (w.def.goals == null) return;
+            int i = System.Array.IndexOf(w.def.goals, key);
+            if (i < 0 || goalDone[i]) return;
+            goalDone[i] = true;
+            Award(250, "pts_goal");
+            hud.GoalTick(i);
+            Sfx.Perfect();
+        }
+
+        // Goals that can only be judged at the end, plus the "came back with air" bonus.
+        public void Finish(bool failed)
+        {
+            if (failed) return;
+            int found = w.FoundCount(), total = w.pois.Count;
+            if (elapsed < 180f && found * 2 >= total) Goal("fast");
+            if (found >= total && rescues == 0) Goal("all_no_rescue");
+            if (w.def.starDose > 0f && dose < w.def.starDose && found * 2 >= total) Goal("low_dose");
+            if (o2 > 30f) Award(200, "pts_o2");
+        }
+
+        // Shelter panel numbers
+        public float O2Refill { get { return o2 < 99.5f ? RefillO2 : 0f; } }
+        public float PowRefill { get { return power < 99.5f ? RefillPow * (dustActive ? 0.4f : 1f) : 0f; } }
+        // seconds until the next storm hits (warning included), or -1 when none is coming
+        public float HazardEta
+        {
+            get
+            {
+                if (w.def.hazard != Hazard.SolarStorm && w.def.hazard != Hazard.DustStorm) return -1f;
+                if (hazardPhase == 0) return hazardTimer + (w.def.hazard == Hazard.SolarStorm ? SpaceWeather.StormWarnTime : 15f);
+                return hazardPhase == 1 ? hazardTimer : -1f;
+            }
+        }
+        public bool PerfectZone { get { return scanning && !perfectTried && scanProgress >= PerfectA && scanProgress <= PerfectB; } }
 
         public void AfterCard(Poi p)
         {
@@ -106,8 +163,8 @@ namespace AstroScout
             if (inBase)
             {
                 if (o2 < 99f || power < 99f) { if (Mathf.Repeat(elapsed, 3f) < dt) Sfx.Refill(); }
-                o2 = Mathf.Min(100f, o2 + 22f * dt);
-                power = Mathf.Min(100f, power + 16f * dt * (dustActive ? 0.4f : 1f));
+                o2 = Mathf.Min(100f, o2 + RefillO2 * dt);
+                power = Mathf.Min(100f, power + RefillPow * dt * (dustActive ? 0.4f : 1f));
                 if (power > 30f) saidPowLow = false;
                 if (o2 > 50f) { saidO2Low = false; saidO2Crit = false; }
             }
@@ -127,6 +184,12 @@ namespace AstroScout
             float storm = stormActive ? SpaceWeather.StormRadMult : hazardPhase == 3 && w.def.hazard == Hazard.SolarStorm ? Mathf.Lerp(1f, SpaceWeather.StormRadMult, hazardTimer / ClearTime) : 1f;
             float rate = w.def.radRate * (a.vest ? VestRad : 1f) * storm;
             if (!sheltered) dose += rate * dt;
+            else doseSaved += rate * dt;
+            if (stormActive) { stormTime += dt; if (sheltered) stormShelter += dt; }
+
+            // Titan: one long glide is a goal
+            glideRun = a.gliding ? glideRun + dt : 0f;
+            if (glideRun > 3f) Goal("glide3");
 
             // ---- lamp in the dark
             bool dark = w.InDark(p);
@@ -162,6 +225,7 @@ namespace AstroScout
             if (dd != null)
             {
                 dd.cooldown = 25f; power = Mathf.Min(100f, power + 15f);
+                Goal("devil");
                 hud.Say(devilCd <= 0f ? (string)Data.BipDustDevil : Loc.T("power_bonus"), true);
                 devilCd = 120f;
             }
@@ -181,17 +245,17 @@ namespace AstroScout
                 if (atVest) ToggleVest();
                 else if (inBase && w.FoundCount() > 0) Game.I.FinishMission();
             }
+            else if (scanning && GameInput.ScanDown && scanProgress > 0.05f)
+            {
+                // timing scan: a press inside the green zone finishes it now with a bonus; one try per scan
+                if (PerfectZone) { perfects++; Award(150, "pts_perfect"); Sfx.Perfect(); CompleteScan(); }
+                else perfectTried = true;
+            }
             if (scanning && (GameInput.Move.sqrMagnitude > 0.25f || GameInput.JumpDown)) CancelScan();
             if (scanning)
             {
                 scanProgress += dt / 1.5f;
-                if (scanProgress >= 1f)
-                {
-                    scanning = false; locked = false; a.frozen = false; bip.scanning = false;
-                    var poi = scanPoi; scanPoi = null;
-                    power = Mathf.Max(0f, power - 3f);   // paid on success, so a scan cancelled by moving costs nothing
-                    Discover(poi);
-                }
+                if (scanProgress >= 1f) CompleteScan();
             }
 
             // ---- robot mood
@@ -208,10 +272,18 @@ namespace AstroScout
 
         void StartScan(Poi p)
         {
-            scanning = true; locked = true; a.frozen = true; scanProgress = 0f; scanPoi = p;
+            scanning = true; locked = true; a.frozen = true; scanProgress = 0f; scanPoi = p; perfectTried = false;
             bip.scanning = true; bip.scanTarget = p.pos + Vector3.up * 0.6f;
             Sfx.Scan();
             if (p.def.kind == "antenna") { hud.Say(Data.BipHello, true); Sfx.Radio(); }
+        }
+
+        void CompleteScan()
+        {
+            scanning = false; locked = false; a.frozen = false; bip.scanning = false;
+            var poi = scanPoi; scanPoi = null;
+            power = Mathf.Max(0f, power - 3f);   // paid on success, so a scan cancelled by moving costs nothing
+            Discover(poi);
         }
 
         void CancelScan()
@@ -283,7 +355,7 @@ namespace AstroScout
                     {
                         hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), Theme.Warn);
                         beepTimer -= dt; if (beepTimer <= 0f) { beepTimer = 4f; Sfx.Warn(); }
-                        if (hazardTimer <= 0f) { hazardPhase = 2; hazardTimer = 22f; stormActive = true; w.streaks.Set(true); }
+                        if (hazardTimer <= 0f) { hazardPhase = 2; hazardTimer = 22f; stormActive = true; w.streaks.Set(true); stormTime = 0f; stormShelter = 0f; }
                     }
                     else if (hazardPhase == 2)
                     {
@@ -291,6 +363,7 @@ namespace AstroScout
                         if (hazardTimer <= 0f)
                         {
                             hazardPhase = 3; hazardTimer = ClearTime; stormActive = false; w.streaks.Set(false);
+                            if (stormTime > 1f && stormShelter >= stormTime * 0.6f) { stormsSurvived++; Award(300, "pts_storm"); Goal("storm_shelter"); }
                             hud.SetBanner(Data.AllClear, AllClearCol); hud.Say(Data.BipStormEnd);
                         }
                     }
@@ -323,6 +396,7 @@ namespace AstroScout
                             w.rain.SetRain(true); rainTimer = 28f;
                             if (!saidRain) { saidRain = true; hud.Say(Data.BipRain); }
                             if (!saidCold) { saidCold = true; bip.Talk(); }
+                            Goal("rain");
                         }
                         else if (w.rain.raining && rainTimer <= 0f) { w.rain.SetRain(false); rainTimer = Random.Range(45f, 70f); }
                     }

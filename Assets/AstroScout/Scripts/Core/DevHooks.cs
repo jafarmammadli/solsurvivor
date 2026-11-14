@@ -151,7 +151,8 @@ namespace AstroScout
                     {
                         var p = g.astro != null ? g.astro.transform.position : Vector3.zero;
                         Debug.Log("[AstroScout] mode=" + g.mode + " pos=" + p + " o2=" + g.mission.o2.ToString("F1") + " power=" + g.mission.power.ToString("F1") + " dose=" + g.mission.dose.ToString("F1") +
-                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " rescues=" + g.mission.rescues + " t=" + g.mission.elapsed.ToString("F0") + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
+                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " rescues=" + g.mission.rescues + " t=" + g.mission.elapsed.ToString("F0") + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height +
+                                  " score=" + g.mission.score + " combo=" + g.mission.combo + " perfects=" + g.mission.perfects + " goals=" + string.Join(",", System.Array.ConvertAll(g.mission.goalDone, x => x ? "1" : "0")) + " saved=" + g.mission.doseSaved.ToString("F1"));
                         break;
                     }
                 case "wait": break;

@@ -8,6 +8,65 @@ Also mine since 14 Nov: `Core/SpaceWeather.cs`, `Core/SelfCheck.cs`. In `Data.cs
 
 ---
 
+## 00. Make it addictive and eye-catching (added 15 Nov — TOP PRIORITY, comes before everything below)
+
+The judges told us the game would have a better chance if it were **more addictive and more eye-catching**. Three areas: **missions**, **discovery explainer animations**, **the shelter**. Every change must show up in a 30-second video clip and in the live demo. Polish beats new systems.
+
+Owners: missions = me (`Mission.cs`, `Data.cs`, `Save.cs`, `Game.cs`). Explainers and cards = `UI/Explainers.cs`, `CardUI.cs` (Jafar's files; I did the last UI restyle, so agree with him who does this). Shelter in 3D = `World/WorldScene.cs`, `Models.cs` (Seymur). HUD = `UI/HUD.cs` (Jafar). All UI follows `UI_STYLE.md` and `Theme.cs`; no colour literals.
+
+### A. Missions: a loop you want to replay (`Mission.cs`, `Data.cs`, `Save.cs`, HUD, summary)
+
+Right now a scan is "hold E for 1.5 s, a card opens". There is no score, no feedback moment and no reason to replay a world once it has 3 stars.
+
+- [x] **P0 Discovery "juice".** When a scan finishes: 0.12 s hit-stop, a camera punch, a particle burst in the world accent colour, a rising chime (pitch goes up with each find this run), and a big "DISCOVERY 3/6" counter that pops in the HUD before the card opens. *This is the single most visible change.*
+- [x] **P0 Science points + combo.** Each find gives points (base 100, +50 first time ever, ×combo if found within 25 s of the previous one, shown as "COMBO ×2"). Bonus points for: perfect scan (below), surviving a storm in a shelter, finishing with O2 > 30%. Points count up in the HUD. Best score per world goes in `Save` and the summary shows "NEW BEST!".
+- [x] **P0 Bonus objectives (3 per world, shown in HUD).** A small checklist that ticks off with an animation, for example Moon: "Ride out the solar storm in the cave", "Find all 6 with no rescue", "Back at base under 3:00". Mars: "Get your panels cleaned by a dust devil". Europa: "Visit the radiation vault with the vest on". Titan: "Glide 3 s". These make stars clearer and give a reason to replay. Defined in `Data.cs` next to each world.
+- [x] **P1 Timing scan.** Replace the plain 1.5 s hold with a ring and a sweeping needle; pressing E in the green zone = "PERFECT SCAN" (+points, faster). Missing it still completes, just slower. One skill input that feels good every time.
+- [x] **P1 Hot/cold radar.** The compass pings faster and Bip's antenna glows as you get close to an undiscovered site. You feel you are getting close, not just following a needle.
+- [x] **P1 Animated summary.** Stars stamp in one by one with sound, the score counts up, objectives tick, then "NEW BEST" / "NEXT WORLD UNLOCKED" with confetti, and a "one more run" hook: "Beat 1 840 to get gold".
+- [ ] **P2 Rare event.** Once per run, a 30-second "meteorite just landed" (Moon/Mars) or "fresh plume" (Europa) marker: a timed rare sample worth double points. Adds urgency mid-run.
+- [ ] **P2 Ranks.** Total science points → astronaut rank (Cadet → Scout → Pilot → Commander) shown on title and map. Cheap meta-progression.
+
+### B. Discovery explainer animations: from looping cartoon to "wow" moment (`Explainers.cs`, `CardUI.cs`)
+
+The 19 explainers loop simple 2D shapes (circles, rects, a dot moving between them). They are correct but flat and passive.
+
+- [x] **P0 Card entrance.** The card flies out of the scanned object (world → screen), with a shine sweep across it, the NEW sticker slapping on with a bounce, and the real-data number **counting up** with a punch at the end (for example "1.3 s", "×6").
+- [x] **P0 Motion polish pass on all 19.** Shared helpers in A2: squash & stretch on jumps and landings, overshoot easing (`Ease.Back`) on every appear, a twinkling starfield / parallax background on the stage, particle trails on moving dots (radio pulse, rain drops, plume spray), a small sound on each beat. One helper set, applied everywhere: this gives the most impact per hour.
+- [x] **P0 Step captions.** Each explainer tells its idea in 2–3 numbered beats ("1. Same jump  2. Less gravity  3. Six times higher") that appear in sync with the animation, instead of one static paragraph to read.
+- [x] **P1 One tap of interaction per explainer.** The player does one thing on the stage: tap to jump (Earth vs world height), tap to send the radio message and watch the delay clock, drag the Sun across the crater to show the shadow never leaves, tap to drop a pebble in Titan's air. Doing beats watching. Start with gravity, antenna, ice, sea (the 4 the demo shows).
+- [ ] **P1 Instant mini-question on the card.** One tap answer ("Higher or lower than Earth?"), green burst + points when right. Feeds the end quiz.
+- [ ] **P2 Journal as a sticker album.** Found cards appear as shiny stickers with a flip animation; empty slots show a silhouette and a hint ("Look in the dark…"). Completion % per world. Collection is a strong replay driver.
+
+### C. Shelter: tell the player what it does and why (`Mission.cs` data, HUD panel, WorldScene/Models for 3D)
+
+Today the base refills O2/power and the base and cave block the storm, but the player only sees bars going up and a "sheltered" banner.
+
+- [x] **P0 Shelter panel.** When the player stands in the base or cave, a side panel slides in: live refill rates ("O2 +22%/s", "Power +16%/s", slower in a dust storm), "Radiation blocked: 100%", next-hazard ETA, found count, and the Finish button. Mission.cs already has all the values (`inBase`, `sheltered`, `hazardPhase`, `hazardTimer`); I will expose them.
+- [x] **P0 "Dose avoided" counter.** While sheltered during a storm, count up the dose you *would* have taken outside ("Shield saved you +34"), and show it again on the summary. It turns hiding into a reward and teaches shielding.
+- [x] **P0 Real NASA fact per shelter**, one line on the panel, with a source: Moon cave = lava-tube pits seen by LRO (Mare Tranquillitatis pit), Moon/Mars base = Artemis Base Camp / regolith shielding, Europa = Juno's radiation vault, Titan = insulation against −179 °C. Lines go in `Data.cs`.
+- [x] **P1 Shelter in 3D (Seymur).** A glowing hologram label over the dome and the cave entrance ("SHELTER · storm safe"), the pad ring pulsing faster while refilling, and a shield bubble over the dome that lights up when storm particles hit it. The storm then shows on screen *why* the shelter matters.
+- [ ] **P2 Shelter upgrades.** Spend science points between runs: bigger O2 tank, faster scanner, earlier storm warning. Only if A and B are done.
+
+**Done 15 Nov on `huseyn/juice`** (all P0 + P1 except the card mini-question). Notes:
+- Points: find 100 (+50 first time ever) × combo (finds < 25 s apart, up to ×4); perfect scan +150; storm ridden out in shelter (≥ 60% of it) +300; goal +250; finish with O2 > 30% +200. Best per world in `Save.Best`.
+- Goals per world in `WorldDef.goals`; texts `goal_<key>` in `Loc.cs`. Steps per discovery in `DiscoveryDef.steps`.
+- Explainers: every one calls `A2.Step(0..2)` at its beats; gravity, antenna, ice and sea wait for a tap (`A2.WaitTap`, 3.5 s fallback, Space works too).
+- Shelter 3D: screen-projected BASE / CAVE tags (orange "SHELTER" during a storm), hologram shield bubble over the dome during a storm, pad ring pulses fast while refilling.
+- DevHooks `log` now prints score, combo, perfects, goals and dose saved.
+- Not done: card mini-question (skipped: it repeats the end quiz), all P2.
+
+### Order of work
+1. A-P0 discovery juice + points/combo (me, `Mission.cs`, `Save.cs`): the base everything else hooks into.
+2. C-P0 shelter panel + dose avoided + facts (me for data/values, HUD panel with Jafar).
+3. B-P0 card entrance + motion helpers + step captions (Jafar or me, agreed first).
+4. A-P0 objectives, then the P1 items in this order: timing scan, animated summary, interactive explainers (4 demo ones), hot/cold radar, 3D shelter.
+5. P2 only if everything above is merged and Self Check passes.
+
+Rules as before: one full loop on all 4 worlds, Self Check passes, zero Console errors before every merge; small branches (`huseyn/juice`, `huseyn/shelter-info`), Jafar merges.
+
+---
+
 ## 0. Final 12 hours (added 14 Nov — this replaces the priority table below)
 
 Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor. Do only this list, in order. Feature freeze is 6 hours before the deadline.

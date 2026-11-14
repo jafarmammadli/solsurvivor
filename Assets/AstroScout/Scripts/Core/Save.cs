@@ -56,12 +56,20 @@ namespace AstroScout
             if (s > Stars(world)) { PlayerPrefs.SetInt(P + "stars_" + world, s); PlayerPrefs.Save(); }
         }
 
+        public static int Best(string world) { return PlayerPrefs.GetInt(P + "best_" + world, 0); }
+
+        public static void SetBest(string world, int v)
+        {
+            if (v > Best(world)) { PlayerPrefs.SetInt(P + "best_" + world, v); PlayerPrefs.Save(); }
+        }
+
         public static void ResetAll()
         {
             foreach (var w in Data.Worlds)
             {
                 PlayerPrefs.DeleteKey(P + "found_" + w.id);
                 PlayerPrefs.DeleteKey(P + "stars_" + w.id);
+                PlayerPrefs.DeleteKey(P + "best_" + w.id);
             }
             PlayerPrefs.DeleteKey(P + "tutorial");
             PlayerPrefs.Save();
