@@ -634,6 +634,9 @@ namespace AstroScout
             if (reflCube == null) reflCube = Gfx.SkyCube(def.skyTop, def.skyHorizon, def.skyBottom, def.skyExp, def.hazeColor, def.haze);
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = reflCube;
+            // Titan: at full strength the methane sea mirrors the bright haze and reads pale beige from the shore.
+            // Half keeps it a dark, glossy liquid that still stands apart from the wet sand.
+            RenderSettings.reflectionIntensity = def.id == "titan" ? 0.5f : 1f;
             DynamicGI.UpdateEnvironment();
             cam.farClipPlane = 4000f; cam.nearClipPlane = 0.1f; cam.fieldOfView = 55f;
             Sfx.Ambient(def.ambient, def.ambientVol);

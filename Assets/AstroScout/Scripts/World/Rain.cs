@@ -33,17 +33,19 @@ namespace AstroScout
 
             // cloud: three layers, dark underside to pale top, puffs bob and the whole cloud slowly turns
             cloud = Gfx.Obj("Cloud", root, Vector3.up * (Top + 3f)).transform;
-            cloudCols = new[] { new Color(0.24f, 0.14f, 0.07f, 0.85f), new Color(0.4f, 0.25f, 0.12f, 0.7f), new Color(0.62f, 0.42f, 0.24f, 0.5f) };
+            // close to the haze colour: a few separate dark puffs read as dirt on the lens, not as a cloud
+            cloudCols = new[] { new Color(0.42f, 0.27f, 0.13f, 0.55f), new Color(0.55f, 0.37f, 0.2f, 0.45f), new Color(0.72f, 0.52f, 0.32f, 0.38f) };
             cloudMats = new Material[3];
             for (int l = 0; l < 3; l++) cloudMats[l] = Gfx.Unlit(cloudCols[l], Blend.Alpha, Gfx.SoftDot(), 0, false, 15 + l);   // no fog: it would melt into the haze
-            puffs = new Transform[26]; puffHome = new Vector3[puffs.Length]; puffPhase = new float[puffs.Length];
+            // many overlapping puffs: one soft mass, no gaps between blobs
+            puffs = new Transform[64]; puffHome = new Vector3[puffs.Length]; puffPhase = new float[puffs.Length];
             for (int i = 0; i < puffs.Length; i++)
             {
                 int layer = i % 3;
                 var p = rnd.InCircle(Radius * (layer == 0 ? 0.95f : 0.75f));
                 puffHome[i] = new Vector3(p.x, -2f + layer * 2.2f + rnd.R(-0.8f, 0.8f), p.y);
                 puffPhase[i] = rnd.R(0f, 6.28f);
-                puffs[i] = Gfx.MeshObj("Cloud puff", q, cloudMats[layer], cloud, puffHome[i], Vector3.one * rnd.R(11f, 19f), false, false).transform;
+                puffs[i] = Gfx.MeshObj("Cloud puff", q, cloudMats[layer], cloud, puffHome[i], Vector3.one * rnd.R(10f, 16f), false, false).transform;
                 bb.items.Add(puffs[i]);
             }
 

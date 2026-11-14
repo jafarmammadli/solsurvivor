@@ -178,20 +178,45 @@ namespace AstroScout
         {
             rnd = new Rand(seed);
             root = Gfx.Obj("Dust devil", parent, Vector3.zero).transform;
+            // Two-tone swirl streaks (light dust / dark dust) so the funnel reads against both the butterscotch
+            // sky and the red ground. No fade inside the texture: each segment would leave a see-through gap.
+            Color light = Color.Lerp(dust, Color.white, 0.12f), dark = new Color(dust.r * 0.68f, dust.g * 0.55f, dust.b * 0.45f);   // warm, reddish shadow side
             var tex = Gfx.Tex(64, 64, (x, y) =>
             {
-                float s = 0.5f + 0.5f * Mathf.Sin(x / 64f * Mathf.PI * 2f * 5f + y * 0.15f);
-                float a = s * Mathf.Sin(y / 63f * Mathf.PI) * 0.8f;
-                return new Color(1, 1, 1, a);
+                float u = x / 64f * Mathf.PI * 2f;
+                float s = 0.5f + 0.5f * Mathf.Sin(u * 4f + y * 0.12f);
+                float s2 = 0.5f + 0.5f * Mathf.Sin(u * 9f - y * 0.2f + 1.3f);
+                Color c = Color.Lerp(dark, light, s * 0.7f + s2 * 0.3f);
+                c.a = 0.55f + 0.45f * Mathf.Max(s, s2);
+                return c;
             }, false, TextureWrapMode.Repeat);
-            var mat = Gfx.Unlit(Gfx.A(dust, 0.32f), Blend.Alpha, tex, 1, false, 10, UnityEngine.Rendering.CullMode.Off);
             h = rnd.R(22f, 34f);
-            rings = new Transform[5];
+            rings = new Transform[7];
             for (int i = 0; i < rings.Length; i++)
             {
-                float y0 = h * i / rings.Length, y1 = h * (i + 1) / rings.Length;
-                float r0 = 0.6f + Mathf.Pow(y0 / h, 1.6f) * 7f, r1 = 0.6f + Mathf.Pow(y1 / h, 1.6f) * 7f;
-                rings[i] = Gfx.MeshObj("Funnel", MeshKit.Cylinder(r0, r1, y1 - y0, 20, false, false), mat, root, new Vector3(0, y0, 0), Vector3.one, false, false).transform;
+                if (i == 0)
+                {
+                    // dust skirt: wide, dense debris cloud where the vortex lifts the dust off the ground
+                    // same streaks, but fading out toward the top so the skirt melts into the funnel (no hard rim)
+                    var skirtTex = Gfx.Tex(64, 64, (x, y) =>
+                    {
+                        float u = x / 64f * Mathf.PI * 2f, v = y / 63f;
+                        float s = 0.5f + 0.5f * Mathf.Sin(u * 4f + y * 0.12f);
+                        Color c = Color.Lerp(dark, light, s);
+                        c.a = (0.6f + 0.4f * s) * Mathf.Pow(1f - v, 1.4f);
+                        return c;
+                    }, false, TextureWrapMode.Repeat);
+                    var skirt = Gfx.Unlit(new Color(1f, 1f, 1f, 0.6f), Blend.Alpha, skirtTex, 1, false, 10, UnityEngine.Rendering.CullMode.Off);
+                    rings[0] = Gfx.MeshObj("Skirt", MeshKit.Cylinder(2.6f, 1.0f, 1.8f, 24, false, false), skirt, root, Vector3.zero, Vector3.one, false, false).transform;
+                    continue;
+                }
+                int k = i - 1, n = rings.Length - 1;
+                float y0 = h * k / n, y1 = h * (k + 1) / n;   // segments meet exactly: an overlap doubles the alpha into dark bands
+                float r0 = 0.9f + Mathf.Pow(y0 / h, 1.5f) * 7f, r1 = 0.9f + Mathf.Pow(Mathf.Min(1f, y1 / h), 1.5f) * 7f;
+                // densest near the ground, thinning out as the funnel widens
+                float a = Mathf.Lerp(0.85f, 0.22f, (float)k / (n - 1));
+                var mat = Gfx.Unlit(new Color(1f, 1f, 1f, a), Blend.Alpha, tex, 1, false, 10 + k, UnityEngine.Rendering.CullMode.Off);
+                rings[i] = Gfx.MeshObj("Funnel", MeshKit.Cylinder(r0, r1, y1 - y0, 24, false, false), mat, root, new Vector3(0, y0, 0), Vector3.one, false, false).transform;
             }
             var p = rnd.InCircle(80f);
             root.position = new Vector3(p.x, land.Height(p.x, p.y), p.y);
@@ -208,8 +233,8 @@ namespace AstroScout
             for (int i = 0; i < rings.Length; i++)
             {
                 rings[i].localRotation = Quaternion.Euler(0, t * (220f + i * 40f), 0);
-                float sway = Mathf.Sin(t * 0.8f + i * 0.6f) * i * 0.35f;
-                rings[i].localPosition = new Vector3(sway, rings[i].localPosition.y, Mathf.Cos(t * 0.7f + i) * i * 0.25f);
+                float sway = Mathf.Sin(t * 0.8f + i * 0.6f) * i * 0.18f;
+                rings[i].localPosition = new Vector3(sway, rings[i].localPosition.y, Mathf.Cos(t * 0.7f + i) * i * 0.13f);
             }
             cooldown -= dt;
         }

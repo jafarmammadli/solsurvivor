@@ -47,6 +47,7 @@ Shader "AstroScout/Sky"
                 half _Haze;
                 half _StarAmt;
                 float4 _StarR0, _StarR1, _StarR2;
+                float4 _StarTex_TexelSize;
             CBUFFER_END
             TEXTURE2D(_StarTex); SAMPLER(sampler_StarTex);
 
@@ -85,7 +86,10 @@ Shader "AstroScout/Sky"
                     float2 dx = ddx(uv), dy = ddy(uv);
                     dx.x -= round(dx.x); dy.x -= round(dy.x);
                     half3 st = SAMPLE_TEXTURE2D_GRAD(_StarTex, sampler_StarTex, frac(uv), dx, dy).rgb;
-                    st = max(st - 0.008, 0.0);   // drop the faint unresolved background (map median ~0.0076) so space stays black
+                    // drop the faint unresolved background (map median ~0.0076) so space stays black. Zoomed in (telephoto
+                    // shots: one texel covers several pixels) that background shows as a mottled texel grid, so cut more.
+                    float mag = 1.0 / max(length(dx * _StarTex_TexelSize.zw) + length(dy * _StarTex_TexelSize.zw), 1e-4);
+                    st = max(st - lerp(0.008, 0.035, saturate((mag - 1.0) / 2.0)), 0.0);
                     // stars fade out toward the bright parts of the sky (the sun glow and any daylight)
                     half sky = max(col.r, max(col.g, col.b));
                     col += st * _StarAmt * saturate(1.0 - sky * 4.0);
