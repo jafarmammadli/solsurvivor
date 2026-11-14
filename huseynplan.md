@@ -145,10 +145,55 @@ DevBridge logs show 43–59 fps during testing. Target: steady 60 fps on a mid-r
 
 ---
 
+## 11. Merge Jafar's port + teammate requests (added 2026-11-14)
+
+### 11a. Merge `jafar/port-astro-fixes` into my work — do this FIRST
+
+Jafar ported the newer prototype (branch `jafar/port-astro-fixes`, commit `9afd17b`). It edits my files: `Game.cs`, `Data.cs`, `Mission.cs`, `Save.cs`, `GameInput.cs`, plus new `Core/SelfCheck.cs`. It was branched **before** my 3 commits (`8561bcc`, `e6bf152`, `dc28e69`), so it **conflicts with `main` in `Mission.cs`** (Data.cs and Game.cs auto-merge). `seymur/beacons` is built on the port, so it has the same conflict.
+
+Conflicts to resolve in `Mission.cs` (keep both sides' intent) — **resolved on `huseyn/merge-port` (`7be0455`)**; Moon storm set to 90–110 s, `BipCold` no longer exists so the Titan `tip` covers it:
+- [x] **Flags line**: keep my `saidCold` and `saidVestHint` + the port's fields.
+- [x] **First hazard timer in `Begin()`**: port uses random `60–95 s` (solar) / `80–115 s` (dust) + `rainTimer`. My balance pass used fixed `95 s`. → Take the port's random range, but keep the Moon's first storm late enough (≥ ~80 s) so it still feels tutorial-like.
+- [x] **Begin() greeting**: port says `w.def.tip` + auto-POI tip. Mine says `Data.BipCold` on Titan. → Keep the port's tips; my Titan cold line already fires from rain via `saidCold`, so drop the duplicate if it double-talks.
+- [x] **Compass tip**: use the port's `Loc.T("tip_compass")` (localized), keep my `saidVestHint` line above it.
+- [x] **Rescue cap**: both added one. → Use the port's `MaxRescues` + `OnRescueLimit` event (proper fail state), drop my `rescues >= 3 → ShowSummary(false)`. Confirm `Game.cs` handles `OnRescueLimit`.
+- [x] **Dust storm phases**: port has a 15 s countdown banner + beeps + `BipDustWarn`. Mine has an 8 s warning. → Take the port's warning, keep my `dustActive` movement drag and the 150–180 s re-roll.
+- [ ] Press Play, run title → map → travel → world → scan → card + quiz → return → summary on all 4 worlds with **zero Console errors**. Run `SelfCheck`.
+- [ ] Re-check §2 balance numbers after the merge (the port's quiz and timers change mission length).
+- [ ] Merge to `main`, tell Seymur to rebase `seymur/beacons` on it.
+
+Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDisc` + parameterised star goals, world unlock gating (§7, see below), `GameInput` UI focus for keyboard/gamepad (§8).
+
+- [ ] **§7 unlock decision — settle in chat.** The port adds gating (`Data.UnlockNeed`, `Data.Previous`, map hint). Seymur's branch sets `Data.UnlockAll = true` for testing. My recommendation stays: ship with `UnlockAll = true` for judges. No new `Save.IsWorldUnlocked` API needed — use the port's.
+
+### 11b. Requests from Jafar (`jafarplan.md`)
+
+- [ ] **Return-to-base getter** (`Mission.cs`, Jafar Step 1): expose something like `public float SecondsToBase()` (distance to base ÷ walk speed) and `public float O2SecondsLeft()` (o2 ÷ current drain rate) so the HUD can show "Return to base!" when O2 left < time to walk back.
+- [ ] **Tutorial-seen flag** (`Save.cs`, Jafar Step 1): add `Save.TutorialSeen` (get/set, PlayerPrefs) and clear it in `ResetAll()`.
+- [ ] **Specific sources** (`Data.cs`, Jafar Step 2, ties into §9): replace vague `"NASA"` / `"NASA Science"` with the real page name (e.g. "NASA Moon Fact Sheet"). Jafar proofreads AZ/EN; I edit the strings.
+- [ ] **NASA DONKI solar storms** (Jafar Step 5b — my half):
+  - [ ] New `Core/SpaceWeather.cs`: on game start, one `UnityWebRequest` GET to `https://api.nasa.gov/DONKI/FLR?startDate=<today-30d>&endDate=<today>&api_key=<key>` (key is in `README.md`; `DEMO_KEY` only for testing). Parse with `JsonUtility` (wrap the array). Keep the latest flare's `classType` and `peakTime`.
+  - [ ] **Fallback**: no internet / ~5 s timeout / error → use one built-in real X-class flare with its date. Never block the game on the network. Optional: cache last result in `PlayerPrefs`.
+  - [ ] Expose for others: flare class string, date, `IsLive` (live vs saved), and strength 0..1 (C = weak, M = medium, X = strong). Jafar's HUD shows "Real flare: X1.2 on 3 Nov 2026 (NASA DONKI)" + "LIVE NASA DATA"/"saved data" tag; Seymur scales the storm visuals from the strength.
+  - [ ] **Gameplay** (`Mission.cs`): storm timer/phases unchanged; flare strength scales the storm's radiation multiplier (currently fixed `8f`) and the warning time.
+  - [ ] Done when: online shows a real recent flare, offline plays the same via fallback, no Console errors either way.
+
+### 11c. Requests from Seymur (`seymurplan.md`)
+
+- [ ] Readable hazard state for visuals: `hazardPhase`, `dustActive`, solar storm phase (already public? confirm and tell him).
+- [ ] New `WorldDef` fields when he asks (haze color, bloom amount).
+- [ ] Optional photo-mode hook in `DevHooks` for his screenshots.
+- [ ] Share Profiler captures from my §10 perf pass so we don't optimise the same thing twice.
+
+---
+
 ## Priority Order for the Hackathon
 
 | # | Task | Time est. | Why first |
 |---|------|-----------|-----------|
+| 0 | Merge Jafar's port, resolve `Mission.cs` conflict (§11a) | 45 min | Everyone builds on it; blocks Seymur |
+| 0b | SpaceWeather.cs + DONKI storm strength (§11b) | 1.5 h | "Live NASA data" is our pitch moment |
+| 0c | Return-to-base getter + tutorial flag (§11b) | 20 min | Unblocks Jafar's HUD/tutorial |
 | 1 | Fix 2 compiler warnings (§1) | 15 min | Zero-cost polish |
 | 2 | Test all 4 worlds end-to-end (§2, §4) | 1 h | Discover what's broken |
 | 3 | Wire Bip mood + cold warning (§6) | 30 min | Player feedback is crucial |

@@ -26,8 +26,9 @@ namespace AstroScout
         {
             o2 = 100f; power = 100f; dose = 0f; rescues = 0; newFinds = 0; powerOuts = 0; elapsed = 0f;
             locked = false; scanning = false; over = false; stormActive = false; dustActive = false; hazardPhase = 0;
-            // first hazard comes at a random time so it isn't the same every visit (Moon's first storm comes later, per Huseyn's balance pass)
-            hazardTimer = w.def.hazard == Hazard.SolarStorm ? Random.Range(85f, 105f) : w.def.hazard == Hazard.DustStorm ? Random.Range(80f, 115f) : 9999f;
+            // first hazard comes at a random time so it isn't the same every visit.
+            // Moon's storm stays late (>= 90 s) so the first world still feels like a tutorial.
+            hazardTimer = w.def.hazard == Hazard.SolarStorm ? Random.Range(90f, 110f) : w.def.hazard == Hazard.DustStorm ? Random.Range(80f, 115f) : 9999f;
             rainTimer = Random.Range(35f, 55f);
             fogNow = w.def.fogEnd;
             a.gravity = w.def.gravity; a.titanWings = w.def.glide; a.canJet = !w.def.glide;
