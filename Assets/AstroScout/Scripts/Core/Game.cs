@@ -206,7 +206,8 @@ namespace AstroScout
                 case Mode.Map:
                     map.Tick(dt, cam);
                     if (GameInput.NavX != 0) map.Cycle(GameInput.NavX);
-                    if (GameInput.PauseDown) GoTitle();
+                    // Esc / back: first leave the selected planet, then the map
+                    if (GameInput.PauseDown) { if (map.HasSelection) map.Deselect(); else GoTitle(); }
                     break;
                 case Mode.Travel:
                     travel.Tick(dt, cam);

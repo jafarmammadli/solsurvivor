@@ -150,6 +150,17 @@ namespace AstroScout
             Sfx.Click();
         }
 
+        public bool HasSelection { get { return selected != null; } }
+
+        // Back to the whole-system view: drop the selection, hide the info panel, zoom out.
+        public void Deselect()
+        {
+            if (selected == null) return;
+            selected = null;
+            focusTarget = Origin; distTarget = 120f;
+            Game.I.screens.ShowPlanet(null);
+        }
+
         // Keyboard / gamepad: step through the planets and moons in order.
         public void Cycle(int dir)
         {
@@ -212,6 +223,7 @@ namespace AstroScout
                     if (d < rad && d < bestD) { bestD = d; best = b; }
                 }
                 if (best != null) Select(best.info.id);
+                else Deselect();   // tap on empty space: back to the overview
             }
         }
     }
