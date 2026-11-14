@@ -160,7 +160,7 @@ Conflicts to resolve in `Mission.cs` (keep both sides' intent) — **resolved on
 - [x] **Dust storm phases**: port has a 15 s countdown banner + beeps + `BipDustWarn`. Mine has an 8 s warning. → Take the port's warning, keep my `dustActive` movement drag and the 150–180 s re-roll.
 - [ ] Press Play, run title → map → travel → world → scan → card + quiz → return → summary on all 4 worlds with **zero Console errors**. Run `SelfCheck`.
 - [ ] Re-check §2 balance numbers after the merge (the port's quiz and timers change mission length).
-- [ ] Merge to `main`, tell Seymur to rebase `seymur/beacons` on it.
+- [x] Merge to `main` (done by Jafar). Team rule now: merge `origin/main` into your branch, don't rebase pushed branches.
 
 Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDisc` + parameterised star goals, world unlock gating (§7, see below), `GameInput` UI focus for keyboard/gamepad (§8).
 
@@ -168,19 +168,20 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 
 ### 11b. Requests from Jafar (`jafarplan.md`)
 
-- [ ] **Return-to-base getter** (`Mission.cs`, Jafar Step 1): expose something like `public float SecondsToBase()` (distance to base ÷ walk speed) and `public float O2SecondsLeft()` (o2 ÷ current drain rate) so the HUD can show "Return to base!" when O2 left < time to walk back.
-- [ ] **Tutorial-seen flag** (`Save.cs`, Jafar Step 1): add `Save.TutorialSeen` (get/set, PlayerPrefs) and clear it in `ResetAll()`.
+- [x] **Return-to-base getter** (`Mission.cs`, Jafar Step 1) — done by Jafar on `jafar/step1-hud` as public `Mission.o2Use`. Known gap: it's the drain *right now*, so standing still underestimates the trip home. Original ask: expose something like `public float SecondsToBase()` (distance to base ÷ walk speed) and `public float O2SecondsLeft()` (o2 ÷ current drain rate) so the HUD can show "Return to base!" when O2 left < time to walk back.
+- [x] **Tutorial-seen flag** (`Save.cs`, Jafar Step 1) — done by Jafar on `jafar/step1-hud`. Original ask: add `Save.TutorialSeen` (get/set, PlayerPrefs) and clear it in `ResetAll()`.
 - [ ] **Specific sources** (`Data.cs`, Jafar Step 2, ties into §9): replace vague `"NASA"` / `"NASA Science"` with the real page name (e.g. "NASA Moon Fact Sheet"). Jafar proofreads AZ/EN; I edit the strings.
-- [ ] **NASA DONKI solar storms** (Jafar Step 5b — my half):
-  - [ ] New `Core/SpaceWeather.cs`: on game start, one `UnityWebRequest` GET to `https://api.nasa.gov/DONKI/FLR?startDate=<today-30d>&endDate=<today>&api_key=<key>` (key is in `README.md`; `DEMO_KEY` only for testing). Parse with `JsonUtility` (wrap the array). Keep the latest flare's `classType` and `peakTime`.
-  - [ ] **Fallback**: no internet / ~5 s timeout / error → use one built-in real X-class flare with its date. Never block the game on the network. Optional: cache last result in `PlayerPrefs`.
-  - [ ] Expose for others: flare class string, date, `IsLive` (live vs saved), and strength 0..1 (C = weak, M = medium, X = strong). Jafar's HUD shows "Real flare: X1.2 on 3 Nov 2026 (NASA DONKI)" + "LIVE NASA DATA"/"saved data" tag; Seymur scales the storm visuals from the strength.
-  - [ ] **Gameplay** (`Mission.cs`): storm timer/phases unchanged; flare strength scales the storm's radiation multiplier (currently fixed `8f`) and the warning time.
+- [x] **NASA DONKI solar storms** (Jafar Step 5b — my half):
+  - [x] New `Core/SpaceWeather.cs`: on game start, one `UnityWebRequest` GET to `https://api.nasa.gov/DONKI/FLR?startDate=<today-30d>&endDate=<today>&api_key=<key>` (key is in `README.md`; `DEMO_KEY` only for testing). Parse with `JsonUtility` (wrap the array). Keep the latest flare's `classType` and `peakTime`.
+  - [x] **Fallback**: no internet / ~5 s timeout / error → use one built-in real X-class flare with its date. Never block the game on the network. Optional: cache last result in `PlayerPrefs`.
+  - [x] Expose for others: flare class string, date, `IsLive` (live vs saved), and strength 0..1 (C = weak, M = medium, X = strong). Jafar's HUD shows "Real flare: X1.2 on 3 Nov 2026 (NASA DONKI)" + "LIVE NASA DATA"/"saved data" tag; Seymur scales the storm visuals from the strength.
+  - [x] **Gameplay** (`Mission.cs`): storm timer/phases unchanged; flare strength scales the storm's radiation multiplier (currently fixed `8f`) and the warning time.
+  - **Status (branch `huseyn/space-weather`):** `SpaceWeather.cs` done. NASA's FLR endpoint currently returns **404** (CME/GST with the same key work), so the chain is: live flare → live CME (fastest of 30 days) → last saved result → built-in X9.0 flare of 3 Oct 2024. Picks the *strongest* event of 30 days, not the latest (more dramatic, still real). Radiation multiplier = Lerp(5, 10, strength) (M-class ≈ the balanced 8×), warning 18–24 s. DevHooks: `flare X5.0`. API for Jafar/Seymur: `SpaceWeather.IsFlare, ClassType, CmeSpeed, PeakUtc, Strength, From/IsLive, Label, OnUpdated`.
   - [ ] Done when: online shows a real recent flare, offline plays the same via fallback, no Console errors either way.
 
 ### 11c. Requests from Seymur (`seymurplan.md`)
 
-- [ ] Readable hazard state for visuals: `hazardPhase`, `dustActive`, solar storm phase (already public? confirm and tell him).
+- [x] Readable hazard state for visuals: `hazardPhase`, `stormActive`, `dustActive` are public via `Game.I.mission` (confirmed by Seymur, no change needed).
 - [ ] New `WorldDef` fields when he asks (haze color, bloom amount).
 - [ ] Optional photo-mode hook in `DevHooks` for his screenshots.
 - [ ] Share Profiler captures from my §10 perf pass so we don't optimise the same thing twice.
