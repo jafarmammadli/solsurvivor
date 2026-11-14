@@ -15,6 +15,7 @@ namespace AstroScout
         Text mTitle, mHint, mScale, iName, iBlurb, iWalk, iWhy, iFound; readonly Text[] fLbl = new Text[5], fVal = new Text[5];
         RectTransform info; Image iWalkImg; Button mLaunch, mBack, mJournal, iClose; readonly Image[] iStars = new Image[3]; RectTransform iProgress;
         PlanetInfo selected;
+        Text mMisHead; Button[] mMis; Text[] mMisFound; Image[] mMisStars;   // mission list (one row per landable world)
         // travel
         Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar;
         // pause
@@ -78,6 +79,20 @@ namespace AstroScout
             // Back steps out one level: selected planet → whole system → title
             mBack = UI.Btn(mapUi, "Back", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(60 + 150, -230), new Vector2(300, 96), MapBack, "back", 32);
             mJournal = UI.Btn(mapUi, "Journal", null, new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(60 + 300 + 20 + 48, -230), new Vector2(96, 96), () => ShowJournal(), "book");
+
+            // mission list: every world you can land on, one tap away (no hunting in 3D)
+            int nw = Data.Worlds.Length;
+            mMis = new Button[nw]; mMisFound = new Text[nw]; mMisStars = new Image[nw * 3];
+            mMisHead = UI.Txt(mapUi, "Missions", "", 30, UI.Muted, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60 + 230, -322), new Vector2(460, 44), UI.Black);
+            for (int i = 0; i < nw; i++)
+            {
+                string id = Data.Worlds[i].id;
+                var b = UI.Btn(mapUi, "Mission", "", new Color(1, 1, 1, 0.1f), Color.white, new Vector2(0, 1), new Vector2(60 + 230, -394 - i * 100), new Vector2(460, 88), () => g.map.Select(id), "rocket", 30);
+                mMis[i] = b;
+                mMisFound[i] = UI.Txt(b.transform, "Found", "", 26, UI.Muted, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-165, 0), new Vector2(90, 40), UI.Bold);
+                for (int k = 0; k < 3; k++) mMisStars[i * 3 + k] = UI.Icon(b.transform, "star", UI.Yellow, new Vector2(1, 0.5f), new Vector2(-88 + k * 30, 0), 28);
+                var nv = b.navigation; nv.mode = Navigation.Mode.None; b.navigation = nv;   // ←/→ already cycles worlds
+            }
 
             var ip = UI.Panel(mapUi, "Info", UI.PanelCol, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-36, 0), new Vector2(660, 960), 1.4f, true);
             info = (RectTransform)ip.transform;
@@ -399,6 +414,23 @@ namespace AstroScout
         {
             HideAll(); mapUi.gameObject.SetActive(true); Relabel();
             ShowPlanet(null);
+            RefreshMissions();
+        }
+
+        void RefreshMissions()
+        {
+            string next = SolarMap.NextMission();
+            for (int i = 0; i < mMis.Length; i++)
+            {
+                var w = Data.Worlds[i];
+                bool isNext = w.id == next, open = Data.Unlocked(w.id);
+                UI.SetLabel(mMis[i], isNext ? Loc.F("mis_next", w.name) : w.name);
+                ((Image)mMis[i].targetGraphic).color = isNext ? new Color(0.16f, 0.45f, 0.3f, 0.95f) : new Color(0.1f, 0.12f, 0.24f, open ? 0.92f : 0.7f);   // opaque: planets pass behind
+                mMis[i].interactable = true;   // a locked world still shows how to unlock it
+                mMisFound[i].text = Save.FoundCount(w.id) + "/" + w.disc.Length;
+                int st = Save.Stars(w.id);
+                for (int k = 0; k < 3; k++) mMisStars[i * 3 + k].color = k < st ? UI.Yellow : new Color(1, 1, 1, 0.2f);
+            }
         }
 
         public void Relabel()
@@ -407,7 +439,7 @@ namespace AstroScout
             UI.SetLabel(tPlay, Loc.T("play")); UI.SetLabel(tJournal, Loc.T("journal"));
             UI.SetLabel(tSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
             tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_ai") + "   ·   " + Loc.T("credits_event");
-            mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mScale.text = Loc.T("map_scale");
+            mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mMisHead.text = Loc.T("missions"); mScale.text = Loc.T("map_scale");
             if (selected != null) ShowPlanet(selected);
             pTitle.text = Loc.T("paused");
             UI.SetLabel(pResume, Loc.T("resume")); UI.SetLabel(pMap, Loc.T("to_map")); UI.SetLabel(pTitleBtn, Loc.T("to_title"));
