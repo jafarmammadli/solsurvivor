@@ -83,6 +83,9 @@ namespace AstroScout
                 case "storm":
                     g.mission.GetType().GetField("hazardTimer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(g.mission, 0.1f);
                     break;
+                case "flare": // flare X5.0 -> test storm strength offline
+                    SpaceWeather.IsFlare = true; SpaceWeather.ClassType = a[1]; SpaceWeather.Strength = Mathf.Max(0f, SpaceWeather.FlareStrength(a[1]));
+                    break;
                 case "set":
                     if (a[1] == "o2") g.mission.o2 = F(a, 2, 100);
                     if (a[1] == "power") g.mission.power = F(a, 2, 100);

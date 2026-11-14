@@ -28,6 +28,10 @@ namespace AstroScout
                 Check(Data.Planet(w.id) != null && Data.Planet(w.id).worldId == w.id, w.id + ": reachable from the map");
             }
             Check(Data.Previous(Data.Worlds[0].id) == null, "first world is always open");
+            // space weather: flare classes order C < M < X, unreadable ones are rejected
+            Check(SpaceWeather.FlareStrength("C1.0") < SpaceWeather.FlareStrength("M1.0") && SpaceWeather.FlareStrength("M9.9") < SpaceWeather.FlareStrength("X1.0"), "flare classes are ordered");
+            Check(SpaceWeather.FlareStrength("X9.0") <= 1f && SpaceWeather.FlareStrength("Q2") < 0f && SpaceWeather.FlareStrength("") < 0f, "flare class parsing");
+            Check(Mathf.Abs(Mathf.Lerp(5f, 10f, SpaceWeather.FlareStrength("M5.0")) - 8f) < 0.6f, "M-class storm stays near the balanced 8x");
             Debug.Log("[AstroScout] self check passed");
         }
 
