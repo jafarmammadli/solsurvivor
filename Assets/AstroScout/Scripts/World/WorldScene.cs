@@ -497,7 +497,7 @@ namespace AstroScout
         {
             skyRoot = Gfx.Obj("Sky objects", transform, Vector3.zero).transform;
             Vector3 sunDir = SunDir();
-            if (def.stars)
+            if (def.stars && (def.starMap <= 0f || StarMapTex() == null))   // the real star map replaces the random dots
             {
                 var sm = Gfx.Unlit(Color.white, Blend.Add, Gfx.SoftDot(), 0, true, -50);
                 Gfx.MeshObj("Stars", MeshKit.Stars(1400, 1500f, def.seed, 2.2f), sm, skyRoot, Vector3.zero, Vector3.one, false, false);
@@ -560,6 +560,28 @@ namespace AstroScout
             }
         }
 
+        // Real stars (NASA SVS Deep Star Maps 2020, see Resources/Sky/README.md), shared by every world.
+        static Texture2D starMapTex; static bool starMapTried;
+        static Texture2D StarMapTex()
+        {
+            if (!starMapTried) { starMapTried = true; starMapTex = Resources.Load<Texture2D>("Sky/starmap_2020"); }
+            return starMapTex;
+        }
+
+        // Turns the sky so this world's zenith points at (zenithRA, zenithDec) on the celestial sphere.
+        // Celestial axes in the shader: y = north celestial pole, x = RA 0h, z = RA 6h.
+        void ApplyStarMap(Material m)
+        {
+            var tex = def.starMap > 0f ? StarMapTex() : null;
+            m.SetFloat("_StarAmt", tex != null ? def.starMap : 0f);
+            if (tex == null) return;
+            m.SetTexture("_StarTex", tex);
+            float ra = def.zenithRA * Mathf.Deg2Rad, dec = def.zenithDec * Mathf.Deg2Rad;
+            var zenith = new Vector3(Mathf.Cos(dec) * Mathf.Cos(ra), Mathf.Sin(dec), Mathf.Cos(dec) * Mathf.Sin(ra));
+            var r = Matrix4x4.Rotate(Quaternion.FromToRotation(Vector3.up, zenith) * Quaternion.AngleAxis(def.skySpin, Vector3.up));
+            m.SetVector("_StarR0", r.GetRow(0)); m.SetVector("_StarR1", r.GetRow(1)); m.SetVector("_StarR2", r.GetRow(2));
+        }
+
         // Hard-edged disc (solid to 90% radius): at the Sun's real size it is only ~10 px wide,
         // and a soft dot would blur to grey instead of a blinding white disc.
         static Texture2D sunDiscTex;
@@ -602,6 +624,7 @@ namespace AstroScout
                 {
                     skyMat.SetFloat("_GlowExp", def.glowExp); skyMat.SetFloat("_GlowMix", def.glowMix);
                     skyMat.SetColor("_HazeColor", def.hazeColor); skyMat.SetFloat("_Haze", def.haze);
+                    ApplyStarMap(skyMat);
                 }
             }
             if (skyMat != null) { RenderSettings.skybox = skyMat; cam.clearFlags = CameraClearFlags.Skybox; }

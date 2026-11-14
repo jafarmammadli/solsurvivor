@@ -33,6 +33,9 @@ namespace AstroScout
         public Color ambSky, ambEquator, ambGround;
         public bool fog; public Color fogColor; public float fogStart, fogEnd;
         public bool stars;
+        // real star map (Resources/Sky/starmap_2020, NASA SVS): brightness (0 = random procedural stars instead),
+        // and which part of the celestial sphere is overhead (zenith RA/Dec, degrees) plus a turn around the zenith
+        public float starMap, zenithRA, zenithDec, skySpin;
         public Color ground, groundDark, groundLight, rock;
         public float groundSmooth;
         // facts
@@ -86,6 +89,8 @@ namespace AstroScout
                 // No sky light: shadows are lit only by sunlit regolith around them (ground bounce), plus faint earthshine.
                 ambSky = new Color(0.05f, 0.055f, 0.07f), ambEquator = new Color(0.08f, 0.08f, 0.085f), ambGround = new Color(0.07f, 0.068f, 0.065f),
                 fog = false, stars = true,
+                // Moon south pole: the zenith is the Moon's south pole, ~1.5° from the south ecliptic pole (RA 6h, Dec −66.6°)
+                starMap = 1.2f, zenithRA = 90f, zenithDec = -66.6f, skySpin = 0f,
                 ground = Gfx.Hex("#8b8d93"), groundDark = Gfx.Hex("#4d4f56"), groundLight = Gfx.Hex("#b9bbc0"), rock = Gfx.Hex("#77797f"), groundSmooth = 0.05f,
                 temp = "Day +127 °C, night −173 °C",
                 day = "29.5 Earth days",
@@ -208,11 +213,14 @@ namespace AstroScout
                 intro = "Europa — Jupiter's icy moon! Careful: radiation is very strong here. You can wear the shield vest at the base: it protects you, but it's heavy.",
                 gravity = 1.31f, gravityTxt = "1.3 m/s²",
                 o2Drain = 1f, heater = 0.16f, radRate = 0.75f, hazard = Hazard.Radiation,
-                skyTop = new Color(0.006f, 0.006f, 0.012f), skyHorizon = new Color(0.03f, 0.028f, 0.035f), skyBottom = new Color(0.01f, 0.01f, 0.015f),
-                skyGlow = new Color(0.8f, 0.8f, 0.85f), glowStrength = 0.15f, skyExp = 0.5f,
+                // No air (like the Moon): black sky right up to the Sun, no glow around it (Galileo/Juno imagery).
+                skyTop = new Color(0.002f, 0.002f, 0.003f), skyHorizon = new Color(0.004f, 0.004f, 0.006f), skyBottom = new Color(0.002f, 0.002f, 0.003f),
+                skyGlow = new Color(0.8f, 0.8f, 0.85f), glowStrength = 0f, skyExp = 0.5f,
                 sunColor = Gfx.Hex("#f2f4ff"), sunIntensity = 1.25f, sunElev = 30f, sunAz = 40f,
                 ambSky = Gfx.Hex("#3a3226"), ambEquator = Gfx.Hex("#262a33"), ambGround = Gfx.Hex("#1a1c22"),
                 fog = false, stars = true,
+                // Europa: no air, so the full star field; the Milky Way core rides above the spawn view
+                starMap = 1.2f, zenithRA = 250f, zenithDec = -10f, skySpin = 0f,
                 ground = Gfx.Hex("#e6dfd2"), groundDark = Gfx.Hex("#8a5a3c"), groundLight = Gfx.Hex("#f6f4ee"), rock = Gfx.Hex("#d9e2ea"), groundSmooth = 0.35f,
                 temp = "Ice is as hard as rock",
                 day = "3.5 Earth days",
