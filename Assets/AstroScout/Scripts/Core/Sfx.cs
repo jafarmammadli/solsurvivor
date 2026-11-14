@@ -7,8 +7,8 @@ namespace AstroScout
     public static class Sfx
     {
         const int SR = 22050;
-        static AudioSource one, jetSrc, ambSrc, musSrc;
-        static AudioClip click, scan, found, jump, land, warn, beep, refill, radio, launch, whoosh, jetLoop, windLoop, humLoop, step;
+        static AudioSource one, jetSrc, ambSrc, musSrc, rainSrc;
+        static AudioClip click, scan, found, jump, land, warn, beep, refill, radio, launch, whoosh, jetLoop, windLoop, humLoop, step, rainLoop;
         public static bool On = true;
 
         public static void Init(GameObject host)
@@ -67,6 +67,22 @@ namespace AstroScout
             jetLoop = MakeLoop("jet", 1.0f, t => { lp += (n() - lp) * 0.25f; return lp * 0.6f; });
             windLoop = MakeLoop("wind", 4.0f, t => { lp += (n() - lp) * 0.012f; return lp * 3.2f * (0.6f + 0.4f * Mathf.Sin(t * Mathf.PI * 2f / 4f)); });
             humLoop = MakeLoop("hum", 2.0f, t => (Mathf.Sin(t * 2f * Mathf.PI * 55f) * 0.5f + Mathf.Sin(t * 2f * Mathf.PI * 82.5f) * 0.3f + Mathf.Sin(t * 2f * Mathf.PI * 110f) * 0.15f) * 0.5f);
+            // rain: soft hiss plus big slow drops landing (fat, low "plips"), random but seamless when looped
+            float[] plipAt = new float[90]; float[] plipF = new float[90];
+            for (int i = 0; i < plipAt.Length; i++) { plipAt[i] = (float)rnd.NextDouble() * 3f; plipF[i] = 500f + (float)rnd.NextDouble() * 900f; }
+            float lp3 = 0f;
+            rainLoop = MakeLoop("rain", 3.0f, t =>
+            {
+                lp3 += (n() - lp3) * 0.35f;
+                float v = lp3 * 0.18f;
+                for (int i = 0; i < plipAt.Length; i++)
+                {
+                    float dt = t - plipAt[i]; if (dt < 0f) dt += 3f;   // wraps: tails continue across the loop point
+                    if (dt < 0.06f) v += Mathf.Sin(dt * 2f * Mathf.PI * plipF[i] * (1f - dt * 4f)) * Mathf.Exp(-dt * 70f) * 0.35f;
+                }
+                return v;
+            });
+            rainSrc = host.AddComponent<AudioSource>(); rainSrc.playOnAwake = false; rainSrc.loop = true; rainSrc.volume = 0f; rainSrc.clip = rainLoop;
             jetSrc.clip = jetLoop;
 
             musSrc = host.AddComponent<AudioSource>(); musSrc.playOnAwake = false; musSrc.loop = true; musSrc.volume = 0f;
@@ -192,9 +208,20 @@ namespace AstroScout
             if (jetSrc != null && jetSrc.isPlaying) { jetSrc.volume = 0f; jetSrc.Stop(); }
         }
 
-        // ambient loop: "wind", "hum" or null
+        // Rain loop volume follows the shower strength k (0..1).
+        public static void Rain(float k)
+        {
+            if (rainSrc == null) return;
+            float target = On ? Mathf.Clamp01(k) * 0.45f : 0f;
+            rainSrc.volume = Mathf.MoveTowards(rainSrc.volume, target, Time.deltaTime);
+            if (rainSrc.volume > 0.001f && !rainSrc.isPlaying) rainSrc.Play();
+            if (rainSrc.volume <= 0.001f && rainSrc.isPlaying) rainSrc.Stop();
+        }
+
+        // ambient loop: "wind", "hum" or null (a new ambience also silences any rain left from the last world)
         public static void Ambient(string kind, float vol)
         {
+            if (rainSrc != null && rainSrc.isPlaying) { rainSrc.volume = 0f; rainSrc.Stop(); }
             if (ambSrc == null) return;
             AudioClip c = kind == "wind" ? windLoop : kind == "hum" ? humLoop : null;
             if (c == null || !On) { ambSrc.Stop(); ambSrc.volume = 0; return; }
@@ -206,7 +233,7 @@ namespace AstroScout
         public static void SetOn(bool on)
         {
             On = on;
-            if (!on) { if (jetSrc != null) jetSrc.Stop(); if (ambSrc != null) ambSrc.Stop(); }
+            if (!on) { if (jetSrc != null) jetSrc.Stop(); if (ambSrc != null) ambSrc.Stop(); if (rainSrc != null) rainSrc.Stop(); }
         }
     }
 
