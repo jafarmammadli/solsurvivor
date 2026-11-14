@@ -20,6 +20,7 @@ crashlytics-buildid.txt
 .idea/
 *.csproj
 *.sln
+*.slnx
 *.suo
 *.user
 *.userprefs
@@ -42,3 +43,6 @@ Thumbs.db
 /Assets/TutorialInfo.meta
 /Assets/Readme.asset
 /Assets/Readme.asset.meta
+
+# Claude Code local settings
+.claude/
