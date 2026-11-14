@@ -38,7 +38,7 @@ namespace AstroScout
                 if (a.gravity > 2.5f) Sfx.Step();
             };
             hud.Say(w.def.intro);
-            if (w.def.id == "titan") { hud.Say(Data.BipCold); saidCold = true; }
+            if (w.def.id == "titan") { hud.Say(Data.BipCold); }
             w.streaks.Set(false);
         }
 
@@ -238,6 +238,7 @@ namespace AstroScout
                             w.rain.root.position = w.Ground(w.rain.root.position.x, w.rain.root.position.z);
                             w.rain.SetRain(true); rainTimer = 28f;
                             if (!saidRain) { saidRain = true; hud.Say(Data.BipRain); }
+                            if (!saidCold) { saidCold = true; bip.Talk(); }
                         }
                         else if (w.rain.raining && rainTimer <= 0f) { w.rain.SetRain(false); rainTimer = Random.Range(45f, 70f); }
                     }

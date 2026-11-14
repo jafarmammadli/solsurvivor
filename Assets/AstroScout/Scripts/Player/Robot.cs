@@ -8,7 +8,7 @@ namespace AstroScout
         Transform shell, eyeL, eyeR, antennaBall, ringT, beamT;
         Material eyeMat, antMat, beamMat;
         Vector3 smoothVel;
-        float blinkT = 2f, mood;
+        float blinkT = 2f;
         public Vector3 scanTarget; public bool scanning;
         public Transform lookTarget;
 
@@ -85,6 +85,6 @@ namespace AstroScout
             else if (beamT.gameObject.activeSelf) beamT.gameObject.SetActive(false);
         }
 
-        public void Talk() { mood = 1f; Sfx.Beep(); }
+        public void Talk() { Sfx.Beep(); }
     }
 }
