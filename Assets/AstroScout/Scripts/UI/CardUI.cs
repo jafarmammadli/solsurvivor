@@ -318,7 +318,8 @@ namespace AstroScout
             string full = dataVal.text;
             var num = System.Text.RegularExpressions.Regex.Match(full, @"\d[\d,]*(\.\d+)?");
             float value = 0f; int dec = num.Groups[1].Success ? num.Groups[1].Value.Length - 1 : 0; bool commas = num.Value.Contains(",");
-            bool count = num.Success && float.TryParse(num.Value.Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) && value > 0f && !(num.Value.Length == 4 && num.Index > 0 && value > 1900f);
+            // a comparison ("Kraken ≈ 400,000 · Caspian ≈ 371,000") must not count up: the rising first number reads smaller than the second
+            bool count = num.Success && !num.NextMatch().Success && float.TryParse(num.Value.Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) && value > 0f && !(num.Value.Length == 4 && num.Index > 0 && value > 1900f);
             if (count) dataVal.text = full.Substring(0, num.Index) + Format(0f, dec, commas) + full.Substring(num.Index + num.Length);
             yield return A2.Tween(0.45f, k =>
             {
