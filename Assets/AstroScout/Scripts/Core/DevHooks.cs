@@ -105,6 +105,10 @@ namespace AstroScout
                 case "tap": StartCoroutine(Tap(F(a, 1, 0.5f), F(a, 2, 0.5f))); break; // tap 0.5 0.5 : a real touch at screen fraction x,y
 #endif
                 case "bot": StopCoroutine("Bot"); StartCoroutine("Bot", a.Length > 1 ? a[1] : "careful"); break;
+                case "offline": // pretend the network failed: saved data, HUD shows the "saved data" tag
+                    SpaceWeather.From = SpaceWeather.Origin.Saved;
+                    if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
+                    break;
                 case "weather":
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
                               " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive +
@@ -184,9 +188,11 @@ namespace AstroScout
             }
         }
 
-        IEnumerator JetPulse()   // reckless: hold jump (jetpack / glide) about a third of the time
+        int botRun;   // each bot run gets an id; helpers from an older run stop by themselves
+
+        IEnumerator JetPulse(int id)   // reckless: hold jump (jetpack / glide) about a third of the time
         {
-            while (Game.I.mode == Mode.World)
+            while (id == botRun && Game.I.mode == Mode.World)
             {
                 GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + 1.2f;
                 yield return new WaitForSecondsRealtime(3.5f);
@@ -199,13 +205,14 @@ namespace AstroScout
             bool careful = style != "reckless";
             botMinO2 = 100f; int lastRescues = 0;
             BotLog("start " + style + " on " + w.def.id);
-            if (!careful) StartCoroutine(JetPulse());
+            int id = ++botRun;
+            if (!careful) StartCoroutine(JetPulse(id));
             if (careful && w.def.hazard == Hazard.Radiation) { yield return Go(g.world.Ground(w.vestPos.x, w.vestPos.y), false, 1.5f, null); m.ToggleVest(); }
             // the jump / glide discovery
             GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + (w.def.glide ? 3f : 0.6f);
             Steer(g.astro.transform.position + g.rig.Forward * 10f, true);
             yield return new WaitForSecondsRealtime(w.def.glide ? 4f : 3f);
-            while (g.mode == Mode.World && m.elapsed < 600f)
+            while (g.mode == Mode.World && m.elapsed < 600f && id == botRun && m == g.mission)
             {
                 if (g.card.IsOpen) { g.card.Close(); yield return null; continue; }
                 if (m.rescues != lastRescues) { lastRescues = m.rescues; BotLog("RESCUED"); }
@@ -218,7 +225,7 @@ namespace AstroScout
                         BotLog("storm warning, to shelter");
                         yield return Go(w.NearestShelter(p), true, 2f, null);
                         BotLog("sheltered=" + m.sheltered);
-                        while (g.mode == Mode.World && m.hazardPhase != 0) yield return null;
+                        while (g.mode == Mode.World && m.hazardPhase != 0) { if (g.card.IsOpen) g.card.Close(); yield return null; }
                         BotLog("storm over");
                         continue;
                     }
@@ -228,7 +235,7 @@ namespace AstroScout
                     {
                         BotLog("going home to refill");
                         yield return Go(home, true, 2f, null);
-                        while (g.mode == Mode.World && (m.o2 < 98f || m.power < 90f)) yield return null;
+                        while (g.mode == Mode.World && (m.o2 < 98f || m.power < 90f)) { if (g.card.IsOpen) g.card.Close(); yield return null; }
                         BotLog("refilled");
                         continue;
                     }
