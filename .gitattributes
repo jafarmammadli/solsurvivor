@@ -1,0 +1,18 @@
+* text=auto
+*.cs text eol=lf diff=csharp
+*.shader text eol=lf
+*.md text eol=lf
+
+# Unity YAML: merge with Unity's Smart Merge if configured, never treat as binary
+*.unity text eol=lf merge=unityyamlmerge linguist-generated
+*.prefab text eol=lf merge=unityyamlmerge linguist-generated
+*.asset text eol=lf merge=unityyamlmerge linguist-generated
+*.mat text eol=lf merge=unityyamlmerge linguist-generated
+*.meta text eol=lf merge=unityyamlmerge linguist-generated
+
+*.png binary
+*.jpg binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.mp3 binary

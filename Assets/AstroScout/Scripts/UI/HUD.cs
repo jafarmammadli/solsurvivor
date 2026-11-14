@@ -1,0 +1,263 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AstroScout
+{
+    // In-world interface: meters, compass, Bip's speech bubble and touch controls.
+    public class HUD
+    {
+        public RectTransform root;
+        Image o2Fill, powFill, radFill; Text o2Val, powVal, radVal, o2Lbl, powLbl, radLbl;
+        RectTransform compass; readonly List<Image> markers = new List<Image>(); Image baseMarker; Text nearText;
+        Text foundText, foundLbl; readonly List<Image> dots = new List<Image>();
+        RectTransform bubble; Text bubbleText; float bubbleUntil; readonly Queue<string> queue = new Queue<string>();
+        public RectTransform touchGroup; GameObject scanBtnGo; RectTransform scanPrompt; Text scanPromptText;
+        Image scanRing; Button vestBtn, finishBtn; Text keyHint;
+        RectTransform banner; Text bannerText; Image bannerImg;
+        public Image fade;
+        Image pauseBtn;
+        WorldScene world;
+
+        public void Build(System.Action onPause, System.Action onVest, System.Action onFinish)
+        {
+            root = UI.Fill(UI.Root, "HUD");
+
+            // camera drag area (behind everything else)
+            var pad = UI.Fill(root, "Camera pad");
+            var padImg = pad.gameObject.AddComponent<Image>(); padImg.color = new Color(0, 0, 0, 0); padImg.raycastTarget = true;
+            pad.gameObject.AddComponent<CamPad>();
+
+            // meters
+            var mp = UI.Panel(root, "Meters", new Color(0.04f, 0.07f, 0.17f, 0.72f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -22), new Vector2(470, 200), 1f, false);
+            Meter(mp.transform, 0, "o2", UI.Cyan, out o2Fill, out o2Val, out o2Lbl);
+            Meter(mp.transform, 1, "power", UI.Yellow, out powFill, out powVal, out powLbl);
+            Meter(mp.transform, 2, "rad", UI.Green, out radFill, out radVal, out radLbl);
+
+            // compass
+            var cp = UI.Panel(root, "Compass", new Color(0.04f, 0.07f, 0.17f, 0.72f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(720, 66), 1.2f, false);
+            compass = (RectTransform)cp.transform;
+            compass.gameObject.AddComponent<RectMask2D>();
+            UI.Img(compass, "Tick", UI.WhiteSprite, new Color(1, 1, 1, 0.6f), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(4, 16));
+            baseMarker = UI.Icon(compass, "home", Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, 38);
+            nearText = UI.Txt(root, "Nearest", "", 28, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(900, 40));
+            UI.Shade(nearText);
+
+            // discoveries
+            var fp = UI.Panel(root, "Found", new Color(0.04f, 0.07f, 0.17f, 0.72f), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-26, -22), new Vector2(300, 120), 1f, false);
+            foundLbl = UI.Txt(fp.transform, "Label", "", 24, UI.Muted, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(110, -28), new Vector2(190, 34));
+            foundText = UI.Txt(fp.transform, "Count", "0/6", 44, Color.white, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-80, -30), new Vector2(140, 50), UI.Black);
+            for (int i = 0; i < 6; i++)
+                dots.Add(UI.Img(fp.transform, "Dot", UI.Circle, new Color(1, 1, 1, 0.18f), new Vector2(0, 0), new Vector2(40 + i * 44, 32), new Vector2(30, 30)));
+
+            var pb = UI.Btn(root, "Pause", null, new Color(0.04f, 0.07f, 0.17f, 0.8f), Color.white, new Vector2(1, 1), new Vector2(-386, -70), new Vector2(96, 96), onPause, "pause");
+            pauseBtn = pb.GetComponent<Image>();
+
+            // Bip bubble
+            var bp = UI.Panel(root, "Bip bubble", new Color(0.95f, 0.97f, 1f, 0.97f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -160), new Vector2(980, 120), 1.2f, false);
+            bubble = (RectTransform)bp.transform;
+            var face = UI.Img(bubble, "Bip", UI.Circle, Gfx.Hex("#1a2340"), new Vector2(0, 0.5f), new Vector2(66, 0), new Vector2(84, 84));
+            UI.Img(face.transform, "Eye", UI.Round, UI.Cyan, new Vector2(0.5f, 0.5f), new Vector2(-14, 4), new Vector2(14, 22));
+            UI.Img(face.transform, "Eye", UI.Round, UI.Cyan, new Vector2(0.5f, 0.5f), new Vector2(14, 4), new Vector2(14, 22));
+            var bt = UI.Fill(bubble, "Text", 124, 10, 24, 10);
+            bubbleText = UI.TxtOn(bt, "", 30, UI.Ink, TextAnchor.MiddleLeft, UI.Bold);
+            bubble.gameObject.SetActive(false);
+
+            // storm banner
+            bannerImg = UI.Panel(root, "Banner", new Color(0.85f, 0.15f, 0.2f, 0.92f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -292), new Vector2(980, 78), 1.2f, false);
+            banner = (RectTransform)bannerImg.transform;
+            bannerText = UI.TxtOn(UI.Fill(banner, "Text", 20, 0, 20, 0), "", 32, Color.white, TextAnchor.MiddleCenter, UI.Black);
+            banner.gameObject.SetActive(false);
+
+            // scan progress ring
+            scanRing = UI.Img(root, "Scan ring", UI.RingSprite, UI.Cyan, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(170, 170));
+            scanRing.type = Image.Type.Filled; scanRing.fillMethod = Image.FillMethod.Radial360; scanRing.fillOrigin = 2; scanRing.fillAmount = 0f;
+            scanRing.gameObject.SetActive(false);
+
+            // desktop scan prompt
+            var sp = UI.Panel(root, "Scan prompt", new Color(0.06f, 0.1f, 0.24f, 0.92f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(620, 92), 1.4f, false);
+            scanPrompt = (RectTransform)sp.transform;
+            UI.Icon(scanPrompt, "scan", UI.Cyan, new Vector2(0, 0.5f), new Vector2(54, 0), 54);
+            scanPromptText = UI.TxtOn(UI.Fill(scanPrompt, "Text", 96, 0, 20, 0), "", 32, Color.white, TextAnchor.MiddleLeft, UI.Black);
+            scanPrompt.gameObject.SetActive(false);
+
+            // base buttons
+            vestBtn = UI.Btn(root, "Vest", "", Gfx.Hex("#3a4a6a"), Color.white, new Vector2(0.5f, 0), new Vector2(-280, 290), new Vector2(480, 96), onVest, "shield", 30);
+            finishBtn = UI.Btn(root, "Finish", "", UI.Green, UI.Ink, new Vector2(0.5f, 0), new Vector2(280, 290), new Vector2(480, 96), onFinish, "check", 30);
+            vestBtn.gameObject.SetActive(false); finishBtn.gameObject.SetActive(false);
+
+            // touch controls
+            touchGroup = UI.Fill(root, "Touch");
+            var joyArea = UI.Box(touchGroup, "Joystick", new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(760, 620));
+            var ja = joyArea.gameObject.AddComponent<Image>(); ja.color = new Color(0, 0, 0, 0); ja.raycastTarget = true;
+            var joy = joyArea.gameObject.AddComponent<Joystick>();
+            var ringImg = UI.Img(joyArea, "Ring", UI.RingSprite, new Color(1, 1, 1, 0.35f), new Vector2(0, 0), new Vector2(260, 250), new Vector2(240, 240));
+            var knobImg = UI.Img(joyArea, "Knob", UI.Circle, new Color(1, 1, 1, 0.55f), new Vector2(0, 0), new Vector2(260, 250), new Vector2(110, 110));
+            joy.ring = (RectTransform)ringImg.transform; joy.knob = (RectTransform)knobImg.transform;
+            joy.ring.anchorMin = joy.ring.anchorMax = joy.knob.anchorMin = joy.knob.anchorMax = new Vector2(0, 0);
+            joy.ring.anchoredPosition = joy.knob.anchoredPosition = Vector2.zero;
+            joy.ring.pivot = joy.knob.pivot = new Vector2(0.5f, 0.5f);
+            // place default ring centre inside the area
+            joy.ring.anchoredPosition = new Vector2(260, 250); joy.knob.anchoredPosition = new Vector2(260, 250);
+
+            var jb = UI.Img(touchGroup, "Jump", UI.Circle, new Color(1, 1, 1, 0.22f), new Vector2(1, 0), new Vector2(-190, 190), new Vector2(210, 210), true);
+            UI.Icon(jb.transform, "jump", Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, 96);
+            var hb = jb.gameObject.AddComponent<HoldButton>();
+            hb.onChange = down => { GameInput.UIJumpHeld = down; if (down) GameInput.UIJumpTap = true; };
+
+            var sb = UI.Img(touchGroup, "Scan", UI.Circle, Gfx.A(UI.Cyan, 0.85f), new Vector2(1, 0), new Vector2(-430, 150), new Vector2(180, 180), true);
+            UI.Icon(sb.transform, "scan", UI.Ink, new Vector2(0.5f, 0.5f), new Vector2(0, 12), 84);
+            UI.Txt(sb.transform, "Label", Loc.T("scan"), 26, UI.Ink, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(170, 34), UI.Black);
+            var sbtn = sb.gameObject.AddComponent<HoldButton>();
+            sbtn.onChange = down => { if (down) GameInput.UIScanTap = true; };
+            scanBtnGo = sb.gameObject;
+
+            keyHint = UI.Txt(root, "Keys", "", 22, new Color(1, 1, 1, 0.7f), TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(700, 26), new Vector2(1360, 60));
+            UI.Shade(keyHint);
+
+            var f = UI.Fill(root, "Fade");
+            fade = f.gameObject.AddComponent<Image>(); fade.color = new Color(0, 0, 0, 0); fade.raycastTarget = false;
+            Show(false);
+        }
+
+        void Meter(Transform parent, int row, string icon, Color c, out Image fill, out Text val, out Text lbl)
+        {
+            float y = -40 - row * 60;
+            UI.Icon(parent, icon, c, new Vector2(0, 1), new Vector2(44, y), 44);
+            var bg = UI.Panel(parent, "Bar", new Color(1, 1, 1, 0.12f), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(80, y), new Vector2(290, 40), 0.75f, false);
+            var fr = UI.Panel(bg.transform, "Fill", c, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(290, 40), 0.75f, false);
+            fill = fr;
+            lbl = UI.TxtOn(UI.Fill(bg.transform, "Label", 14, 0, 10, 0), "", 23, Color.white, TextAnchor.MiddleLeft, UI.Black);
+            UI.Shade(lbl, 0.6f, 2f);
+            val = UI.Txt(parent, "Value", "100%", 28, Color.white, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(420, y), new Vector2(90, 40), UI.Black);
+        }
+
+        public void Show(bool on) { root.gameObject.SetActive(on); }
+
+        public void Bind(WorldScene w)
+        {
+            world = w;
+            foreach (var m in markers) if (m != null) Object.Destroy(m.gameObject);
+            markers.Clear();
+            foreach (var p in w.pois)
+            {
+                if (p.def.auto) { markers.Add(null); continue; }
+                var img = UI.Icon(compass, "dot", w.def.accent, new Vector2(0.5f, 0.5f), Vector2.zero, 26);
+                markers.Add(img);
+            }
+            queue.Clear(); bubble.gameObject.SetActive(false); bubbleUntil = 0;
+            banner.gameObject.SetActive(false);
+            Relabel();
+        }
+
+        public void Relabel()
+        {
+            o2Lbl.text = Loc.T("o2"); powLbl.text = Loc.T("power"); radLbl.text = Loc.T("rad");
+            foundLbl.text = Loc.T("found");
+            keyHint.text = Loc.T("keys") + (world != null && world.def.id == "titan" ? "\n" + Loc.T("keys_titan") : "");
+            var t = scanBtnGo.GetComponentInChildren<Text>(); if (t != null) t.text = Loc.T("scan");
+            UI.SetLabel(finishBtn, Loc.T("end_mission"));
+        }
+
+        public void Say(string text, bool urgent = false)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            if (urgent) { queue.Clear(); bubbleUntil = 0; }
+            if (queue.Count > 3) queue.Dequeue();
+            queue.Enqueue(text);
+        }
+
+        public void SetBanner(string text, Color c)
+        {
+            bool on = !string.IsNullOrEmpty(text);
+            banner.gameObject.SetActive(on);
+            if (on) { bannerText.text = text; bannerImg.color = c; }
+        }
+
+        public void Tick(Mission m, Astronaut a, CameraRig rig)
+        {
+            float dt = Time.unscaledDeltaTime;
+            Bar(o2Fill, o2Val, m.o2, m.o2 < 25f ? UI.Red : UI.Cyan);
+            Bar(powFill, powVal, m.power, m.power < 20f ? UI.Orange : UI.Yellow);
+            Color rc = m.dose < 50f ? UI.Green : m.dose < 80f ? UI.Orange : UI.Red;
+            Bar(radFill, radVal, m.dose, rc);
+
+            // compass
+            float yaw = rig.yaw;
+            Poi near = world.NearestUnfound(a.transform.position);
+            for (int i = 0; i < world.pois.Count; i++)
+            {
+                var img = markers[i]; if (img == null) continue;
+                var p = world.pois[i];
+                if (p.found) { img.gameObject.SetActive(false); continue; }
+                img.gameObject.SetActive(true);
+                PlaceMarker((RectTransform)img.transform, a.transform.position, p.pos, yaw);
+                img.color = p == near ? Color.white : world.def.accent;
+                img.transform.localScale = Vector3.one * (p == near ? 1.35f : 1f);
+            }
+            PlaceMarker((RectTransform)baseMarker.transform, a.transform.position, Vector3.zero, yaw);
+            if (near != null)
+            {
+                float d = Vector2.Distance(new Vector2(near.pos.x, near.pos.z), new Vector2(a.transform.position.x, a.transform.position.z));
+                nearText.text = near.def.label + "  ·  " + Mathf.RoundToInt(d) + " m";
+            }
+            else nearText.text = world.FoundCount() >= world.pois.Count ? Loc.T("base") + "  ·  " + Mathf.RoundToInt(new Vector2(a.transform.position.x, a.transform.position.z).magnitude) + " m" : "";
+
+            int found = world.FoundCount();
+            foundText.text = found + "/" + world.pois.Count;
+            for (int i = 0; i < dots.Count; i++) dots[i].color = i < found ? UI.Green : new Color(1, 1, 1, 0.18f);
+
+            // scanning UI
+            bool touch = GameInput.TouchMode;
+            touchGroup.gameObject.SetActive(touch && !m.locked);
+            keyHint.gameObject.SetActive(!touch);
+            bool canScan = m.candidate != null && !m.scanning;
+            scanBtnGo.SetActive(canScan && touch);
+            scanPrompt.gameObject.SetActive(canScan && !touch);
+            if (canScan) scanPromptText.text = "E  —  " + Loc.T("scan") + ": " + m.candidate.def.label;
+            scanRing.gameObject.SetActive(m.scanning);
+            scanRing.fillAmount = m.scanProgress;
+
+            vestBtn.gameObject.SetActive(m.atVest && !m.locked);
+            if (m.atVest) UI.SetLabel(vestBtn, a.vest ? Loc.T("vest_on") : Loc.T("vest_off"));
+            vestBtn.GetComponent<Image>().color = a.vest ? Gfx.Hex("#2f8f5a") : Gfx.Hex("#3a4a6a");
+            finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked && (a.speed01 < 0.05f || found >= world.pois.Count));
+
+            // bubble
+            if (Time.unscaledTime > bubbleUntil)
+            {
+                if (queue.Count > 0)
+                {
+                    string s = queue.Dequeue();
+                    bubbleText.text = s;
+                    bubble.gameObject.SetActive(true);
+                    bubbleUntil = Time.unscaledTime + 2.8f + s.Length / 22f;
+                    var h = Mathf.Max(120f, bubbleText.preferredHeight + 34f);
+                    bubble.sizeDelta = new Vector2(980, h);
+                    Sfx.Beep();
+                }
+                else bubble.gameObject.SetActive(false);
+            }
+        }
+
+        void PlaceMarker(RectTransform r, Vector3 from, Vector3 to, float camYaw)
+        {
+            Vector3 d = to - from; d.y = 0;
+            float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            float delta = Mathf.DeltaAngle(camYaw, ang);
+            float x = Mathf.Clamp(delta / 100f, -1f, 1f) * 330f;
+            r.anchoredPosition = new Vector2(x, 0);
+            var img = r.GetComponent<Image>();
+            if (img != null) { var c = img.color; c.a = Mathf.Abs(delta) > 100f ? 0.45f : 1f; img.color = c; }
+        }
+
+        static void Bar(Image fill, Text val, float v, Color c)
+        {
+            float k = Mathf.Clamp01(v / 100f);
+            var r = (RectTransform)fill.transform;
+            r.sizeDelta = new Vector2(Mathf.Max(28f, 290f * k), 40f);
+            fill.color = c; fill.enabled = k > 0.005f;
+            val.text = Mathf.RoundToInt(v) + "%";
+        }
+    }
+}

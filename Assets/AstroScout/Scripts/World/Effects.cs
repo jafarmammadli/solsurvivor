@@ -1,0 +1,374 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AstroScout
+{
+    // Procedural planet textures (equirectangular) for the sky and the solar-system map.
+    public static class PlanetTex
+    {
+        static readonly Dictionary<string, Texture2D> cache = new Dictionary<string, Texture2D>();
+
+        public static Texture2D Get(string id, int w = 256)
+        {
+            string key = id + w;
+            Texture2D t;
+            if (cache.TryGetValue(key, out t) && t != null) return t;
+            t = Make(id, w, w / 2);
+            cache[key] = t;
+            return t;
+        }
+
+        static Color H(string s) { return Gfx.Hex(s); }
+
+        static Texture2D Make(string id, int w, int h)
+        {
+            return Gfx.Tex(w, h, (x, y) =>
+            {
+                float lon = (x + 0.5f) / w * Mathf.PI * 2f, lat = ((y + 0.5f) / h - 0.5f) * Mathf.PI;
+                var p = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));
+                float alat = Mathf.Abs(lat) * Mathf.Rad2Deg;
+                switch (id)
+                {
+                    case "earth":
+                        {
+                            float n = Noise.Fbm3(p * 2.1f + Vector3.one * 3f, 5, 4);
+                            Color c;
+                            if (n > 0.52f)
+                            {
+                                float dry = Noise.Fbm3(p * 4f, 3, 9);
+                                c = Color.Lerp(H("#3f8f46"), H("#c9a96a"), Mathf.Clamp01((dry - 0.45f) * 3f + (alat < 32f && alat > 15f ? 0.4f : 0f)));
+                            }
+                            else c = Color.Lerp(H("#0f3d8c"), H("#2c74c9"), Mathf.Clamp01((n - 0.3f) * 4f));
+                            if (alat > 70f) c = Color.Lerp(c, Color.white, Mathf.Clamp01((alat - 70f) / 6f));
+                            float cl = Noise.Fbm3(p * 3.2f + Vector3.one * 7f, 4, 13);
+                            c = Color.Lerp(c, Color.white, Mathf.Clamp01((cl - 0.55f) * 4f) * 0.85f);
+                            return c;
+                        }
+                    case "mars":
+                        {
+                            float n = Noise.Fbm3(p * 2.5f, 5, 21);
+                            Color c = Color.Lerp(H("#7a3a22"), H("#d27a48"), Mathf.Clamp01((n - 0.35f) * 2.4f));
+                            if (alat > 76f) c = Color.Lerp(c, Color.white, Mathf.Clamp01((alat - 76f) / 5f));
+                            return c;
+                        }
+                    case "jupiter":
+                        {
+                            float warp = Noise.Fbm3(p * 3f, 4, 31) * 2.2f;
+                            float b = Mathf.Sin(lat * 16f + warp);
+                            Color c = Color.Lerp(H("#a8774e"), H("#efe2c8"), b * 0.5f + 0.5f);
+                            c = Color.Lerp(c, H("#c99a6a"), Mathf.Clamp01(Noise.Fbm3(p * 8f, 3, 33) - 0.4f));
+                            float dlon = Mathf.DeltaAngle(lon * Mathf.Rad2Deg, 60f) / 22f, dlat = (lat * Mathf.Rad2Deg + 22f) / 7f;
+                            float spot = dlon * dlon + dlat * dlat;
+                            if (spot < 1f) c = Color.Lerp(c, H("#c0563a"), (1f - spot) * 0.9f);
+                            return c;
+                        }
+                    case "saturn":
+                        {
+                            float b = Mathf.Sin(lat * 12f + Noise.Fbm3(p * 2f, 3, 41) * 1.2f);
+                            return Color.Lerp(H("#cdb07a"), H("#f3e3b5"), b * 0.5f + 0.5f);
+                        }
+                    case "uranus": return Color.Lerp(H("#86d4dc"), H("#b5ecee"), Mathf.Sin(lat * 6f) * 0.25f + 0.5f);
+                    case "neptune":
+                        {
+                            Color c = Color.Lerp(H("#2f4fc7"), H("#5b7ff0"), Mathf.Sin(lat * 9f + Noise.Fbm3(p * 3f, 3, 51)) * 0.3f + 0.5f);
+                            float dl = Mathf.DeltaAngle(lon * Mathf.Rad2Deg, 200f) / 14f, dt = (lat * Mathf.Rad2Deg + 20f) / 6f;
+                            if (dl * dl + dt * dt < 1f) c = Color.Lerp(c, H("#1a2a7a"), 0.7f);
+                            return c;
+                        }
+                    case "mercury":
+                        {
+                            float n = Noise.Fbm3(p * 5f, 5, 61);
+                            float cr = Noise.Value3(p.x * 14f, p.y * 14f, p.z * 14f, 62);
+                            Color c = Color.Lerp(H("#5f5a55"), H("#b0aaa2"), n);
+                            if (cr > 0.82f) c *= 0.8f;
+                            return c;
+                        }
+                    case "venus":
+                        {
+                            float n = Noise.Fbm3(p * 2f + new Vector3(Mathf.Sin(lat * 5f), 0, 0), 5, 71);
+                            return Color.Lerp(H("#c99e58"), H("#f2dca6"), n);
+                        }
+                    case "moon":
+                        {
+                            float n = Noise.Fbm3(p * 2.3f, 5, 81);
+                            Color c = Color.Lerp(H("#6d6e72"), H("#c3c4c7"), Mathf.Clamp01((n - 0.38f) * 2.5f));
+                            return c;
+                        }
+                    case "europa":
+                        {
+                            float n = Noise.Fbm3(p * 2f, 4, 91);
+                            Color c = Color.Lerp(H("#d9cbb2"), H("#f4f0e8"), n);
+                            float l1 = Mathf.Abs(Noise.Fbm3(p * 3.5f, 4, 92) - 0.5f);
+                            float l2 = Mathf.Abs(Noise.Fbm3(p * 6f, 3, 93) - 0.5f);
+                            if (l1 < 0.025f) c = Color.Lerp(c, H("#8a5034"), 0.8f);
+                            if (l2 < 0.018f) c = Color.Lerp(c, H("#9c6040"), 0.6f);
+                            return c;
+                        }
+                    case "titan":
+                        {
+                            float n = Noise.Fbm3(p * 1.5f, 3, 101);
+                            return Color.Lerp(H("#c47a2c"), H("#e8a85a"), n * 0.6f + Mathf.Sin(lat * 3f) * 0.1f);
+                        }
+                    case "sun":
+                        {
+                            float n = Noise.Fbm3(p * 12f, 3, 111);
+                            return Color.Lerp(H("#ff9a1a"), H("#fff1a8"), n);
+                        }
+                }
+                return Color.gray;
+            }, true, TextureWrapMode.Repeat);
+        }
+
+        public static Texture2D Rings()
+        {
+            Texture2D t;
+            if (cache.TryGetValue("rings", out t) && t != null) return t;
+            t = Gfx.Tex(256, 4, (x, y) =>
+            {
+                float r = x / 255f;
+                float a = (0.55f + 0.45f * Mathf.Sin(r * 60f) * Noise.Value3(r * 40f, 0, 0, 5)) * Mathf.Clamp01(r * 8f) * Mathf.Clamp01((1f - r) * 8f);
+                if (r > 0.62f && r < 0.67f) a *= 0.1f;
+                return new Color(0.95f, 0.88f, 0.72f, Mathf.Clamp01(a));
+            }, false);
+            cache["rings"] = t;
+            return t;
+        }
+    }
+
+    // Quads that always face the camera.
+    public class Billboards
+    {
+        public readonly List<Transform> items = new List<Transform>();
+        public void Face(Camera cam)
+        {
+            if (cam == null) return;
+            Quaternion r = cam.transform.rotation;
+            for (int i = 0; i < items.Count; i++) if (items[i] != null && items[i].gameObject.activeSelf) items[i].rotation = r;
+        }
+    }
+
+    // Mars dust devil: a twisting translucent funnel that wanders around.
+    public class DustDevil
+    {
+        public Transform root; Transform[] rings; Vector2 target; float speed, h;
+        Rand rnd; public float cooldown;
+
+        public DustDevil(Transform parent, Land land, int seed, Color dust)
+        {
+            rnd = new Rand(seed);
+            root = Gfx.Obj("Dust devil", parent, Vector3.zero).transform;
+            var tex = Gfx.Tex(64, 64, (x, y) =>
+            {
+                float s = 0.5f + 0.5f * Mathf.Sin(x / 64f * Mathf.PI * 2f * 5f + y * 0.15f);
+                float a = s * Mathf.Sin(y / 63f * Mathf.PI) * 0.8f;
+                return new Color(1, 1, 1, a);
+            }, false, TextureWrapMode.Repeat);
+            var mat = Gfx.Unlit(Gfx.A(dust, 0.32f), Blend.Alpha, tex, 1, false, 10, UnityEngine.Rendering.CullMode.Off);
+            h = rnd.R(22f, 34f);
+            rings = new Transform[5];
+            for (int i = 0; i < rings.Length; i++)
+            {
+                float y0 = h * i / rings.Length, y1 = h * (i + 1) / rings.Length;
+                float r0 = 0.6f + Mathf.Pow(y0 / h, 1.6f) * 7f, r1 = 0.6f + Mathf.Pow(y1 / h, 1.6f) * 7f;
+                rings[i] = Gfx.MeshObj("Funnel", MeshKit.Cylinder(r0, r1, y1 - y0, 20, false, false), mat, root, new Vector3(0, y0, 0), Vector3.one, false, false).transform;
+            }
+            var p = rnd.InCircle(80f);
+            root.position = new Vector3(p.x, land.Height(p.x, p.y), p.y);
+            target = rnd.InCircle(90f); speed = rnd.R(2.2f, 3.6f);
+        }
+
+        public void Tick(float dt, Land land)
+        {
+            Vector2 cur = new Vector2(root.position.x, root.position.z);
+            if ((target - cur).magnitude < 3f) target = rnd.InCircle(95f);
+            cur = Vector2.MoveTowards(cur, target, speed * dt);
+            root.position = new Vector3(cur.x, land.Height(cur.x, cur.y) - 0.2f, cur.y);
+            float t = Time.time;
+            for (int i = 0; i < rings.Length; i++)
+            {
+                rings[i].localRotation = Quaternion.Euler(0, t * (220f + i * 40f), 0);
+                float sway = Mathf.Sin(t * 0.8f + i * 0.6f) * i * 0.35f;
+                rings[i].localPosition = new Vector3(sway, rings[i].localPosition.y, Mathf.Cos(t * 0.7f + i) * i * 0.25f);
+            }
+            cooldown -= dt;
+        }
+    }
+
+    // Europa water-vapor plume: puffs rise from a vent and fade.
+    public class Plume
+    {
+        public Transform root; Transform[] puffs; float[] age; Vector3[] vel; Material mat; float timer, on;
+        Rand rnd; public bool erupting;
+
+        public Plume(Transform parent, Vector3 pos, Billboards bb, int seed)
+        {
+            rnd = new Rand(seed);
+            root = Gfx.Obj("Plume", parent, pos).transform;
+            mat = Gfx.Unlit(new Color(0.85f, 0.93f, 1f, 0.35f), Blend.Add, Gfx.SoftDot(), 2, false, 20);
+            var q = MeshKit.Quad();
+            puffs = new Transform[48]; age = new float[48]; vel = new Vector3[48];
+            for (int i = 0; i < puffs.Length; i++)
+            {
+                puffs[i] = Gfx.MeshObj("Puff", q, mat, root, Vector3.zero, Vector3.zero, false, false).transform;
+                age[i] = 99f; bb.items.Add(puffs[i]);
+            }
+            Gfx.MeshObj("Vent", MeshKit.Disc(2.2f, 20), Gfx.Lit(Gfx.Hex("#6a4a3a"), 0.2f), root, Vector3.up * 0.05f, Vector3.one, false);
+            timer = rnd.R(2f, 8f);
+        }
+
+        public void Tick(float dt)
+        {
+            timer -= dt;
+            if (timer <= 0f) { erupting = !erupting; timer = erupting ? rnd.R(9f, 14f) : rnd.R(10f, 18f); }
+            for (int i = 0; i < puffs.Length; i++)
+            {
+                age[i] += dt;
+                if (age[i] > 6f)
+                {
+                    if (erupting && rnd.F() < dt * 10f)
+                    {
+                        age[i] = 0f; puffs[i].localPosition = new Vector3(rnd.R(-0.6f, 0.6f), 0.5f, rnd.R(-0.6f, 0.6f));
+                        vel[i] = new Vector3(rnd.R(-1.2f, 1.2f), rnd.R(16f, 24f), rnd.R(-1.2f, 1.2f));
+                    }
+                    else { puffs[i].localScale = Vector3.zero; continue; }
+                }
+                vel[i].y -= 1.31f * dt;
+                puffs[i].localPosition += vel[i] * dt;
+                float k = age[i] / 6f, s = 2f + k * 16f;
+                puffs[i].localScale = Vector3.one * s * (1f - k * k);
+            }
+        }
+    }
+
+    // Titan rain: a slow methane shower under a cloud (drops fall at 1.6 m/s).
+    public class RainCloud
+    {
+        public Transform root; Transform[] drops; Transform cloud; Rand rnd; public bool raining; float timer;
+        const float FallSpeed = 1.6f, Radius = 16f, Top = 26f;
+
+        public RainCloud(Transform parent, Billboards bb, int seed)
+        {
+            rnd = new Rand(seed);
+            root = Gfx.Obj("Rain", parent, Vector3.zero).transform;
+            cloud = Gfx.Obj("Cloud", root, Vector3.up * (Top + 3f)).transform;
+            var cm = Gfx.Unlit(new Color(0.55f, 0.36f, 0.2f, 0.55f), Blend.Alpha, Gfx.SoftDot(), 1, false, 15);
+            var q = MeshKit.Quad();
+            for (int i = 0; i < 14; i++)
+            {
+                var p = rnd.InCircle(Radius * 0.9f);
+                var c = Gfx.MeshObj("Cloud puff", q, cm, cloud, new Vector3(p.x, rnd.R(-2f, 3f), p.y), Vector3.one * rnd.R(12f, 20f), false, false).transform;
+                bb.items.Add(c);
+            }
+            var dm = Gfx.Unlit(new Color(1f, 0.82f, 0.55f, 0.75f), Blend.Alpha, Gfx.SoftDot(), 1, false, 16);
+            drops = new Transform[220];
+            for (int i = 0; i < drops.Length; i++)
+            {
+                var p = rnd.InCircle(Radius);
+                drops[i] = Gfx.MeshObj("Drop", q, dm, root, new Vector3(p.x, rnd.R(0f, Top), p.y), new Vector3(0.12f, 0.45f, 1f), false, false).transform;
+                bb.items.Add(drops[i]);
+            }
+            SetRain(false);
+        }
+
+        public void SetRain(bool on)
+        {
+            raining = on;
+            foreach (var d in drops) d.gameObject.SetActive(on);
+        }
+
+        public void Tick(float dt, Land land)
+        {
+            if (!raining) return;
+            Vector3 c = root.position;
+            for (int i = 0; i < drops.Length; i++)
+            {
+                var lp = drops[i].localPosition;
+                lp.y -= FallSpeed * dt;
+                float g = land.Height(c.x + lp.x, c.z + lp.z) - c.y;
+                if (lp.y < g) { var p = rnd.InCircle(Radius); lp = new Vector3(p.x, Top, p.y); }
+                drops[i].localPosition = lp;
+            }
+        }
+    }
+
+    // Boot prints left in the dust. On the Moon they stay; on Mars the wind slowly erases them.
+    public class Footprints
+    {
+        readonly Transform[] prints; readonly Material mat; int next; readonly bool fade;
+        readonly float[] born;
+
+        public Footprints(Transform parent, Color c, bool fade, int count = 260)
+        {
+            this.fade = fade;
+            var tex = Gfx.Tex(32, 64, (x, y) =>
+            {
+                float dx = (x - 15.5f) / 12f, dy = (y - 31.5f) / 28f;
+                float d = dx * dx + dy * dy;
+                float a = Mathf.Clamp01((1f - d) * 3f) * (((y / 4) % 2 == 0) ? 0.85f : 0.65f);
+                return new Color(1, 1, 1, a);
+            }, true);
+            mat = Gfx.Unlit(Gfx.A(c, 0.55f), Blend.Alpha, tex, 1, false, -1);
+            var q = MeshKit.Quad();
+            var root = Gfx.Obj("Footprints", parent, Vector3.zero).transform;
+            prints = new Transform[count]; born = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                prints[i] = Gfx.MeshObj("Print", q, mat, root, Vector3.zero, new Vector3(0.18f, 0.34f, 1f), false, false).transform;
+                prints[i].gameObject.SetActive(false);
+            }
+        }
+
+        public void Add(Vector3 p, float yaw, Vector3 normal)
+        {
+            var t = prints[next]; next = (next + 1) % prints.Length;
+            t.gameObject.SetActive(true);
+            t.position = p + normal * 0.03f;
+            t.rotation = Quaternion.LookRotation(-normal, Quaternion.Euler(0, yaw, 0) * Vector3.forward);
+            t.localScale = new Vector3(0.18f, 0.34f, 1f);
+            born[System.Array.IndexOf(prints, t)] = Time.time;
+        }
+
+        public void Tick()
+        {
+            if (!fade) return;
+            float now = Time.time;
+            for (int i = 0; i < prints.Length; i++)
+            {
+                if (!prints[i].gameObject.activeSelf) continue;
+                float k = 1f - Mathf.Clamp01((now - born[i]) / 70f);
+                if (k <= 0f) prints[i].gameObject.SetActive(false);
+                else prints[i].localScale = new Vector3(0.18f * k + 0.02f, 0.34f * k + 0.04f, 1f);
+            }
+        }
+    }
+
+    // Fast streaks during a solar storm (particles from the Sun).
+    public class StormStreaks
+    {
+        readonly Transform root; readonly Transform[] s; readonly Rand rnd = new Rand(77);
+        public StormStreaks(Transform parent)
+        {
+            root = Gfx.Obj("Storm streaks", parent, Vector3.zero).transform;
+            var m = Gfx.Unlit(new Color(1f, 0.85f, 0.6f, 0.7f), Blend.Add, Gfx.SoftDot(), 2, false, 25);
+            s = new Transform[60];
+            var q = MeshKit.Quad();
+            for (int i = 0; i < s.Length; i++) s[i] = Gfx.MeshObj("Streak", q, m, root, Vector3.zero, new Vector3(0.05f, 3.5f, 1f), false, false).transform;
+            root.gameObject.SetActive(false);
+        }
+        public void Set(bool on) { root.gameObject.SetActive(on); }
+        public void Tick(float dt, Vector3 center, Vector3 sunDir, Camera cam)
+        {
+            if (!root.gameObject.activeSelf) return;
+            Vector3 dir = -sunDir.normalized;
+            for (int i = 0; i < s.Length; i++)
+            {
+                var p = s[i].position + dir * 60f * dt;
+                if ((p - center).sqrMagnitude > 900f || Random.value < 0.002f)
+                    p = center + new Vector3(rnd.R(-25f, 25f), rnd.R(0f, 18f), rnd.R(-25f, 25f)) - dir * 20f;
+                s[i].position = p;
+                Vector3 toCam = cam != null ? cam.transform.position - p : Vector3.back;
+                s[i].rotation = Quaternion.LookRotation(-toCam, dir);
+            }
+        }
+    }
+}

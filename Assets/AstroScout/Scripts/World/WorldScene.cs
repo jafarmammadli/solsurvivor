@@ -1,0 +1,555 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace AstroScout
+{
+    public class Poi
+    {
+        public int index; public DiscoveryDef def; public Vector3 pos; public float radius = 5f;
+        public Transform root, gem; public Renderer beam; public bool found;
+    }
+
+    public struct Blocker { public Vector2 c; public float r, top; }
+
+    // One explorable world: builds terrain, sky, base, discoveries and runs hazards.
+    public class WorldScene : MonoBehaviour
+    {
+        public WorldDef def;
+        public Land land;
+        public readonly List<Poi> pois = new List<Poi>();
+        public readonly List<Blocker> blockers = new List<Blocker>();
+        public Vector3 spawn; public float spawnYaw;
+        public Vector2 padCenter = Vector2.zero; public float padR = 7.6f;
+        public Vector2 domeCenter = new Vector2(-13f, 4f); public float domeZone = 6.5f;
+        public Vector2 vestPos = new Vector2(5.5f, -5.2f);
+        public Pit pit; public Crater psr;
+        public Renderer padRing; Material padRingMat;
+        public Transform skyRoot, sunDisc;
+        Material skyMat;
+        public Billboards bb = new Billboards();
+        public Footprints prints;
+        public StormStreaks streaks;
+        readonly List<DustDevil> devils = new List<DustDevil>();
+        readonly List<Plume> plumes = new List<Plume>();
+        public RainCloud rain;
+        Transform rotorA, rotorB, spinner, lakeT; Material lakeMat;
+        public Lake lake;
+
+        // ------------------------------------------------------------ build
+        public static WorldScene Create(WorldDef def, Transform parent)
+        {
+            var go = new GameObject("World " + def.id);
+            go.transform.SetParent(parent, false);
+            var w = go.AddComponent<WorldScene>();
+            w.def = def;
+            w.BuildAll();
+            return w;
+        }
+
+        void BuildAll()
+        {
+            Mats.Init();
+            land = new Land { seed = def.seed };
+            var r = new Rand(def.seed);
+            SetupFeatures(r);
+            land.Bake();
+            PlaceSeaPoi();
+
+            var terrainMat = Gfx.LitTex(PaintTerrain(), Color.white, def.groundSmooth);
+            Gfx.MeshObj("Terrain", land.BuildMesh(), terrainMat, transform, Vector3.zero, Vector3.one, true, true);
+
+            BuildBase();
+            BuildPois();
+            ScatterRocks(r);
+            BuildSpecials();
+            BuildSky();
+
+            spawn = Ground(2.5f, 3.2f); spawnYaw = 20f;
+            prints = new Footprints(transform, def.id == "europa" ? Gfx.Hex("#9aa4b0") : def.groundDark * 0.6f, def.id != "moon");
+            streaks = new StormStreaks(transform);
+        }
+
+        public Vector3 Ground(float x, float z) { return new Vector3(x, land.Height(x, z), z); }
+
+        void SetupFeatures(Rand r)
+        {
+            land.flats.Clear();
+            switch (def.id)
+            {
+                case "moon":
+                    land.noiseAmp = 1.1f; land.noiseScale = 0.02f; land.detailAmp = 0.28f;
+                    psr = new Crater { c = new Vector2(-62, 28), r = 23f, depth = 8.5f, rim = 0.22f };
+                    land.craters.Add(psr);
+                    land.craters.Add(new Crater { c = new Vector2(78, 46), r = 8.5f, depth = 2.6f, rim = 0.45f });
+                    land.bumps.Add(new Bump { c = new Vector2(30, 50), r = 14f, h = 5f });
+                    land.bumps.Add(new Bump { c = new Vector2(-10, 95), r = 30f, h = 9f });
+                    land.bumps.Add(new Bump { c = new Vector2(100, -80), r = 35f, h = 12f });
+                    pit = new Pit { c = new Vector2(60, -26), r = 10f, depth = 6.5f, rampDir = new Vector2(-0.92f, 0.38f) };
+                    land.pits.Add(pit);
+                    RandomCraters(r, 28, 4f, 17f, 0.22f);
+                    break;
+                case "mars":
+                    land.noiseAmp = 1.6f; land.noiseScale = 0.018f; land.detailAmp = 0.35f;
+                    land.duneAmp = 0.5f; land.duneDir = new Vector2(1f, 0.25f); land.duneLen = 9f;
+                    land.fans.Add(new Fan { c = new Vector2(-96, 80), dir = new Vector2(0.72f, -0.69f), len = 56f, h = 7.5f, step = 1.25f });
+                    land.bumps.Add(new Bump { c = new Vector2(110, 60), r = 40f, h = 14f });
+                    RandomCraters(r, 10, 4f, 12f, 0.16f);
+                    break;
+                case "europa":
+                    land.noiseAmp = 0.7f; land.noiseScale = 0.03f; land.detailAmp = 0.15f;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Vector2 a = r.InCircle(130f), dir = r.InCircle(1f).normalized;
+                        if (i == 0) { a = new Vector2(-50, -28); dir = new Vector2(0.8f, 0.6f).normalized; }
+                        if (i == 1) { a = new Vector2(-50, -28); dir = new Vector2(-0.3f, 0.95f).normalized; }
+                        var rd = new Ridge { a = a - dir * 140f, b = a + dir * 140f, w = r.R(5f, 7f), h = r.R(1.8f, 2.8f) };
+                        if (DistToSeg(Vector2.zero, rd.a, rd.b) < 16f) continue;
+                        land.ridges.Add(rd);
+                    }
+                    RandomCraters(r, 3, 4f, 9f, 0.18f);
+                    break;
+                case "titan":
+                    land.noiseAmp = 0.9f; land.noiseScale = 0.02f; land.detailAmp = 0.2f;
+                    land.duneAmp = 2.4f; land.duneDir = new Vector2(1f, 0.12f); land.duneLen = 30f;
+                    land.seaLevel = -1.6f;
+                    lake = new Lake { c = new Vector2(-112, 4), r = 48f, depth = 3f };
+                    land.lakes.Add(lake);
+                    break;
+            }
+            // flat areas: base and discovery sites
+            land.AddFlat(new Vector2(-3, 2), 17f, 8f);
+            foreach (var d in def.disc)
+            {
+                if (d.auto) continue;
+                if (d.kind == "ice" || d.kind == "pit" || d.kind == "crater" || d.kind == "sea") continue;
+                land.AddFlat(d.pos, 4.5f, 4f);
+            }
+        }
+
+        static float DistToSeg(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - a - ab * t).magnitude;
+        }
+
+        void RandomCraters(Rand r, int n, float rMin, float rMax, float depthK)
+        {
+            int tries = 0;
+            while (n > 0 && tries++ < 400)
+            {
+                var c = r.InCircle(135f); float rad = r.R(rMin, rMax);
+                if (c.magnitude < 26f + rad) continue;
+                bool bad = false;
+                foreach (var d in def.disc) if (!d.auto && (d.pos - c).magnitude < rad + 10f) bad = true;
+                if (pit != null && (pit.c - c).magnitude < rad + pit.r + 16f) bad = true;
+                if (bad) continue;
+                land.craters.Add(new Crater { c = c, r = rad, depth = rad * depthK * r.R(0.7f, 1.2f), rim = 0.3f });
+                n--;
+            }
+        }
+
+        void PlaceSeaPoi()
+        {
+            if (lake == null) return;
+            foreach (var d in def.disc)
+            {
+                if (d.kind != "sea") continue;
+                Vector2 dir = (Vector2.zero - lake.c).normalized;
+                Vector2 p = lake.c;
+                for (int i = 0; i < 200; i++)
+                {
+                    p += dir;
+                    if (!land.InLake(p.x, p.y) && land.Height(p.x, p.y) > land.seaLevel + 0.25f) break;
+                }
+                d.pos = p + dir * 3f;
+            }
+        }
+
+        // --------------------------------------------------------- painting
+        Texture2D PaintTerrain()
+        {
+            var fresh = def.id == "moon" ? land.craters[1] : null;
+            return land.BuildTexture(512, (x, z, h, n) =>
+            {
+                float big = Noise.Fbm2(x * 0.012f, z * 0.012f, 3, def.seed + 40);
+                float fine = Noise.Fbm2(x * 0.35f, z * 0.35f, 2, def.seed + 41);
+                float slope = 1f - n.y;
+                Color c = Color.Lerp(def.groundDark, def.ground, Mathf.Clamp01(big * 1.6f - 0.15f));
+                c = Color.Lerp(c, def.groundLight, Mathf.Clamp01((fine - 0.55f) * 1.4f));
+                switch (def.id)
+                {
+                    case "moon":
+                        {
+                            float rim; float inside = land.CraterMask(x, z, out rim);
+                            c = Color.Lerp(c, def.groundDark, inside * 0.35f);
+                            c = Color.Lerp(c, def.groundLight, rim * 0.45f);
+                            if (fresh != null)
+                            {
+                                Vector2 q = new Vector2(x, z) - fresh.c; float d = q.magnitude / fresh.r;
+                                float ang = Mathf.Atan2(q.y, q.x);
+                                float ray = Mathf.Pow(Mathf.Abs(Mathf.Sin(ang * 7f + Mathf.Sin(ang * 3f) * 2f)), 8f);
+                                float fall = d > 0.9f ? Mathf.Clamp01(1f - (d - 0.9f) / 3.2f) : 0.6f;
+                                c = Color.Lerp(c, Color.white * 0.92f, ray * fall * 0.8f + (d < 1.2f ? 0.25f : 0f));
+                            }
+                            break;
+                        }
+                    case "mars":
+                        {
+                            var f = land.fans[0]; Vector2 q = new Vector2(x, z) - f.c;
+                            if (q.magnitude < f.len && Vector2.Angle(f.dir, q) < 70f)
+                            {
+                                float band = Mathf.Sin(h * 2.6f) * 0.5f + 0.5f;
+                                c = Color.Lerp(c, Color.Lerp(Gfx.Hex("#8a4a2c"), Gfx.Hex("#d9a070"), band), 0.65f);
+                            }
+                            c = Color.Lerp(c, def.groundDark, Mathf.Clamp01(slope * 2.2f) * 0.4f);
+                            break;
+                        }
+                    case "europa":
+                        {
+                            float rd = land.RidgeDist(x, z);
+                            if (rd < 1.6f) c = Color.Lerp(c, Gfx.Hex("#9a6040"), Mathf.Clamp01(1.6f - rd) * 0.75f);
+                            if (rd < 0.35f) c = Color.Lerp(c, Gfx.Hex("#5e3624"), 0.6f);
+                            float chaos = Noise.Fbm2(x * 0.03f, z * 0.03f, 3, def.seed + 50);
+                            if (chaos > 0.62f) c = Color.Lerp(c, Gfx.Hex("#b08060"), (chaos - 0.62f) * 2.2f);
+                            c = Color.Lerp(c, Gfx.Hex("#c9d8e8"), Mathf.Clamp01(slope * 3f) * 0.35f);
+                            break;
+                        }
+                    case "titan":
+                        {
+                            float dune = Mathf.Clamp01((h + 1.5f) / 4f);
+                            c = Color.Lerp(def.groundDark, def.ground, dune);
+                            if (land.seaLevel > -900f)
+                            {
+                                float wet = 1f - Mathf.Clamp01((h - land.seaLevel) / 1.2f);
+                                c = Color.Lerp(c, Gfx.Hex("#2e1e10"), wet * 0.8f);
+                            }
+                            break;
+                        }
+                }
+                // darker inside the Moon pit
+                if (pit != null)
+                {
+                    float d = (new Vector2(x, z) - pit.c).magnitude;
+                    if (d < pit.r) c = Color.Lerp(c, def.groundDark * 0.7f, 0.5f);
+                }
+                c.a = 1f;
+                return c;
+            });
+        }
+
+        // --------------------------------------------------------- base
+        void BuildBase()
+        {
+            var bt = Gfx.Obj("Base", transform, Ground(0, 0)).transform;
+            Models.RefillPad(bt, out padRing);
+            padRingMat = padRing.sharedMaterial = Gfx.Emissive(Gfx.Hex("#4cc9f0"), Gfx.Hex("#4cc9f0"), 2f);
+            var lander = Models.Lander(bt, def.accent);
+            lander.localPosition = new Vector3(-4f, 0, -2f);
+            lander.localRotation = Quaternion.Euler(0, 160f, 0);
+            blockers.Add(new Blocker { c = new Vector2(-4f, -2f), r = 2.3f, top = 6f });
+
+            var dome = Models.Dome(transform, def.accent);
+            dome.position = Ground(domeCenter.x, domeCenter.y) - Vector3.up * 0.3f;
+            dome.rotation = Quaternion.Euler(0, -90f, 0);
+            blockers.Add(new Blocker { c = domeCenter, r = 4.1f, top = 3.2f });
+
+            var vest = Models.VestRack(transform);
+            vest.position = Ground(vestPos.x, vestPos.y);
+            vest.rotation = Quaternion.Euler(0, -40f, 0);
+            blockers.Add(new Blocker { c = vestPos, r = 0.5f, top = 2.2f });
+        }
+
+        public bool InBase(Vector3 p)
+        {
+            var q = new Vector2(p.x, p.z);
+            return (q - padCenter).magnitude < padR || (q - domeCenter).magnitude < domeZone;
+        }
+
+        public bool AtVest(Vector3 p) { return (new Vector2(p.x, p.z) - vestPos).magnitude < 2.4f; }
+
+        public bool InPit(Vector3 p)
+        {
+            if (pit == null) return false;
+            float d = (new Vector2(p.x, p.z) - pit.c).magnitude;
+            return d < pit.r * 0.82f && p.y < land.RawBase(pit.c.x + pit.r * 1.5f, pit.c.y) - 3f;
+        }
+
+        public bool InDark(Vector3 p)
+        {
+            if (def.id == "titan") return true;
+            if (psr != null && (new Vector2(p.x, p.z) - psr.c).magnitude < psr.r * 0.78f) return true;
+            if (pit != null && InPit(p)) return true;
+            return false;
+        }
+
+        public bool Sheltered(Vector3 p) { return InBase(p) || InPit(p); }
+
+        // --------------------------------------------------------- discoveries
+        void BuildPois()
+        {
+            for (int i = 0; i < def.disc.Length; i++)
+            {
+                var d = def.disc[i];
+                var poi = new Poi { index = i, def = d, found = Save.IsFound(def.id, i) };
+                pois.Add(poi);
+                if (d.auto) continue;
+                Vector3 at = Ground(d.pos.x, d.pos.y);
+                poi.pos = at;
+                var holder = Gfx.Obj("POI " + d.kind, transform, at).transform;
+                poi.root = holder;
+                Transform model = null;
+                switch (d.kind)
+                {
+                    case "antenna": model = Models.Antenna(holder, def.accent); blockers.Add(new Blocker { c = d.pos, r = 1.2f, top = 3.5f }); break;
+                    case "ice": model = Models.IceCrystals(holder, def.seed); poi.radius = 6f; break;
+                    case "pit": model = Models.PitMarker(holder); model.localPosition = new Vector3(-2.5f, 0, 1.5f); poi.radius = 6.5f; break;
+                    case "dust": model = Models.SampleKit(holder, def.accent); break;
+                    case "crater": model = Models.Meteorite(holder); break;
+                    case "rust": model = Models.RedRock(holder); blockers.Add(new Blocker { c = d.pos, r = 1.3f, top = 1.6f }); break;
+                    case "delta": model = Models.LayeredRock(holder); blockers.Add(new Blocker { c = d.pos, r = 1.9f, top = 2.3f }); break;
+                    case "moxie": model = Models.Moxie(holder); blockers.Add(new Blocker { c = d.pos, r = 1.0f, top = 1.2f }); break;
+                    case "heli": model = Models.Helicopter(holder, out rotorA, out rotorB); break;
+                    case "ocean": model = Models.Borehole(holder); break;
+                    case "cracks": model = Models.Sparkles(holder); model.gameObject.SetActive(false); break;
+                    case "oxygen": model = Models.Sparkles(holder); break;
+                    case "vault": model = Models.Vault(holder); blockers.Add(new Blocker { c = d.pos, r = 1.1f, top = 1.3f }); break;
+                    case "sea": model = Models.SeaMarker(holder); break;
+                    case "rain": model = Models.RainGauge(holder); break;
+                    case "haze": model = Models.HazeMast(holder, out spinner); blockers.Add(new Blocker { c = d.pos, r = 0.5f, top = 5f }); break;
+                    case "pebbles": model = Models.HuygensProbe(holder, def.seed); break;
+                }
+                if (model != null && d.kind != "pit") model.localRotation = Quaternion.Euler(0, Noise.Hash01(i, def.seed) * 360f, 0);
+                var beacon = Models.Beacon(holder, poi.found ? UI.Green : def.accent, out poi.beam, out poi.gem);
+                if (d.kind == "ice" || d.kind == "pit") beacon.localPosition = Vector3.up * 0.2f;
+                SetFoundLook(poi);
+            }
+        }
+
+        public void SetFoundLook(Poi p)
+        {
+            if (p.root == null) return;
+            if (p.found)
+            {
+                p.beam.gameObject.SetActive(false);
+                p.gem.localScale = Vector3.one * 0.55f;
+                var r = p.gem.GetComponent<Renderer>();
+                r.sharedMaterial = Gfx.Hologram(UI.Green, 1.4f, 30f);
+            }
+        }
+
+        public Poi NearestUnfound(Vector3 from)
+        {
+            Poi best = null; float bd = float.MaxValue;
+            foreach (var p in pois)
+            {
+                if (p.found || p.def.auto) continue;
+                float d = (p.pos - from).sqrMagnitude;
+                if (d < bd) { bd = d; best = p; }
+            }
+            return best;
+        }
+
+        public Poi ScanCandidate(Vector3 from)
+        {
+            foreach (var p in pois)
+            {
+                if (p.found || p.def.auto) continue;
+                Vector2 d = new Vector2(p.pos.x - from.x, p.pos.z - from.z);
+                if (d.magnitude < p.radius && Mathf.Abs(p.pos.y - from.y) < 5f) return p;
+            }
+            return null;
+        }
+
+        public int FoundCount() { int n = 0; foreach (var p in pois) if (p.found) n++; return n; }
+
+        // --------------------------------------------------------- rocks
+        void ScatterRocks(Rand r)
+        {
+            var meshes = new Mesh[6];
+            for (int i = 0; i < meshes.Length; i++) meshes[i] = MeshKit.Rock(def.seed * 10 + i, def.id == "titan" ? 0.12f : 0.32f, def.id == "titan" ? 2 : 1);
+            var mat = Gfx.Lit(def.rock, def.id == "europa" ? 0.6f : def.id == "titan" ? 0.5f : 0.12f);
+            var mat2 = Gfx.Lit(def.rock * 0.8f, def.id == "europa" ? 0.5f : 0.1f);
+            int count = def.id == "europa" ? 90 : def.id == "titan" ? 110 : def.id == "mars" ? 210 : 170;
+            var parent = Gfx.Obj("Rocks", transform, Vector3.zero).transform;
+            int placed = 0, tries = 0;
+            while (placed < count && tries++ < count * 8)
+            {
+                var p = r.InCircle(132f);
+                if (p.magnitude < 18f) continue;
+                bool bad = false;
+                foreach (var d in def.disc) if (!d.auto && (d.pos - p).magnitude < 7f) bad = true;
+                if (pit != null && (p - pit.c).magnitude < pit.r + 14f) bad = true;
+                if (land.InLake(p.x, p.y)) bad = true;
+                if (bad) continue;
+                float s = r.F() < 0.12f ? r.R(1.6f, 3.4f) : r.R(0.25f, 1.1f);
+                if (def.id == "europa") s *= 1.5f;
+                var go = Gfx.MeshObj("Rock", meshes[r.I(0, meshes.Length)], r.F() < 0.5f ? mat : mat2, parent,
+                    Ground(p.x, p.y) + Vector3.down * s * 0.12f, new Vector3(s * r.R(0.8f, 1.3f), s * r.R(0.6f, 1.1f), s * r.R(0.8f, 1.3f)), s > 0.5f, true);
+                go.transform.rotation = Quaternion.Euler(def.id == "europa" ? r.R(-25f, 25f) : 0f, r.R(0f, 360f), def.id == "europa" ? r.R(-20f, 20f) : 0f);
+                if (s > 1.2f) blockers.Add(new Blocker { c = p, r = s * 0.55f, top = s * 0.6f });
+                placed++;
+            }
+        }
+
+        // --------------------------------------------------------- specials
+        void BuildSpecials()
+        {
+            switch (def.id)
+            {
+                case "mars":
+                    for (int i = 0; i < 2; i++) devils.Add(new DustDevil(transform, land, def.seed + i * 7, Gfx.Hex("#e3b58a")));
+                    break;
+                case "europa":
+                    plumes.Add(new Plume(transform, Ground(-95f, 62f), bb, 3));
+                    plumes.Add(new Plume(transform, Ground(88f, 78f), bb, 4));
+                    break;
+                case "titan":
+                    {
+                        var tex = Gfx.Tex(64, 64, (x, y) =>
+                        {
+                            float n = Noise.Fbm2(x * 0.15f, y * 0.15f, 3, 5);
+                            return Color.Lerp(Gfx.Hex("#2a1a0c"), Gfx.Hex("#7a4a22"), n * 0.9f);
+                        }, true, TextureWrapMode.Repeat);
+                        lakeMat = Gfx.LitTex(tex, Gfx.Hex("#5a3c22"), 0.93f);
+                        lakeMat.SetTextureScale("_BaseMap", new Vector2(18f, 18f));
+                        lakeT = Gfx.MeshObj("Methane sea", MeshKit.Disc(lake.r * 1.9f, 64), lakeMat, transform,
+                            new Vector3(lake.c.x, land.seaLevel, lake.c.y), Vector3.one, false, false).transform;
+                        rain = new RainCloud(transform, bb, 9);
+                        var rp = def.disc[3].pos; rain.root.position = Ground(rp.x, rp.y);
+                        break;
+                    }
+            }
+        }
+
+        // --------------------------------------------------------- sky & light
+        void BuildSky()
+        {
+            skyRoot = Gfx.Obj("Sky objects", transform, Vector3.zero).transform;
+            Vector3 sunDir = SunDir();
+            if (def.stars)
+            {
+                var sm = Gfx.Unlit(Color.white, Blend.Add, Gfx.SoftDot(), 0, true, -50);
+                Gfx.MeshObj("Stars", MeshKit.Stars(1400, 1500f, def.seed, 2.2f), sm, skyRoot, Vector3.zero, Vector3.one, false, false);
+            }
+            // sun: disc + glow
+            float sunSize = def.id == "mars" ? 26f : def.id == "europa" ? 10f : def.id == "titan" ? 40f : 30f;
+            var glowMat = Gfx.Unlit(Gfx.A(def.sunColor, def.id == "titan" ? 0.35f : 0.9f), Blend.Add, Gfx.SoftDot(), 0, false, -40);
+            var q = MeshKit.Quad();
+            sunDisc = Gfx.Obj("Sun", skyRoot, sunDir * 1450f).transform;
+            var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : Color.white, Blend.Add, Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
+            Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * 7f, false, false);
+            bb.items.Add(sunDisc);
+
+            if (def.id == "moon")
+            {
+                var em = Gfx.LitTex(PlanetTex.Get("earth", 256), Color.white, 0.3f);
+                var e = Gfx.MeshObj("Earth", MeshKit.Sphere(32, 48), em, skyRoot, Dir(35f, 6f) * 1400f, Vector3.one * 100f, false, false);
+                e.transform.rotation = Quaternion.Euler(10f, 40f, 15f);
+            }
+            if (def.id == "europa")
+            {
+                var jm = Gfx.LitTex(PlanetTex.Get("jupiter", 512), Color.white, 0.2f);
+                var j = Gfx.MeshObj("Jupiter", MeshKit.Sphere(48, 64), jm, skyRoot, Dir(-22f, 9f) * 1400f, Vector3.one * 300f, false, false);
+                j.transform.rotation = Quaternion.Euler(0f, 20f, 3f);
+                var io = Gfx.LitTex(PlanetTex.Get("venus", 64), Gfx.Hex("#ffe08a"), 0.2f);
+                Gfx.MeshObj("Io", MeshKit.Sphere(16, 24), io, skyRoot, Dir(-30f, 40f) * 1400f, Vector3.one * 16f, false, false);
+            }
+            if (def.id == "mars")
+            {
+                var pm = Gfx.Lit(Gfx.Hex("#6e6258"), 0.1f);
+                var ph = Gfx.MeshObj("Phobos", MeshKit.Rock(5, 0.35f), pm, skyRoot, Dir(250f, 38f) * 1400f, new Vector3(16f, 12f, 13f), false, false);
+                ph.transform.rotation = Quaternion.Euler(30f, 10f, 0);
+            }
+        }
+
+        static Vector3 Dir(float az, float el)
+        {
+            return Quaternion.Euler(-el, az, 0) * Vector3.forward;
+        }
+
+        public Vector3 SunDir() { return Dir(def.sunAz, def.sunElev); }
+
+        public void ApplyEnvironment(Camera cam, Light sun)
+        {
+            Vector3 sd = SunDir();
+            sun.transform.rotation = Quaternion.LookRotation(-sd);
+            sun.color = def.sunColor; sun.intensity = def.sunIntensity;
+            sun.shadows = LightShadows.Soft; sun.shadowStrength = def.id == "moon" || def.id == "europa" ? 0.92f : 0.75f;
+            sun.enabled = true;
+            RenderSettings.sun = sun;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = def.ambSky; RenderSettings.ambientEquatorColor = def.ambEquator; RenderSettings.ambientGroundColor = def.ambGround;
+            RenderSettings.fog = def.fog;
+            RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = def.fogColor;
+            RenderSettings.fogStartDistance = def.fogStart; RenderSettings.fogEndDistance = def.fogEnd;
+            if (skyMat == null) skyMat = Gfx.Sky(def.skyTop, def.skyHorizon, def.skyBottom, sd, def.skyGlow, def.glowStrength, def.skyExp);
+            if (skyMat != null) { RenderSettings.skybox = skyMat; cam.clearFlags = CameraClearFlags.Skybox; }
+            else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = def.skyHorizon; }
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            DynamicGI.UpdateEnvironment();
+            cam.farClipPlane = 4000f; cam.nearClipPlane = 0.1f; cam.fieldOfView = 55f;
+            Sfx.Ambient(def.id == "mars" || def.id == "titan" ? "wind" : "hum", def.id == "titan" ? 0.35f : def.id == "mars" ? 0.25f : 0.12f);
+        }
+
+        // --------------------------------------------------------- runtime
+        public void SetFog(float end) { RenderSettings.fogEndDistance = end; }
+
+        public void Collide(ref Vector3 p, float radius)
+        {
+            for (int i = 0; i < blockers.Count; i++)
+            {
+                var b = blockers[i];
+                Vector2 d = new Vector2(p.x - b.c.x, p.z - b.c.y);
+                float min = b.r + radius;
+                if (d.sqrMagnitude < min * min && p.y < land.Height(b.c.x, b.c.y) + b.top)
+                {
+                    float m = d.magnitude;
+                    Vector2 n = m > 0.0001f ? d / m : Vector2.right;
+                    p.x = b.c.x + n.x * min; p.z = b.c.y + n.y * min;
+                }
+            }
+            Vector2 flat = new Vector2(p.x, p.z);
+            if (flat.magnitude > 128f) { flat = flat.normalized * 128f; p.x = flat.x; p.z = flat.y; }
+        }
+
+        public void Tick(float dt, Camera cam, Vector3 playerPos)
+        {
+            float t = Time.time;
+            if (skyRoot != null && cam != null) skyRoot.position = cam.transform.position;
+            bb.Face(cam);
+            foreach (var p in pois)
+            {
+                if (p.gem == null) continue;
+                p.gem.localRotation = Quaternion.Euler(0, t * 60f, 0);
+                p.gem.localPosition = Vector3.up * ((p.found ? 2.6f : 3.6f) + Mathf.Sin(t * 2f + p.index) * 0.25f);
+            }
+            if (padRingMat != null) Gfx.SetGlow(padRingMat, Gfx.Hex("#4cc9f0"), 1.4f + Mathf.Sin(t * 3f) * 0.6f);
+            foreach (var d in devils) d.Tick(dt, land);
+            foreach (var pl in plumes) pl.Tick(dt);
+            if (rain != null) rain.Tick(dt, land);
+            if (rotorA != null) { rotorA.localRotation = Quaternion.Euler(0, t * 40f, 0); rotorB.localRotation = Quaternion.Euler(0, -t * 40f, 0); }
+            if (spinner != null) spinner.localRotation = Quaternion.Euler(0, t * 120f, 0);
+            if (lakeMat != null) lakeMat.SetTextureOffset("_BaseMap", new Vector2(t * 0.004f, t * 0.002f));
+            if (prints != null) prints.Tick();
+            if (streaks != null) streaks.Tick(dt, playerPos, SunDir(), cam);
+        }
+
+        public DustDevil DevilAt(Vector3 p)
+        {
+            foreach (var d in devils)
+            {
+                Vector2 q = new Vector2(d.root.position.x - p.x, d.root.position.z - p.z);
+                if (q.magnitude < 4f && d.cooldown <= 0f) return d;
+            }
+            return null;
+        }
+
+        public bool AnyPlumeErupting(Vector3 p, float range)
+        {
+            foreach (var pl in plumes)
+                if (pl.erupting && (pl.root.position - p).magnitude < range) return true;
+            return false;
+        }
+    }
+}

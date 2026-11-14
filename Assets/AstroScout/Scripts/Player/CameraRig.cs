@@ -1,0 +1,61 @@
+using UnityEngine;
+
+namespace AstroScout
+{
+    // Third-person orbit camera that follows the astronaut and stays above the ground.
+    public class CameraRig
+    {
+        public Camera cam;
+        public float yaw = 0f, pitch = 16f, dist = 7.5f;
+        float idleTimer;
+        Vector3 focus, focusVel;
+        public bool cinematic;
+
+        public CameraRig(Camera c) { cam = c; }
+
+        public Vector3 Forward { get { return Quaternion.Euler(0, yaw, 0) * Vector3.forward; } }
+
+        public void Snap(Astronaut a, float yawDeg)
+        {
+            yaw = yawDeg; focus = a.transform.position + Vector3.up * 1.4f; focusVel = Vector3.zero;
+            Apply(null);
+        }
+
+        public void Tick(float dt, Astronaut a, Land land)
+        {
+            Vector2 d = GameInput.CamDelta;
+            if (d.sqrMagnitude > 0.0001f)
+            {
+                yaw += d.x * 0.22f; pitch = Mathf.Clamp(pitch - d.y * 0.18f, -8f, 62f);
+                idleTimer = 0f;
+            }
+            else idleTimer += dt;
+            dist = Mathf.Clamp(dist + GameInput.Zoom * 6f, 3.5f, 16f);
+
+            // gently swing behind the astronaut while walking
+            float sp = a.speed01;
+            if (idleTimer > 1.4f && sp > 0.15f && !a.frozen)
+            {
+                float behind = a.yaw;
+                yaw = Mathf.MoveTowardsAngle(yaw, behind, dt * 40f * sp);
+            }
+
+            Vector3 target = a.transform.position + Vector3.up * 1.4f;
+            focus = Vector3.SmoothDamp(focus, target, ref focusVel, 0.12f, 60f, dt);
+            Apply(land);
+        }
+
+        void Apply(Land land)
+        {
+            Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
+            Vector3 pos = focus - rot * Vector3.forward * dist;
+            if (land != null)
+            {
+                float g = land.Height(pos.x, pos.z) + 0.7f;
+                if (pos.y < g) pos.y = g;
+            }
+            cam.transform.position = pos;
+            cam.transform.rotation = Quaternion.LookRotation(focus - pos);
+        }
+    }
+}

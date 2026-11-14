@@ -1,0 +1,248 @@
+using UnityEngine;
+
+namespace AstroScout
+{
+    // One visit to a world: oxygen, power, radiation dose, hazards, scanning and discoveries.
+    public class Mission
+    {
+        public WorldScene w; public Astronaut a; public Robot bip; public HUD hud;
+        public float o2 = 100f, power = 100f, dose = 0f;
+        public int rescues, newFinds;
+        public bool locked, scanning, inBase, atVest, sheltered, over;
+        public Poi candidate; public float scanProgress; Poi scanPoi;
+        public float elapsed;
+
+        // hazards
+        public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;
+        float rainTimer = 45f; float fogNow;
+        float lakeCd, boundaryCd, devilCd;
+        bool saidO2Low, saidO2Crit, saidPowLow, saidRad, saidDark, saidCold, saidPlume, saidAll, saidRain, tipCompass, saidJetEmpty;
+
+        public System.Action<Poi> OnDiscover;
+        public System.Action OnDoseFull;
+
+        public void Begin()
+        {
+            o2 = 100f; power = 100f; dose = 0f; rescues = 0; newFinds = 0; elapsed = 0f;
+            locked = false; scanning = false; over = false; stormActive = false; dustActive = false; hazardPhase = 0;
+            hazardTimer = w.def.hazard == Hazard.SolarStorm ? 75f : w.def.hazard == Hazard.DustStorm ? 95f : 9999f;
+            fogNow = w.def.fogEnd;
+            a.gravity = w.def.gravity; a.titanWings = w.def.id == "titan"; a.canJet = w.def.id != "titan";
+            a.OnJump = () => { Sfx.Jump(); };
+            a.OnLand = impact => OnLand(impact);
+            a.OnStep = p =>
+            {
+                if (w.def.id == "titan") return;
+                var n = w.land.Normal(p.x, p.z);
+                w.prints.Add(new Vector3(p.x, w.land.Height(p.x, p.z), p.z), a.yaw, n);
+                if (a.gravity > 2.5f) Sfx.Step();
+            };
+            hud.Say(w.def.intro);
+            if (w.def.id == "titan") { hud.Say(Data.BipCold); saidCold = true; }
+            w.streaks.Set(false);
+        }
+
+        void OnLand(float impact)
+        {
+            Sfx.Land(impact / 4f);
+            if (over) return;
+            var g = w.pois[0];
+            if (!g.found && g.def.auto)
+            {
+                if (g.def.kind == "gravity" && a.airTime > 0.8f) Discover(g);
+                else if (g.def.kind == "fly" && a.glideTime > 1.4f) Discover(g);
+            }
+        }
+
+        public void Discover(Poi p)
+        {
+            if (p.found) return;
+            p.found = true; newFinds++;
+            Save.SetFound(w.def.id, p.index);
+            w.SetFoundLook(p);
+            Sfx.Found();
+            if (OnDiscover != null) OnDiscover(p);
+        }
+
+        public void AfterCard(Poi p)
+        {
+            hud.Say(p.def.bipFound);
+            if (!saidAll && w.FoundCount() >= w.pois.Count) { saidAll = true; hud.Say(Data.BipAllFound); }
+        }
+
+        public void ToggleVest()
+        {
+            a.vest = !a.vest;
+            hud.Say(a.vest ? Data.BipVestOn : Data.BipVestOff, true);
+        }
+
+        public void Tick(float dt)
+        {
+            if (over) return;
+            elapsed += dt;
+            Vector3 p = a.transform.position;
+            inBase = w.InBase(p); sheltered = w.Sheltered(p); atVest = w.AtVest(p);
+
+            // ---- oxygen & power
+            float o2Use = (0.30f + a.speed01 * 0.45f + (a.jetting ? 0.2f : 0f) + (a.gliding ? 0.1f : 0f)) * w.def.o2Drain * (a.vest ? 1.15f : 1f) * (power <= 0f ? 1.4f : 1f);
+            float jet = a.jetting ? 6f * (a.gravity + 4.5f) / 6.1f : 0f;
+            if (inBase)
+            {
+                if (o2 < 99f || power < 99f) { if (Mathf.Repeat(elapsed, 3f) < dt) Sfx.Refill(); }
+                o2 = Mathf.Min(100f, o2 + 22f * dt);
+                power = Mathf.Min(100f, power + 16f * dt * (dustActive ? 0.4f : 1f));
+                if (power > 30f) saidPowLow = false;
+                if (o2 > 50f) { saidO2Low = false; saidO2Crit = false; }
+            }
+            else
+            {
+                o2 -= o2Use * dt;
+                power -= (w.def.heater + (a.lampOn ? 0.35f : 0f) + jet) * dt;
+            }
+            o2 = Mathf.Clamp(o2, 0f, 100f); power = Mathf.Clamp(power, 0f, 100f);
+            if (power <= 0f && a.jetting && !saidJetEmpty) { saidJetEmpty = true; hud.Say(Data.BipJetEmpty, true); }
+            if (power > 10f) saidJetEmpty = false;
+
+            // ---- radiation
+            float rate = w.def.radRate * (a.vest ? 0.42f : 1f) * (stormActive ? 8f : 1f);
+            if (!sheltered) dose += rate * dt;
+
+            // ---- lamp in the dark
+            bool dark = w.InDark(p);
+            a.SetLamp(dark && power > 0f);
+            if (dark && !saidDark && w.def.id != "titan") { saidDark = true; hud.Say(Data.BipDark); }
+
+            // ---- warnings
+            if (o2 < 30f && !saidO2Low) { saidO2Low = true; hud.Say(Data.BipO2Low, true); Sfx.Warn(); }
+            if (o2 < 15f && !saidO2Crit) { saidO2Crit = true; hud.Say(Data.BipO2Critical, true); Sfx.Warn(); }
+            if (power < 20f && !saidPowLow) { saidPowLow = true; hud.Say(Data.BipPowerLow); }
+            if (dose > 60f && !saidRad) { saidRad = true; hud.Say(Data.BipRadHigh, true); Sfx.Warn(); }
+            if (!tipCompass && elapsed > 14f) { tipCompass = true; hud.Say(Loc.IsAz ? "Yuxarıdakı kompasa bax: ağ nöqtə ən yaxın kəşfdir." : "Look at the compass at the top: the white dot is the nearest discovery."); }
+
+            boundaryCd -= dt; lakeCd -= dt; devilCd -= dt;
+            if (new Vector2(p.x, p.z).magnitude > 120f && boundaryCd <= 0f) { boundaryCd = 12f; hud.Say(Data.BipBoundary, true); }
+
+            // ---- Titan sea: you can't walk into liquid methane
+            if (w.lake != null && w.land.InLake(p.x, p.z))
+            {
+                if (a.grounded || p.y < w.land.seaLevel + 0.4f)
+                {
+                    Vector2 q = new Vector2(p.x, p.z), dir = (q - w.lake.c).normalized;
+                    for (int i = 0; i < 160 && w.land.InLake(q.x, q.y); i++) q += dir;
+                    q += dir * 1.5f;
+                    a.Place(w.Ground(q.x, q.y), a.yaw);
+                    if (lakeCd <= 0f) { lakeCd = 6f; hud.Say(a.airTime > 0.5f ? Data.BipLakeRescue : Data.BipLake, true); }
+                }
+            }
+
+            // ---- Mars dust devils clean the solar panels
+            if (w.def.id == "mars")
+            {
+                var dd = w.DevilAt(p);
+                if (dd != null)
+                {
+                    dd.cooldown = 25f; power = Mathf.Min(100f, power + 15f);
+                    hud.Say(devilCd <= 0f ? (string)Data.BipDustDevil : (Loc.IsAz ? "Enerji +15!" : "Power +15!"), true);
+                    devilCd = 120f;
+                }
+            }
+
+            // ---- Europa plumes
+            if (w.def.id == "europa" && !saidPlume && w.AnyPlumeErupting(p, 140f)) { saidPlume = true; hud.Say(Data.BipPlume); }
+
+            Hazards(dt);
+
+            // ---- scanning
+            candidate = locked ? null : w.ScanCandidate(p);
+            if (!scanning && candidate != null && GameInput.ScanDown) StartScan(candidate);
+            if (scanning)
+            {
+                scanProgress += dt / 1.5f;
+                if (scanProgress >= 1f)
+                {
+                    scanning = false; locked = false; a.frozen = false; bip.scanning = false;
+                    var poi = scanPoi; scanPoi = null;
+                    Discover(poi);
+                }
+            }
+
+            // ---- robot mood
+            int mood = 0;
+            if (o2 < 30f || power < 20f || dose > 60f || hazardPhase == 1) mood = 1;
+            if (o2 < 15f || dose > 85f || (stormActive && !sheltered)) mood = 2;
+            bip.SetMood(mood);
+            a.SetChest(o2 < 15f ? UI.Red : o2 < 30f ? UI.Orange : UI.Green);
+
+            // ---- limits
+            if (o2 <= 0f) Rescue();
+            if (dose >= 100f && !over) { over = true; if (OnDoseFull != null) OnDoseFull(); }
+        }
+
+        void StartScan(Poi p)
+        {
+            scanning = true; locked = true; a.frozen = true; scanProgress = 0f; scanPoi = p;
+            bip.scanning = true; bip.scanTarget = p.pos + Vector3.up * 0.6f;
+            power = Mathf.Max(0f, power - 3f);
+            Sfx.Scan();
+            if (p.def.kind == "antenna") { hud.Say(Data.BipHello, true); Sfx.Radio(); }
+        }
+
+        public void Rescue()
+        {
+            rescues++;
+            Game.I.FadeRescue();
+            o2 = 70f; power = Mathf.Max(power, 35f);
+            saidO2Low = saidO2Crit = false;
+        }
+
+        void Hazards(float dt)
+        {
+            switch (w.def.hazard)
+            {
+                case Hazard.SolarStorm:
+                    hazardTimer -= dt;
+                    if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = 20f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
+                    else if (hazardPhase == 1)
+                    {
+                        hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), new Color(0.9f, 0.45f, 0.1f, 0.94f));
+                        beepTimer -= dt; if (beepTimer <= 0f) { beepTimer = 4f; Sfx.Warn(); }
+                        if (hazardTimer <= 0f) { hazardPhase = 2; hazardTimer = 22f; stormActive = true; w.streaks.Set(true); }
+                    }
+                    else if (hazardPhase == 2)
+                    {
+                        hud.SetBanner(sheltered ? Loc.T("sheltered") : Loc.T("storm_now"), sheltered ? new Color(0.15f, 0.55f, 0.35f, 0.94f) : new Color(0.85f, 0.12f, 0.2f, 0.94f));
+                        if (hazardTimer <= 0f)
+                        {
+                            hazardPhase = 0; hazardTimer = Random.Range(140f, 170f); stormActive = false; w.streaks.Set(false);
+                            hud.SetBanner(null, Color.clear); hud.Say(Data.BipStormEnd);
+                        }
+                    }
+                    break;
+                case Hazard.DustStorm:
+                    hazardTimer -= dt;
+                    if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = 8f; hud.SetBanner(Loc.T("dust_in"), new Color(0.75f, 0.45f, 0.2f, 0.94f)); }
+                    else if (hazardPhase == 1 && hazardTimer <= 0f) { hazardPhase = 2; hazardTimer = 35f; dustActive = true; hud.Say(Data.BipDustStorm, true); hud.SetBanner(null, Color.clear); }
+                    else if (hazardPhase == 2 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(150f, 180f); dustActive = false; }
+                    float targetFog = dustActive ? 55f : w.def.fogEnd;
+                    fogNow = Mathf.MoveTowards(fogNow, targetFog, dt * 40f);
+                    w.SetFog(fogNow);
+                    Game.I.sun.intensity = Mathf.MoveTowards(Game.I.sun.intensity, w.def.sunIntensity * (dustActive ? 0.45f : 1f), dt * 0.5f);
+                    break;
+                case Hazard.Cold:
+                    if (w.rain != null)
+                    {
+                        rainTimer -= dt;
+                        if (!w.rain.raining && rainTimer <= 0f)
+                        {
+                            w.rain.root.position = a.transform.position + a.transform.forward * 6f;
+                            w.rain.root.position = w.Ground(w.rain.root.position.x, w.rain.root.position.z);
+                            w.rain.SetRain(true); rainTimer = 28f;
+                            if (!saidRain) { saidRain = true; hud.Say(Data.BipRain); }
+                        }
+                        else if (w.rain.raining && rainTimer <= 0f) { w.rain.SetRain(false); rainTimer = Random.Range(45f, 70f); }
+                    }
+                    break;
+            }
+        }
+    }
+}

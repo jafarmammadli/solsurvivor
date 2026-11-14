@@ -1,0 +1,142 @@
+using System;
+using UnityEngine;
+
+namespace AstroScout
+{
+    // Tiny synthesizer: all sounds are generated in code (no audio files needed).
+    public static class Sfx
+    {
+        const int SR = 22050;
+        static AudioSource one, jetSrc, ambSrc;
+        static AudioClip click, scan, found, jump, land, warn, beep, refill, radio, launch, whoosh, jetLoop, windLoop, humLoop, step;
+        public static bool On = true;
+
+        public static void Init(GameObject host)
+        {
+            one = host.AddComponent<AudioSource>(); one.playOnAwake = false; one.spatialBlend = 0f;
+            jetSrc = host.AddComponent<AudioSource>(); jetSrc.playOnAwake = false; jetSrc.loop = true; jetSrc.volume = 0f;
+            ambSrc = host.AddComponent<AudioSource>(); ambSrc.playOnAwake = false; ambSrc.loop = true; ambSrc.volume = 0f;
+            var rnd = new System.Random(7);
+            Func<float> n = () => (float)rnd.NextDouble() * 2f - 1f;
+
+            click = Make("click", 0.05f, t => Mathf.Sin(t * 2f * Mathf.PI * 1250f) * Env(t, 0.002f, 0.05f) * 0.5f);
+            beep = Make("beep", 0.22f, t =>
+            {
+                float f = t < 0.09f ? 900f + t * 6000f : 1300f + (t - 0.11f) * 5000f;
+                float g = t < 0.09f ? Env(t, 0.004f, 0.09f) : Env(t - 0.11f, 0.004f, 0.11f);
+                return Mathf.Sin(t * 2f * Mathf.PI * f) * g * 0.35f;
+            });
+            scan = Make("scan", 1.3f, t =>
+            {
+                float f = 380f + 1100f * (t / 1.3f);
+                return (Mathf.Sin(t * 2f * Mathf.PI * f) * 0.6f + Mathf.Sin(t * 2f * Mathf.PI * f * 1.5f) * 0.2f) * (0.55f + 0.45f * Mathf.Sin(t * 60f)) * Env(t, 0.05f, 1.3f) * 0.32f;
+            });
+            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f };
+            found = Make("found", 1.1f, t =>
+            {
+                float s = 0f;
+                for (int i = 0; i < 4; i++)
+                {
+                    float st = t - i * 0.11f; if (st < 0) continue;
+                    float f = notes[i];
+                    s += (Mathf.Sin(st * 2f * Mathf.PI * f) + 0.3f * Mathf.Sin(st * 4f * Mathf.PI * f)) * Mathf.Exp(-st * 3.2f);
+                }
+                return s * 0.18f;
+            });
+            float lp = 0f;
+            jump = Make("jump", 0.35f, t => { lp += (n() - lp) * 0.08f; return (lp * 2.2f + Mathf.Sin(t * 2f * Mathf.PI * (180f + t * 500f)) * 0.3f) * Env(t, 0.02f, 0.35f) * 0.5f; });
+            land = Make("land", 0.3f, t => { lp += (n() - lp) * 0.05f; return (Mathf.Sin(t * 2f * Mathf.PI * 70f) * 0.8f + lp * 2f) * Mathf.Exp(-t * 16f) * 0.6f; });
+            step = Make("step", 0.12f, t => { lp += (n() - lp) * 0.06f; return lp * 2.5f * Mathf.Exp(-t * 40f) * 0.5f; });
+            warn = Make("warn", 0.8f, t =>
+            {
+                float seg = t % 0.2f; float f = (int)(t / 0.2f) % 2 == 0 ? 880f : 660f;
+                return Mathf.Sign(Mathf.Sin(t * 2f * Mathf.PI * f)) * Env(seg, 0.005f, 0.18f) * 0.16f;
+            });
+            refill = Make("refill", 0.6f, t => Mathf.Sin(t * 2f * Mathf.PI * (300f + t * 400f)) * Env(t, 0.05f, 0.6f) * 0.25f);
+            radio = Make("radio", 1.0f, t => { lp += (n() - lp) * 0.5f; float tone = t > 0.45f ? Mathf.Sin(t * 2f * Mathf.PI * 1000f) * 0.4f * Env(t - 0.45f, 0.01f, 0.5f) : 0f; return (lp * 0.35f * (t < 0.5f ? 1f : 0.2f) + tone) * 0.5f; });
+            launch = Make("launch", 2.6f, t => { lp += (n() - lp) * 0.03f; return lp * 3f * Env(t, 0.3f, 2.6f) * 0.8f; });
+            whoosh = Make("whoosh", 0.9f, t => { lp += (n() - lp) * (0.02f + t * 0.1f); return lp * 2.5f * Env(t, 0.25f, 0.9f) * 0.6f; });
+            jetLoop = MakeLoop("jet", 1.0f, t => { lp += (n() - lp) * 0.25f; return lp * 0.6f; });
+            windLoop = MakeLoop("wind", 4.0f, t => { lp += (n() - lp) * 0.012f; return lp * 3.2f * (0.6f + 0.4f * Mathf.Sin(t * Mathf.PI * 2f / 4f)); });
+            humLoop = MakeLoop("hum", 2.0f, t => (Mathf.Sin(t * 2f * Mathf.PI * 55f) * 0.5f + Mathf.Sin(t * 2f * Mathf.PI * 82.5f) * 0.3f + Mathf.Sin(t * 2f * Mathf.PI * 110f) * 0.15f) * 0.5f);
+            jetSrc.clip = jetLoop;
+        }
+
+        static float Env(float t, float a, float len)
+        {
+            if (t < 0 || t > len) return 0f;
+            if (t < a) return t / a;
+            float k = 1f - (t - a) / Mathf.Max(0.0001f, len - a);
+            return k * k;
+        }
+
+        static AudioClip Make(string name, float dur, Func<float, float> f)
+        {
+            int count = Mathf.Max(1, (int)(dur * SR));
+            var d = new float[count];
+            for (int i = 0; i < count; i++) d[i] = Mathf.Clamp(f(i / (float)SR), -1f, 1f);
+            var c = AudioClip.Create(name, count, 1, SR, false);
+            c.SetData(d, 0);
+            return c;
+        }
+
+        static AudioClip MakeLoop(string name, float dur, Func<float, float> f)
+        {
+            int count = (int)(dur * SR);
+            var d = new float[count];
+            for (int i = 0; i < count; i++) d[i] = f(i / (float)SR);
+            int fade = SR / 10;
+            for (int i = 0; i < fade; i++) { float k = i / (float)fade; d[count - fade + i] = Mathf.Lerp(d[count - fade + i], d[i], k); }
+            for (int i = 0; i < count; i++) d[i] = Mathf.Clamp(d[i], -1f, 1f);
+            var c = AudioClip.Create(name, count, 1, SR, false);
+            c.SetData(d, 0);
+            return c;
+        }
+
+        static void Play(AudioClip c, float vol = 1f, float pitch = 1f)
+        {
+            if (!On || one == null || c == null) return;
+            one.pitch = pitch;
+            one.PlayOneShot(c, vol);
+        }
+
+        public static void Click() { Play(click, 0.6f); }
+        public static void Beep() { Play(beep, 0.7f, UnityEngine.Random.Range(0.92f, 1.1f)); }
+        public static void Scan() { Play(scan, 0.8f); }
+        public static void Found() { Play(found, 0.9f); }
+        public static void Jump() { Play(jump, 0.5f); }
+        public static void Land(float k) { Play(land, Mathf.Clamp01(k) * 0.8f); }
+        public static void Step() { Play(step, 0.25f, UnityEngine.Random.Range(0.85f, 1.15f)); }
+        public static void Warn() { Play(warn, 0.7f); }
+        public static void Refill() { Play(refill, 0.5f); }
+        public static void Radio() { Play(radio, 0.8f); }
+        public static void Launch() { Play(launch, 0.9f); }
+        public static void Whoosh() { Play(whoosh, 0.7f); }
+
+        public static void Jet(float k)
+        {
+            if (jetSrc == null) return;
+            float target = On ? Mathf.Clamp01(k) * 0.35f : 0f;
+            jetSrc.volume = Mathf.MoveTowards(jetSrc.volume, target, Time.deltaTime * 2f);
+            if (jetSrc.volume > 0.001f && !jetSrc.isPlaying) jetSrc.Play();
+            if (jetSrc.volume <= 0.001f && jetSrc.isPlaying) jetSrc.Stop();
+        }
+
+        // ambient loop: "wind", "hum" or null
+        public static void Ambient(string kind, float vol)
+        {
+            if (ambSrc == null) return;
+            AudioClip c = kind == "wind" ? windLoop : kind == "hum" ? humLoop : null;
+            if (c == null || !On) { ambSrc.Stop(); ambSrc.volume = 0; return; }
+            if (ambSrc.clip != c) { ambSrc.clip = c; ambSrc.Play(); }
+            if (!ambSrc.isPlaying) ambSrc.Play();
+            ambSrc.volume = vol;
+        }
+
+        public static void SetOn(bool on)
+        {
+            On = on;
+            if (!on) { if (jetSrc != null) jetSrc.Stop(); if (ambSrc != null) ambSrc.Stop(); }
+        }
+    }
+}

@@ -1,0 +1,62 @@
+using UnityEngine;
+
+namespace AstroScout
+{
+    // Progress is stored with PlayerPrefs (works on desktop, mobile and WebGL).
+    public static class Save
+    {
+        const string P = "astroscout_";
+
+        public static string Lang
+        {
+            get { return PlayerPrefs.GetString(P + "lang", "az"); }
+            set { PlayerPrefs.SetString(P + "lang", value); PlayerPrefs.Save(); }
+        }
+
+        public static int Suit
+        {
+            get { return PlayerPrefs.GetInt(P + "suit", 0); }
+            set { PlayerPrefs.SetInt(P + "suit", value); PlayerPrefs.Save(); }
+        }
+
+        public static bool Sound
+        {
+            get { return PlayerPrefs.GetInt(P + "sound", 1) == 1; }
+            set { PlayerPrefs.SetInt(P + "sound", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        public static int FoundMask(string world) { return PlayerPrefs.GetInt(P + "found_" + world, 0); }
+
+        public static bool IsFound(string world, int i) { return (FoundMask(world) & (1 << i)) != 0; }
+
+        public static void SetFound(string world, int i)
+        {
+            PlayerPrefs.SetInt(P + "found_" + world, FoundMask(world) | (1 << i));
+            PlayerPrefs.Save();
+        }
+
+        public static int FoundCount(string world)
+        {
+            int m = FoundMask(world), n = 0;
+            while (m != 0) { n += m & 1; m >>= 1; }
+            return n;
+        }
+
+        public static int Stars(string world) { return PlayerPrefs.GetInt(P + "stars_" + world, 0); }
+
+        public static void SetStars(string world, int s)
+        {
+            if (s > Stars(world)) { PlayerPrefs.SetInt(P + "stars_" + world, s); PlayerPrefs.Save(); }
+        }
+
+        public static void ResetAll()
+        {
+            foreach (var w in new[] { "moon", "mars", "europa", "titan" })
+            {
+                PlayerPrefs.DeleteKey(P + "found_" + w);
+                PlayerPrefs.DeleteKey(P + "stars_" + w);
+            }
+            PlayerPrefs.Save();
+        }
+    }
+}
