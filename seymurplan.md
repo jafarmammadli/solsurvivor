@@ -71,15 +71,15 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [x] Dust storm visual (fog closes in, sky tints, streaks) synced with the Mission hazard. (Done on `seymur/dust-storm`: wind-blown streaks + sky tint creep in during the warning, 2.5 s fade; player and beacons verified readable at peak.) Huseyn is adding a warning phase + movement drag on `mission.dustActive` (his §3): visuals start subtly in the warning phase (≥5 s) and peak when drag starts, then a 2–3 s "all clear" fade (matches his hazard rules).
 
 **Europa**
-- [ ] Bright, slightly blue ice with a little specular; reddish-brown lineae ridges and chaos terrain.
-- [ ] Huge banded Jupiter dominating the sky, Io visible. Subtle radiation shimmer/tint when the dose rises.
-- [ ] Plumes glow and get taller while erupting; ice crystals on the ground near vents.
+- [x] Bright, slightly blue ice with a little specular; reddish-brown lineae ridges and chaos terrain. (Ice reflections now use the world's own sky cubemap.)
+- [x] Huge banded Jupiter dominating the sky (real 12°, in the spawn view), Io visible (own texture). ~~Radiation shimmer~~ not done. Subtle radiation shimmer/tint when the dose rises.
+- [x] Plumes glow and get taller while erupting; ice crystals on the ground near vents.
 
 **Titan**
-- [ ] Thick orange haze: haze band in the sky shader + fog tuned so the world feels close and moody (but POIs still readable).
-- [ ] Saturn faintly visible through the haze.
-- [ ] Methane sea: dark, glossy, slow ripples, soft shoreline.
-- [ ] While raining: ground darkens (wet), slow drops (1.6 m/s, already real).
+- [ ] (waiting on Huseyn: Titan `hazeColor = #e8a866, haze = 0.6` in Data.cs) Thick orange haze: haze band in the sky shader + fog tuned so the world feels close and moody (but POIs still readable).
+- [x] Saturn faintly visible through the haze (with rings).
+- [x] Methane sea: dark, glossy, slow ripples, soft shoreline. (Was reflecting Unity's default blue sky: fixed with a per-world sky reflection cubemap.)
+- [x] While raining: ground darkens (wet), slow drops (1.6 m/s, already real).
 
 **All worlds**
 - [ ] Optional: per-world post-processing Volume made in code (color grading, light bloom on beacons/sun, vignette). Only if Phase 1 targets still hold; off on low-end.
