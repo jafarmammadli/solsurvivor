@@ -19,10 +19,10 @@
 
 | File | What it does | Problems / opportunities |
 | --- | --- | --- |
-| `World/WorldScene.cs` | Builds terrain, base, POIs, rocks, effects, sky per world. Rebuilt from scratch on every `EnterWorld` (`Game.cs:155`). | Textures, materials and meshes it creates are never destroyed, so **memory grows on every replay / world switch**. 90–210 rocks are separate GameObjects (many draw calls). |
+| `World/WorldScene.cs` | Builds terrain, base, POIs, rocks, effects, sky per world. Built once per world and kept (`Game.cs` world dictionary); `ResetRun()` resets it on replay. | ~~Memory growth on replay~~ and ~~rock draw calls~~ fixed by Jafar's port (worlds cached, rocks static-batched). First visit to each world still has a load hitch. |
 | `World/Land.cs` | 280 m × 280 m height grid (128×128), flat-shaded mesh, CPU-painted 512² texture. | Mesh is non-indexed (~98k verts, UInt32). Texture painting calls Fbm + Height + Normal for 262k pixels, so there is a **load hitch** every time a world opens. |
 | `World/Models.cs` | All props: lander, dome, pad, vest rack, beacon, 17 POI models. | Beacon is lit and fogged, so it is **hard to see at distance**, especially in Titan fog (15–170 m). |
-| `World/Effects.cs` | Planet textures, dust devils, Europa plumes, Titan rain, footprints, storm streaks. | One GameObject per particle (220 drops, 2×48 puffs, 60 streaks, 260 prints) moved from C# every frame. `Footprints.Add` uses `Array.IndexOf` (O(n)). |
+| `World/Effects.cs` | Planet textures, dust devils, Europa plumes, Titan rain, footprints, storm streaks. | One GameObject per particle (220 drops, 2×48 puffs, 60 streaks, 260 prints) moved from C# every frame. ~~`Footprints.Add` uses `Array.IndexOf`~~ (fixed by the port). |
 | `World/SolarMap.cs` | Interactive map, pick + zoom + labels, cyan marker on landable worlds. | **No locked/unlocked state** (no unlock API in `Save.cs`). Labels can overlap. |
 | `World/Travel.cs` | 7.5 s rocket trip, skippable, fade. | Always Earth → plain sphere. For Europa/Titan the parent planet (Jupiter/Saturn) never appears. |
 | `Core/Gfx.cs` | Noise, MeshKit, material + texture helpers. | No caching / cleanup of generated assets. |
@@ -45,10 +45,10 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 
 ## 3. Phase 1: Stability & performance (must-have, before +12 h)
 
-- [ ] **Free memory on world unload.** Track every Texture2D / Material / Mesh a `WorldScene` creates and destroy them in `OnDestroy`. Cache shared meshes (quad, rock meshes, sphere) in `Gfx`/`MeshKit` instead of rebuilding.
+- [x] ~~**Free memory on world unload.**~~ Done by Jafar's port: worlds are built once and reused. Only verify in the Profiler that memory stays flat after 5+ world switches.
 - [ ] **Faster world load.** Cache the painted terrain texture per world id (build once per session). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
-- [ ] **Batch rocks.** Combine rocks into a few meshes per material (`Mesh.CombineMeshes`) or draw them with `Graphics.RenderMeshInstanced`. Keep the `blockers` list exactly as it is (collision depends on it).
-- [ ] **Cheaper effects.** Move rain, plumes and storm streaks to `ParticleSystem` (or one dynamic mesh each). Store the footprint index instead of `Array.IndexOf`.
+- [x] ~~**Batch rocks.**~~ Done by the port (`StaticBatchingUtility.Combine`).
+- [ ] **Cheaper effects.** Move rain, plumes and storm streaks to `ParticleSystem` (or one dynamic mesh each). (Footprint index already fixed by the port.)
 - [ ] **Mobile URP tuning** (`Mobile_RPAsset`): shadow distance ~60 m, 1–2 cascades, soft shadows off on low tier, render scale ~0.85, HDR off unless bloom is used.
 - [ ] Check that linear fog still works in a real build (`AssetSetup.KeepLinearFog`).
 - [ ] **Targets:** 60 fps on a mid Android phone, world load < 1.5 s, no memory growth after 10 replays.
@@ -137,7 +137,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 | When | My milestone |
 | --- | --- |
 | Start | Phase 0 baseline + "before" screenshots. |
-| +4 h | First merge: memory cleanup on world unload + beacons visible through fog. |
+| +4 h | First merge (`seymur/beacons`, built on Jafar's port): beacons visible through fog + pulsing beams. |
 | +12 h | Phases 1–3 done: 60 fps on phone, 4 distinct worlds, readable POIs. |
 | +24 h | Phases 4–6 done (map states, travel, shaders). Start capturing shots. |
 | Final −6 h | Feature freeze. Only bug fixes. Test PC + Android build. |
