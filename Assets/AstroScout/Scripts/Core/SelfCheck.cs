@@ -1,0 +1,39 @@
+#if UNITY_EDITOR
+using UnityEngine;
+
+namespace AstroScout
+{
+    // Editor-only rule check: AstroScout.SelfCheck.Run() (menu: Astro Scout > Self Check). Throws on the first broken rule.
+    public static class SelfCheck
+    {
+        [UnityEditor.MenuItem("Astro Scout/Self Check")]
+        public static void Run()
+        {
+            // stars: standing at the base with old finds earns nothing
+            Check(!Any(Mission.Stars(0, 6, 0, 0f, 0, 40f)), "no finds, no stars");
+            Check(!Any(Mission.Stars(2, 6, 0, 0f, 0, 40f)), "under half, no stars");
+            var s = Mission.Stars(3, 6, 0, 10f, 0, 40f); Check(!s[0] && s[1] && s[2], "half found, clean run");
+            s = Mission.Stars(6, 6, 1, 50f, 0, 40f); Check(s[0] && !s[1] && !s[2], "rescue and high dose");
+            s = Mission.Stars(6, 6, 0, 99f, 1, 0f); Check(!s[2], "power rule: ran out once");
+            s = Mission.Stars(6, 6, 0, 99f, 0, 0f); Check(s[2], "power rule: never ran out");
+
+            // data: every world can be played and saved
+            foreach (var w in Data.Worlds)
+            {
+                Check(w.disc.Length > 0 && w.disc.Length < 31, w.id + ": discovery count fits the save bitmask");
+                int auto = 0; foreach (var d in w.disc) if (d.auto) auto++;
+                Check(auto <= 1, w.id + ": at most one hidden discovery");
+                Check(Data.Get(w.id) == w, w.id + ": unique id");
+                Check(!string.IsNullOrEmpty(w.lesson.en) && !string.IsNullOrEmpty(w.lesson.az), w.id + ": has a lesson");
+                Check(Data.Planet(w.id) != null && Data.Planet(w.id).worldId == w.id, w.id + ": reachable from the map");
+            }
+            Check(Data.Previous(Data.Worlds[0].id) == null, "first world is always open");
+            Debug.Log("[AstroScout] self check passed");
+        }
+
+        static bool Any(bool[] b) { foreach (var x in b) if (x) return true; return false; }
+
+        static void Check(bool ok, string what) { if (!ok) throw new System.Exception("[AstroScout] self check failed: " + what); }
+    }
+}
+#endif

@@ -126,10 +126,7 @@ namespace AstroScout
         // ------------------------------------------------------------ antenna / radio delay
         static IEnumerator Antenna(WorldDef w)
         {
-            float minM = 0, maxM = 0; bool seconds = w.id == "moon";
-            if (w.id == "mars") { minM = 3; maxM = 22; }
-            if (w.id == "europa") { minM = 33; maxM = 54; }
-            if (w.id == "titan") { minM = 66; maxM = 92; }
+            float minM = w.radioMin, maxM = w.radioMax; bool seconds = maxM <= 0f;
             while (true)
             {
                 A2.Clear();

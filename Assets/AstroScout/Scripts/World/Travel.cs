@@ -76,10 +76,9 @@ namespace AstroScout
             skip = false;
             SpaceEnv.Apply(cam, sun);
             point.enabled = true;
-            string texId = worldId == "moon" ? "moon" : worldId;
             Gfx.SetBase(targetMat, Color.white);
-            targetMat.SetTexture("_BaseMap", PlanetTex.Get(texId, 256));
-            float tSize = worldId == "moon" ? 40f : worldId == "mars" ? 60f : 34f;
+            targetMat.SetTexture("_BaseMap", PlanetTex.Get(worldId, 256));
+            float tSize = Data.Get(worldId).travelSize;
             rocket.localPosition = Vector3.zero; rocket.localRotation = Quaternion.identity;
             streaks.gameObject.SetActive(false);
             Sfx.Launch();

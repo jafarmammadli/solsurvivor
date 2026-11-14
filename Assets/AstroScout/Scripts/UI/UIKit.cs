@@ -60,7 +60,7 @@ namespace AstroScout
                 UnityEngine.Object.DontDestroyOnLoad(es);
                 es.AddComponent<EventSystem>();
 #if ENABLE_INPUT_SYSTEM
-                es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+                es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().AssignDefaultActions();
 #else
                 es.AddComponent<StandaloneInputModule>();
 #endif
@@ -151,9 +151,9 @@ namespace AstroScout
             var img = Panel(parent, name, bg, anchor, new Vector2(0.5f, 0.5f), pos, size, Mathf.Min(1.4f, size.y / 70f), true);
             var b = img.gameObject.AddComponent<Button>();
             var cb = b.colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f);
-            cb.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f); cb.selectedColor = Color.white; cb.colorMultiplier = 1f; cb.fadeDuration = 0.08f;
+            cb.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f); cb.selectedColor = new Color(0.72f, 0.9f, 1f, 1f); cb.colorMultiplier = 1f; cb.fadeDuration = 0.08f;
             b.colors = cb; b.targetGraphic = img;
-            var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
+            var nav = b.navigation; nav.mode = Navigation.Mode.Automatic; b.navigation = nav;   // arrows / d-pad move between buttons
             img.gameObject.AddComponent<UIPress>();
             float iconSize = size.y * 0.52f;
             bool hasLabel = label != null;
@@ -169,8 +169,30 @@ namespace AstroScout
                 var t = TxtOn(tr, label, fontSize, fg, icon != null ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, Black);
                 t.horizontalOverflow = HorizontalWrapMode.Wrap;
             }
-            if (onClick != null) b.onClick.AddListener(() => { Sfx.Click(); onClick(); });
+            if (onClick != null) b.onClick.AddListener(() =>
+            {
+                Sfx.Click();
+                // a mouse or finger click shouldn't leave the button highlighted; keep focus for gamepad / keyboard
+                if (!GameInput.UsingPad && EventSystem.current != null && Mouse0Down()) EventSystem.current.SetSelectedGameObject(null);
+                onClick();
+            });
             return b;
+        }
+
+        static bool Mouse0Down()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var m = UnityEngine.InputSystem.Mouse.current; var t = UnityEngine.InputSystem.Touchscreen.current;
+            return (m != null && m.leftButton.wasReleasedThisFrame) || (t != null && t.primaryTouch.press.wasReleasedThisFrame);
+#else
+            return Input.GetMouseButtonUp(0) || Input.touchCount > 0;
+#endif
+        }
+
+        // Gives a button keyboard / gamepad focus so Enter or the A button presses it.
+        public static void Focus(Selectable b)
+        {
+            if (b != null && b.isActiveAndEnabled && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(b.gameObject);
         }
 
         public static void SetLabel(Button b, string text)

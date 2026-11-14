@@ -51,10 +51,10 @@ namespace AstroScout
 
         public static void ResetAll()
         {
-            foreach (var w in new[] { "moon", "mars", "europa", "titan" })
+            foreach (var w in Data.Worlds)
             {
-                PlayerPrefs.DeleteKey(P + "found_" + w);
-                PlayerPrefs.DeleteKey(P + "stars_" + w);
+                PlayerPrefs.DeleteKey(P + "found_" + w.id);
+                PlayerPrefs.DeleteKey(P + "stars_" + w.id);
             }
             PlayerPrefs.Save();
         }

@@ -11,13 +11,16 @@ namespace AstroScout
         Image o2Fill, powFill, radFill; Text o2Val, powVal, radVal, o2Lbl, powLbl, radLbl;
         RectTransform compass; readonly List<Image> markers = new List<Image>(); Image baseMarker; Text nearText;
         Text foundText, foundLbl; readonly List<Image> dots = new List<Image>();
-        RectTransform bubble; Text bubbleText; float bubbleUntil; readonly Queue<string> queue = new Queue<string>();
+        RectTransform bubble; Text bubbleText; float bubbleUntil; readonly List<string> queue = new List<string>();
         public RectTransform touchGroup; GameObject scanBtnGo; RectTransform scanPrompt; Text scanPromptText;
         Image scanRing; Button vestBtn, finishBtn; Text keyHint;
         RectTransform banner; Text bannerText; Image bannerImg;
         public Image fade;
-        Image pauseBtn;
+        Image pauseBtn, vestImg;
         WorldScene world;
+        // last values shown, so text is only rebuilt when it changes (no per-frame garbage)
+        readonly int[] shown = { -1, -1, -1 }; int shownFound = -1, shownDist = -1; Poi shownNear, shownScan; bool shownPad, shownShelter;
+        static readonly Color VestOnCol = new Color(0.184f, 0.561f, 0.353f), VestOffCol = new Color(0.227f, 0.29f, 0.416f);
 
         public void Build(System.Action onPause, System.Action onVest, System.Action onFinish)
         {
@@ -47,7 +50,7 @@ namespace AstroScout
             var fp = UI.Panel(root, "Found", new Color(0.04f, 0.07f, 0.17f, 0.72f), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-26, -22), new Vector2(300, 120), 1f, false);
             foundLbl = UI.Txt(fp.transform, "Label", "", 24, UI.Muted, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(110, -28), new Vector2(190, 34));
             foundText = UI.Txt(fp.transform, "Count", "0/6", 44, Color.white, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-80, -30), new Vector2(140, 50), UI.Black);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Data.MaxDisc; i++)
                 dots.Add(UI.Img(fp.transform, "Dot", UI.Circle, new Color(1, 1, 1, 0.18f), new Vector2(0, 0), new Vector2(40 + i * 44, 32), new Vector2(30, 30)));
 
             var pb = UI.Btn(root, "Pause", null, new Color(0.04f, 0.07f, 0.17f, 0.8f), Color.white, new Vector2(1, 1), new Vector2(-386, -70), new Vector2(96, 96), onPause, "pause");
@@ -61,6 +64,7 @@ namespace AstroScout
             UI.Img(face.transform, "Eye", UI.Round, UI.Cyan, new Vector2(0.5f, 0.5f), new Vector2(14, 4), new Vector2(14, 22));
             var bt = UI.Fill(bubble, "Text", 124, 10, 24, 10);
             bubbleText = UI.TxtOn(bt, "", 30, UI.Ink, TextAnchor.MiddleLeft, UI.Bold);
+            bubble.gameObject.AddComponent<Button>().onClick.AddListener(() => bubbleUntil = 0f);   // tap to skip
             bubble.gameObject.SetActive(false);
 
             // storm banner
@@ -84,6 +88,7 @@ namespace AstroScout
             // base buttons
             vestBtn = UI.Btn(root, "Vest", "", Gfx.Hex("#3a4a6a"), Color.white, new Vector2(0.5f, 0), new Vector2(-280, 290), new Vector2(480, 96), onVest, "shield", 30);
             finishBtn = UI.Btn(root, "Finish", "", UI.Green, UI.Ink, new Vector2(0.5f, 0), new Vector2(280, 290), new Vector2(480, 96), onFinish, "check", 30);
+            vestImg = vestBtn.GetComponent<Image>();
             vestBtn.gameObject.SetActive(false); finishBtn.gameObject.SetActive(false);
 
             // touch controls
@@ -147,6 +152,9 @@ namespace AstroScout
             }
             queue.Clear(); bubble.gameObject.SetActive(false); bubbleUntil = 0;
             banner.gameObject.SetActive(false);
+            for (int i = 0; i < dots.Count; i++) dots[i].gameObject.SetActive(i < w.pois.Count);
+            for (int i = 0; i < shown.Length; i++) shown[i] = -1;
+            shownFound = -1; shownDist = -1; shownNear = null; shownScan = null;
             Relabel();
         }
 
@@ -154,17 +162,19 @@ namespace AstroScout
         {
             o2Lbl.text = Loc.T("o2"); powLbl.text = Loc.T("power"); radLbl.text = Loc.T("rad");
             foundLbl.text = Loc.T("found");
-            keyHint.text = Loc.T("keys") + (world != null && world.def.id == "titan" ? "\n" + Loc.T("keys_titan") : "");
+            keyHint.text = Loc.T("keys") + (world != null && world.def.glide ? "\n" + Loc.T("keys_titan") : "");
             var t = scanBtnGo.GetComponentInChildren<Text>(); if (t != null) t.text = Loc.T("scan");
-            UI.SetLabel(finishBtn, Loc.T("end_mission"));
+            UI.SetLabel(finishBtn, Loc.T("end_mission") + (GameInput.TouchMode ? "" : "  [E]"));
         }
 
         public void Say(string text, bool urgent = false)
         {
             if (string.IsNullOrEmpty(text)) return;
-            if (urgent) { queue.Clear(); bubbleUntil = 0; }
-            if (queue.Count > 3) queue.Dequeue();
-            queue.Enqueue(text);
+            if (queue.Contains(text) || (bubble.gameObject.activeSelf && bubbleText.text == text)) return;
+            if (queue.Count >= 6) queue.RemoveAt(queue.Count - 1);
+            // urgent lines jump the queue and cut the current one short; the rest still get said
+            if (urgent) { queue.Insert(0, text); bubbleUntil = 0; }
+            else queue.Add(text);
         }
 
         public void SetBanner(string text, Color c)
@@ -177,13 +187,16 @@ namespace AstroScout
         public void Tick(Mission m, Astronaut a, CameraRig rig)
         {
             float dt = Time.unscaledDeltaTime;
-            Bar(o2Fill, o2Val, m.o2, m.o2 < 25f ? UI.Red : UI.Cyan);
-            Bar(powFill, powVal, m.power, m.power < 20f ? UI.Orange : UI.Yellow);
+            Bar(0, o2Fill, o2Val, m.o2, m.o2 < 25f ? UI.Red : UI.Cyan);
+            Bar(1, powFill, powVal, m.power, m.power < 20f ? UI.Orange : UI.Yellow);
             Color rc = m.dose < 50f ? UI.Green : m.dose < 80f ? UI.Orange : UI.Red;
-            Bar(radFill, radVal, m.dose, rc);
+            Bar(2, radFill, radVal, m.dose, rc);
 
             // compass
             float yaw = rig.yaw;
+            // solar storm coming or on: the compass points to the nearest shelter instead
+            bool shelterMode = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && !m.sheltered;
+            Vector3 home = shelterMode ? world.NearestShelter(a.transform.position) : Vector3.zero;
             Poi near = world.NearestUnfound(a.transform.position);
             for (int i = 0; i < world.pois.Count; i++)
             {
@@ -191,47 +204,61 @@ namespace AstroScout
                 var p = world.pois[i];
                 if (p.found) { img.gameObject.SetActive(false); continue; }
                 img.gameObject.SetActive(true);
-                PlaceMarker((RectTransform)img.transform, a.transform.position, p.pos, yaw);
+                PlaceMarker(img, a.transform.position, p.pos, yaw);
                 img.color = p == near ? Color.white : world.def.accent;
                 img.transform.localScale = Vector3.one * (p == near ? 1.35f : 1f);
+                if (shelterMode) { var c = img.color; c.a *= 0.3f; img.color = c; }
             }
-            PlaceMarker((RectTransform)baseMarker.transform, a.transform.position, Vector3.zero, yaw);
-            if (near != null)
-            {
-                float d = Vector2.Distance(new Vector2(near.pos.x, near.pos.z), new Vector2(a.transform.position.x, a.transform.position.z));
-                nearText.text = near.def.label + "  ·  " + Mathf.RoundToInt(d) + " m";
-            }
-            else nearText.text = world.FoundCount() >= world.pois.Count ? Loc.T("base") + "  ·  " + Mathf.RoundToInt(new Vector2(a.transform.position.x, a.transform.position.z).magnitude) + " m" : "";
-
+            baseMarker.color = shelterMode ? UI.Orange : Color.white;
+            baseMarker.transform.localScale = Vector3.one * (shelterMode ? 1.5f : 1f);
+            PlaceMarker(baseMarker, a.transform.position, home, yaw);
             int found = world.FoundCount();
-            foundText.text = found + "/" + world.pois.Count;
-            for (int i = 0; i < dots.Count; i++) dots[i].color = i < found ? UI.Green : new Color(1, 1, 1, 0.18f);
+            Vector2 ap = new Vector2(a.transform.position.x, a.transform.position.z);
+            int dist = shelterMode ? Mathf.RoundToInt(Vector2.Distance(new Vector2(home.x, home.z), ap)) : near != null ? Mathf.RoundToInt(Vector2.Distance(new Vector2(near.pos.x, near.pos.z), ap)) : Mathf.RoundToInt(ap.magnitude);
+            if (near != shownNear || dist != shownDist || found != shownFound || shelterMode != shownShelter)
+            {
+                shownNear = near; shownDist = dist; shownShelter = shelterMode;
+                if (shelterMode) nearText.text = Loc.T("shelter") + "  ·  " + dist + " m";
+                else if (near != null) nearText.text = near.def.label + "  ·  " + dist + " m";
+                else nearText.text = found >= world.pois.Count ? Loc.T("base") + "  ·  " + dist + " m" : "";
+            }
+            if (found != shownFound)
+            {
+                shownFound = found;
+                foundText.text = found + "/" + world.pois.Count;
+                for (int i = 0; i < dots.Count; i++) dots[i].color = i < found ? UI.Green : new Color(1, 1, 1, 0.18f);
+            }
 
             // scanning UI
             bool touch = GameInput.TouchMode;
-            touchGroup.gameObject.SetActive(touch && !m.locked);
+            touchGroup.gameObject.SetActive(touch && (!m.locked || m.scanning));   // stick stays usable to cancel a scan
             keyHint.gameObject.SetActive(!touch);
             bool canScan = m.candidate != null && !m.scanning;
             scanBtnGo.SetActive(canScan && touch);
             scanPrompt.gameObject.SetActive(canScan && !touch);
-            if (canScan) scanPromptText.text = "E  —  " + Loc.T("scan") + ": " + m.candidate.def.label;
+            if (canScan && (m.candidate != shownScan || GameInput.UsingPad != shownPad))
+            {
+                shownScan = m.candidate; shownPad = GameInput.UsingPad;
+                scanPromptText.text = (shownPad ? "X" : "E") + "  —  " + Loc.T("scan") + ": " + m.candidate.def.label;
+            }
+            if (!canScan) shownScan = null;
             scanRing.gameObject.SetActive(m.scanning);
             scanRing.fillAmount = m.scanProgress;
 
             vestBtn.gameObject.SetActive(m.atVest && !m.locked);
-            if (m.atVest) UI.SetLabel(vestBtn, a.vest ? Loc.T("vest_on") : Loc.T("vest_off"));
-            vestBtn.GetComponent<Image>().color = a.vest ? Gfx.Hex("#2f8f5a") : Gfx.Hex("#3a4a6a");
-            finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked && (a.speed01 < 0.05f || found >= world.pois.Count));
+            if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : "  [E]"));
+            vestImg.color = a.vest ? VestOnCol : VestOffCol;
+            finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
 
             // bubble
             if (Time.unscaledTime > bubbleUntil)
             {
                 if (queue.Count > 0)
                 {
-                    string s = queue.Dequeue();
+                    string s = queue[0]; queue.RemoveAt(0);
                     bubbleText.text = s;
                     bubble.gameObject.SetActive(true);
-                    bubbleUntil = Time.unscaledTime + 2.8f + s.Length / 22f;
+                    bubbleUntil = Time.unscaledTime + 3.5f + s.Length / 15f;   // slow young readers; tap the bubble to skip
                     var h = Mathf.Max(120f, bubbleText.preferredHeight + 34f);
                     bubble.sizeDelta = new Vector2(980, h);
                     Sfx.Beep();
@@ -240,24 +267,25 @@ namespace AstroScout
             }
         }
 
-        void PlaceMarker(RectTransform r, Vector3 from, Vector3 to, float camYaw)
+        void PlaceMarker(Image img, Vector3 from, Vector3 to, float camYaw)
         {
+            var r = img.rectTransform;
             Vector3 d = to - from; d.y = 0;
             float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             float delta = Mathf.DeltaAngle(camYaw, ang);
             float x = Mathf.Clamp(delta / 100f, -1f, 1f) * 330f;
             r.anchoredPosition = new Vector2(x, 0);
-            var img = r.GetComponent<Image>();
-            if (img != null) { var c = img.color; c.a = Mathf.Abs(delta) > 100f ? 0.45f : 1f; img.color = c; }
+            var c = img.color; c.a = Mathf.Abs(delta) > 100f ? 0.45f : 1f; img.color = c;
         }
 
-        static void Bar(Image fill, Text val, float v, Color c)
+        void Bar(int i, Image fill, Text val, float v, Color c)
         {
             float k = Mathf.Clamp01(v / 100f);
             var r = (RectTransform)fill.transform;
             r.sizeDelta = new Vector2(Mathf.Max(28f, 290f * k), 40f);
             fill.color = c; fill.enabled = k > 0.005f;
-            val.text = Mathf.RoundToInt(v) + "%";
+            int n = Mathf.RoundToInt(v);
+            if (n != shown[i]) { shown[i] = n; val.text = n + "%"; }
         }
     }
 }
