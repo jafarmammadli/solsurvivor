@@ -42,7 +42,7 @@ namespace AstroScout
                 if (a.gravity > 2.5f) Sfx.Step();
             };
             hud.Say(w.def.intro);
-            if (!string.IsNullOrEmpty(w.def.tip.en)) hud.Say(w.def.tip);
+            if (!string.IsNullOrEmpty(w.def.tip)) hud.Say(w.def.tip);
             foreach (var poi in w.pois) if (poi.def.auto) { hud.Say(Loc.F("tip_auto", (string)poi.def.label)); break; }
             w.streaks.Set(false);
         }
