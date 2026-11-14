@@ -30,7 +30,7 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 3. Copy `Assets/AstroScout/**` (including `.meta` files, `SelfCheck.cs` and the 5 uncommitted edits) from `Desktop\SolSurvivor copy` over this repo.
    Do **not** copy `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `_OldPrototype/`, `graphify-out/`, `Claude outputs/`, or the `.csproj`/`.slnx` files.
 4. Open in Unity and press Play. Run the full loop with **zero Console errors**: title → map → travel → world → scan → card + quiz → return → summary.
-5. Commit, push and merge to `main`. Ping the team to `git pull --rebase origin main`.
+5. Commit, push and merge to `main`. Ping the team to update: `git merge origin/main` into their branches (`git pull --ff-only` on `main`).
 
 ## Step 1: HUD and the first 10 seconds (`UI/HUD.cs`, `Loc.cs`)
 
