@@ -200,8 +200,8 @@ namespace AstroScout
             float yaw = rig.yaw;
             Vector2 ap = new Vector2(a.transform.position.x, a.transform.position.z);
             // not enough oxygen left to walk back: the compass points home.
-            // ponytail: uses the oxygen use right now and walking at 2.5 m/s with 1.5x margin; standing still underestimates the drain on the way back
-            bool returnMode = !m.inBase && m.o2Use > 0.01f && m.o2 / m.o2Use < ap.magnitude / 2.5f * 1.5f + 10f;
+            // ponytail: straight-line distance at 2.5 m/s with a 1.5x margin; hills and detours aren't counted
+            bool returnMode = !m.inBase && m.o2Back > 0.01f && m.o2 / m.o2Back < ap.magnitude / 2.5f * 1.5f + 10f;
             if (returnMode && !saidReturn) { saidReturn = true; Say(Loc.T("bip_return"), true); Sfx.Warn(); }
             if (m.inBase) saidReturn = false;
             // solar storm coming or on: the compass points to the nearest shelter instead
@@ -289,7 +289,7 @@ namespace AstroScout
         {
             if (m.locked && !m.scanning) return;   // paused, card or menu open
             if (a.speed01 > 0.2f) tutMove += Time.deltaTime;
-            bool done = tut == 0 ? tutMove > 1f : tut == 1 ? a.airTime > 0.4f : tut == 2 ? m.scanning : m.inBase && found > 0;
+            bool done = tut == 0 ? tutMove > 1f : tut == 1 ? GameInput.JumpDown : tut == 2 ? m.scanning : m.inBase && found > 0;
             if (done)
             {
                 foreach (var k in new[] { Loc.T(TutKeys[tut]), TutText(tut) })
@@ -298,6 +298,7 @@ namespace AstroScout
                     if (bubbleText.text == k) bubbleUntil = 0f;
                 }
                 tut++;
+                Debug.Log("[AstroScout] tutorial step " + tut);
                 if (tut == 4) { Save.TutorialSeen = true; Say(Loc.T("tut_done")); return; }
             }
             string s = TutText(tut);
