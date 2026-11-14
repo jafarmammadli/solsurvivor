@@ -280,6 +280,7 @@ namespace AstroScout
                 o2Drain = 0.85f, heater = 0.7f, radRate = 0.01f, hazard = Hazard.Cold,   // balance 14 Nov: the heater is the pressure
                 skyTop = Gfx.Hex("#a8612a"), skyHorizon = Gfx.Hex("#d99a55"), skyBottom = Gfx.Hex("#8a5524"),
                 skyGlow = Gfx.Hex("#ffe0a8"), glowStrength = 0.5f, skyExp = 0.8f,
+                hazeColor = Gfx.Hex("#e8a866"), haze = 0.6f,   // thick photochemical haze: the horizon melts into orange
                 sunColor = Gfx.Hex("#ffcf8a"), sunIntensity = 0.85f, sunElev = 40f, sunAz = 200f,
                 ambSky = Gfx.Hex("#9a6a3c"), ambEquator = Gfx.Hex("#7a4e2a"), ambGround = Gfx.Hex("#3e2814"),
                 fog = true, fogColor = Gfx.Hex("#c98a4a"), fogStart = 15f, fogEnd = 170f, stars = false,
