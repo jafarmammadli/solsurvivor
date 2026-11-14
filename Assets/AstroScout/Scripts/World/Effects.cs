@@ -267,57 +267,6 @@ namespace AstroScout
         }
     }
 
-    // Titan rain: a slow methane shower under a cloud (drops fall at 1.6 m/s).
-    public class RainCloud
-    {
-        public Transform root; Transform[] drops; Transform cloud; Rand rnd; public bool raining; float timer;
-        const float FallSpeed = 1.6f, Radius = 16f, Top = 26f;
-
-        public RainCloud(Transform parent, Billboards bb, int seed)
-        {
-            rnd = new Rand(seed);
-            root = Gfx.Obj("Rain", parent, Vector3.zero).transform;
-            cloud = Gfx.Obj("Cloud", root, Vector3.up * (Top + 3f)).transform;
-            var cm = Gfx.Unlit(new Color(0.55f, 0.36f, 0.2f, 0.55f), Blend.Alpha, Gfx.SoftDot(), 1, false, 15);
-            var q = MeshKit.Quad();
-            for (int i = 0; i < 14; i++)
-            {
-                var p = rnd.InCircle(Radius * 0.9f);
-                var c = Gfx.MeshObj("Cloud puff", q, cm, cloud, new Vector3(p.x, rnd.R(-2f, 3f), p.y), Vector3.one * rnd.R(12f, 20f), false, false).transform;
-                bb.items.Add(c);
-            }
-            var dm = Gfx.Unlit(new Color(1f, 0.82f, 0.55f, 0.75f), Blend.Alpha, Gfx.SoftDot(), 1, false, 16);
-            drops = new Transform[220];
-            for (int i = 0; i < drops.Length; i++)
-            {
-                var p = rnd.InCircle(Radius);
-                drops[i] = Gfx.MeshObj("Drop", q, dm, root, new Vector3(p.x, rnd.R(0f, Top), p.y), new Vector3(0.12f, 0.45f, 1f), false, false).transform;
-                bb.items.Add(drops[i]);
-            }
-            SetRain(false);
-        }
-
-        public void SetRain(bool on)
-        {
-            raining = on;
-            foreach (var d in drops) d.gameObject.SetActive(on);
-        }
-
-        public void Tick(float dt, Land land)
-        {
-            if (!raining) return;
-            Vector3 c = root.position;
-            for (int i = 0; i < drops.Length; i++)
-            {
-                var lp = drops[i].localPosition;
-                lp.y -= FallSpeed * dt;
-                float g = land.Height(c.x + lp.x, c.z + lp.z) - c.y;
-                if (lp.y < g) { var p = rnd.InCircle(Radius); lp = new Vector3(p.x, Top, p.y); }
-                drops[i].localPosition = lp;
-            }
-        }
-    }
-
     // Boot prints left in the dust. On the Moon they stay; on Mars the wind slowly erases them.
     public class Footprints
     {

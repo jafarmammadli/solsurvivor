@@ -486,6 +486,7 @@ namespace AstroScout
                         lakeT = Gfx.MeshObj("Methane sea", MeshKit.Disc(lake.r * 1.9f, 64), lakeMat, transform,
                             new Vector3(lake.c.x, land.seaLevel, lake.c.y), Vector3.one, false, false).transform;
                         rain = new RainCloud(transform, bb, 9);
+                        rain.avoid = InBase;   // puddles stay off the base pad
                         var rp = def.disc[3].pos; rain.root.position = Ground(rp.x, rp.y);
                         break;
                     }
