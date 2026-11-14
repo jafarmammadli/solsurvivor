@@ -89,7 +89,8 @@ namespace AstroScout
             if (over) return;
             elapsed += dt;
             Vector3 p = a.transform.position;
-            inBase = w.InBase(p); sheltered = w.Sheltered(p); atVest = w.AtVest(p);
+            bool low = p.y < w.land.Height(p.x, p.z) + 3f;   // hovering above the base or cave doesn't count
+            inBase = low && w.InBase(p); sheltered = low && w.Sheltered(p); atVest = w.AtVest(p);
 
             // ---- oxygen & power
             float o2k = w.def.o2Drain * (a.vest ? 1.15f : 1f) * (power <= 0f ? 1.4f : 1f);

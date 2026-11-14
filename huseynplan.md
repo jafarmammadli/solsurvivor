@@ -12,12 +12,19 @@ Also mine since 14 Nov: `Core/SpaceWeather.cs`, `Core/SelfCheck.cs`. In `Data.cs
 
 Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor. Do only this list, in order. Feature freeze is 6 hours before the deadline.
 
-- [ ] **Offline test of `SpaceWeather`.** Network off, press Play, `storm` on the Moon. Same storm from saved or built-in data, no Console errors, no stall at startup. Then test online. (Closes §11b.)
-- [ ] **Bug bash** the full loop on all 4 worlds with DevHooks. Force both fail endings (dose 100, oxygen 0 three times) and press Try Again: oxygen, power, dose, rescues and found count all reset.
-- [ ] **Balance:** one timed run per world. Careful player 3–5 min, reckless player fails in about 90 s, Moon easy until its storm. Change only `o2Drain`, `heater`, `radRate` and hazard timers. Write the final numbers in §2.
-- [ ] **Demo support:** new dev command `hud off` / `hud on` (for Seymur's clips). Check `storm` and `flare X5.0` work mid-mission (Jafar uses them in the live demo).
-- [ ] **Five bullets for Jafar** (slides and Q&A): how the DONKI fetch works, live vs saved, the fallback chain, how flare class changes the storm, why FLR is not used directly.
-- [ ] If time: cross-check gravity, temperature and day length in `WorldDef` and `PlanetInfo` against NASA fact sheets (§9).
+- [x] **Offline test of `SpaceWeather`.** Network off, press Play, `storm` on the Moon. Same storm from saved or built-in data, no Console errors, no stall at startup. Then test online. (Closes §11b.) — 14 Nov: unknown host, 5 s timeout and blocked http all fall back (built-in X9.0 / saved M3.5), game in the world at full fps while requests wait, 0 errors. Online: live M3.5. DevHooks `offline` shows the saved-data tag.
+- [x] **Bug bash** the full loop on all 4 worlds with DevHooks. Force both fail endings (dose 100, oxygen 0 three times) and press Try Again: oxygen, power, dose, rescues and found count all reset. — 14 Nov: title → map → travel → world → scan → card → base → quiz → summary on all 4 worlds through the real buttons (`click`), 0 errors, SelfCheck passes. Both fail endings show their own message; Try Again resets everything (Mars fog/sun too). Fixes: a scan cancelled by moving no longer costs 3 power; a failed mission keeps only the "found all" star.
+- [x] **Balance:** one timed run per world. Careful player 3–5 min, reckless player fails in about 90 s, Moon easy until its storm. Change only `o2Drain`, `heater`, `radRate` and hazard timers. Write the final numbers in §2. — Careful ✅ (≈3–3.5 min, ~30% O2 left). Reckless fails at ~110–140 s, not 90 s: see §2.
+- [x] **Demo support:** new dev command `hud off` / `hud on` (for Seymur's clips). Check `storm` and `flare X5.0` work mid-mission (Jafar uses them in the live demo). — Done. `flare X5.0` → 9.4× radiation, 23 s warning. It now sets `SpaceWeather.IsTest` (IsLive false) so the HUD no longer says LIVE for a made-up flare. Also `photo on|off` + `fly x y z yaw pitch` (free camera) for Seymur.
+- [x] **Five bullets for Jafar** (slides and Q&A) — see below.
+- [x] If time: cross-check gravity, temperature and day length in `WorldDef` and `PlanetInfo` against NASA fact sheets (§9). — All match the NASA planetary / Moon / satellite fact sheets (gravity, mean temps, day lengths, distances, light times). Moon counts checked against NASA Space Place (Jupiter 115, Saturn 293 in 2026): "100+" / "290+" hold. Jezero lake 35 km matches NASA. No `source` is empty.
+
+**DONKI in five bullets (for slides / Q&A):**
+1. On start the game sends one HTTPS request to NASA DONKI (api.nasa.gov, the Space Weather Database of Notifications, Knowledge, Information) for the last 30 days. It runs in the background with a 5 s timeout; the game never waits for it.
+2. Live vs saved: every good answer is saved on the device. The HUD says "LIVE NASA DATA" when it came from NASA this session, "saved data" when offline and using the last result.
+3. Fallback chain: DONKI flare list → flares named in DONKI CME reports → fastest CME → last saved result → a built-in real flare (X9.0, 3 Oct 2024). So the Moon storm always plays.
+4. The flare class sets the Moon storm: C = weak, M = medium, X = strong. Stronger flare → more radiation during the storm (5× to 10× normal; the current M3.5 ≈ 7.6×) and a longer warning (18–24 s) so it stays fair.
+5. Why not only the flare endpoint: DONKI's FLR endpoint returns 404 right now (CME works with the same key). CME reports link to their source flare and name its class in the note ("M3.5 class flare"), so we read it from there. The code still asks FLR first, so it uses it again as soon as NASA fixes it.
 
 Heads-up: `seymur/europa-titan` is about to land in `main` and it edits the look lines of `Data.cs`. Merge `origin/main` into your branch before you touch `Data.cs`, and change only the gameplay numbers.
 
@@ -48,10 +55,23 @@ Current world definitions to verify/tune:
 
 | World  | Gravity | o2Drain | heater | radRate | Hazard     |
 |--------|---------|---------|--------|---------|------------|
-| Moon   | 1.62    | check   | check  | check   | solar storm|
-| Mars   | 3.72    | check   | check  | check   | dust storm |
-| Europa | 1.31    | check   | check  | check   | radiation  |
-| Titan  | 1.35    | check   | check  | check   | cold/rain  |
+| Moon   | 1.62    | 0.95 (was 1.1) | 0.12 | 0.12 | solar storm 90–110 s, ×5–10 by flare |
+| Mars   | 3.71    | 1.0     | 0.10   | 0.06    | dust storm 80–115 s, 15 s warning |
+| Europa | 1.31    | 0.75 (was 1.0) | 0.16 | 1.0 (was 0.75) | radiation; vest lets 30% through (was 42%) |
+| Titan  | 1.35    | 0.85    | 0.70 (was 0.42) | 0.01 | cold (heater) |
+
+**Final numbers (14 Nov, timed with the DevHooks `bot careful` run: perfect path, nearest discovery first, so it is the fastest possible run):**
+
+| World | Bot mission time | Lowest O2 | Dose | Note |
+|---|---|---|---|---|
+| Moon | 80 s | 55% | 8 | storm comes at 90–110 s, so a human run meets it |
+| Mars | 72 s | 56% | 4 | |
+| Europa (vest) | 88 s | 54% | 23 | without the vest: +0.9 dose/s → radiation limit at ~110 s |
+| Titan | 62 s | 68% | 1 | power 50% left on the bot run, ~25% for a human |
+
+A human is ~1.5× slower than the bot, plus ~15 s reading each of the 6 cards (cards pause the clock): **≈ 3–3.5 min per world with ~30–35% O2 to spare** (Titan: power is the limit). Reckless (run + jetpack, never go home): jetting empties power in ~40 s, then O2 drains 1.4× faster; first O2 rescue at ~110–140 s, Europa without vest hits the radiation limit at ~110 s. That is slower than the 90 s target; tightening it means changing the power-out multiplier (1.4×), which is a rule change, so left for the team to decide.
+
+Bug found while timing: the jetpack could climb forever (587 m on the Moon) and hovering above the base still refilled O2. Fixed: jetpack stops pushing 25 m above the ground, base/cave only count within 3 m of the ground.
 
 - [ ] **Test each world** — press Play, launch into each, time the mission. Adjust `o2Drain` so a careful player finishes in 3–5 min. A reckless player (ignoring storms, no vest) should fail in ~90 sec.
 - [ ] **Europa**: radiation (`radRate`) should be the primary pressure — push players to use the vest more than on other worlds.

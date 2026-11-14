@@ -74,7 +74,7 @@ namespace AstroScout
                         break;
                     }
                 case "cam": g.rig.yaw = F(a, 1, g.rig.yaw); g.rig.pitch = F(a, 2, g.rig.pitch); g.rig.dist = F(a, 3, g.rig.dist); break;
-                case "move": GameInput.DevStick = new Vector2(F(a, 1, 0), F(a, 2, 1)); GameInput.DevStickUntil = Time.unscaledTime + F(a, 3, 1); break;
+                case "move": GameInput.DevStick = new Vector2(F(a, 1, 0), F(a, 2, 1)); GameInput.DevStickUntil = Time.unscaledTime + F(a, 3, 1); GameInput.DevRun = a.Length > 4 && a[4] == "run"; break;   // move x y secs [run]
                 case "jump": GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + F(a, 1, 0.1f); break;
                 case "scan": GameInput.DevScanTap = true; break;
                 case "card": g.OpenCard(g.world.pois[(int)F(a, 1, 1)]); break;
@@ -135,7 +135,7 @@ namespace AstroScout
                     {
                         var p = g.astro != null ? g.astro.transform.position : Vector3.zero;
                         Debug.Log("[AstroScout] mode=" + g.mode + " pos=" + p + " o2=" + g.mission.o2.ToString("F1") + " power=" + g.mission.power.ToString("F1") + " dose=" + g.mission.dose.ToString("F1") +
-                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
+                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " rescues=" + g.mission.rescues + " t=" + g.mission.elapsed.ToString("F0") + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
                         break;
                     }
                 case "wait": break;
