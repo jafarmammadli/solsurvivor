@@ -10,8 +10,9 @@
 - `main` always playable. Press Play once (title → map → travel → world → summary) before every merge.
 - Don't commit `SampleScene.unity`. Everything is built in code.
 - Need a change in `Game.cs`, `Data.cs`, `Save.cs`, `Mission.cs` (Huseyn) or `UI/*` (Jafar)? Ask them, don't edit.
-- Merge small and often (every 1–3 h). `git pull --rebase origin main` before starting each task.
-- **Wait for Jafar's Step 0 port** (newer prototype copied over `Assets/AstroScout/**`, 18 files differ) before editing any code. It touches `World/*` too, so editing earlier means merge conflicts.
+- Merge small and often (every 1–3 h). New task = fresh branch off an up-to-date `main` (`git checkout main && git pull --ff-only origin main`).
+- **Never rebase or force-push a branch that is already pushed.** To update it, `git merge origin/main` into it (team rule from Jafar, 2026-11-14).
+- ~~Wait for Jafar's Step 0 port~~ Done: the port is merged into `main`.
 
 ---
 
@@ -29,7 +30,7 @@
 | `Shaders/*` | Sky (gradient + sun glow), Unlit, Hologram. | Sky has no haze band; Titan "haze" is only linear fog. |
 | `Editor/AssetSetup.cs` | Makes material assets so builds include the shaders; keeps linear fog. | Fine. Re-check after any new shader. |
 
-> This table was written against the current repo. Re-check it after Jafar's port lands: the newer code already adds map unlock hints (`Data.UnlockNeed`, `Data.Previous`) and may change `SolarMap.cs` and others.
+> Re-checked after Jafar's port (now in `main`): crossed-out items below were fixed by the port.
 
 Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file): sky colors, sun, trilight ambient, fog (Mars/Titan only), ground colors. The camera has post-processing on (`Game.cs:88`) but no Volume is set up.
 
@@ -37,7 +38,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 
 ## 2. Phase 0: Setup & baseline (first hour)
 
-- [ ] Pull `main` after Jafar's Step 0 port is merged (target +1 h). Until then: read code, plan, take "before" screenshots only.
+- [x] Pull `main` after Jafar's Step 0 port is merged.
 - [ ] Open in Unity 6000.3.22f1, press Play, visit all 4 worlds (DevHooks for shortcuts). Write down every Console error/warning.
 - [ ] Record a baseline per world: fps, batches / SetPass calls (Stats window), world load time, memory after 5 world switches (Profiler / Memory Profiler).
 - [ ] Test with both `Assets/Settings/PC_RPAsset` and `Mobile_RPAsset`, plus Device Simulator (a mid Android phone).
@@ -46,7 +47,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 ## 3. Phase 1: Stability & performance (must-have, before +12 h)
 
 - [x] ~~**Free memory on world unload.**~~ Done by Jafar's port: worlds are built once and reused. Only verify in the Profiler that memory stays flat after 5+ world switches.
-- [ ] **Faster world load.** Cache the painted terrain texture per world id (build once per session). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
+- [ ] **Faster world load.** Measured: Moon 1042 ms total, 929 ms of it terrain paint (under the 1.5 s target). Done: painter colors as constants, crater-mask early-out, load time logged. Worlds are already built once per session (port). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
 - [x] ~~**Batch rocks.**~~ Done by the port (`StaticBatchingUtility.Combine`).
 - [ ] **Cheaper effects.** Move rain, plumes and storm streaks to `ParticleSystem` (or one dynamic mesh each). (Footprint index already fixed by the port.)
 - [ ] **Mobile URP tuning** (`Mobile_RPAsset`): shadow distance ~60 m, 1–2 cascades, soft shadows off on low tier, render scale ~0.85, HDR off unless bloom is used.
@@ -58,10 +59,10 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 
 **Moon (south pole)**
 - [ ] Lean into the low sun (9°): long, dark shadows; strong contrast between lit and shadowed slopes.
-- [ ] Permanently shadowed crater truly dark, with a faint cold blue tint so it reads as "special".
-- [ ] Brighter crater rims, sharper fresh-crater rays, subtle regolith sparkle.
-- [ ] Earth bigger and with a soft blue glow; it is the hero of the Moon sky.
-- [ ] **Solar storm visual scaled by the real flare class** (NASA DONKI, Jafar §5b / Huseyn `SpaceWeather.cs`): C = faint sky tint, M = stronger tint + streaks, X = harsh white-violet flash, heavy streaks, sun glow pulses. Read the strength from Mission/SpaceWeather; same visuals in offline fallback mode. This is our "live NASA data" pitch moment, so it has to look good.
+- [x] Permanently shadowed crater truly dark, with a faint cold blue tint so it reads as "special". (Verified in Play; still to do: its far inner wall is sunlit from ground level.)
+- [x] Brighter crater rims, sharper fresh-crater rays. (Regolith sparkle skipped: terrain texture too coarse to read as sparkle.)
+- [x] Earth bigger and with a soft blue glow; it is the hero of the Moon sky.
+- [ ] **Solar storm visual scaled by the real flare class** (NASA DONKI, Jafar §5b / Huseyn `SpaceWeather.cs`): C = faint sky tint, M = stronger tint + streaks, X = harsh white-violet flash, heavy streaks, sun glow pulses. Hazard state is already public (`Game.I.mission.hazardPhase` / `stormActive`); strength waits on Huseyn's `SpaceWeather.cs`. same visuals in offline fallback mode. This is our "live NASA data" pitch moment, so it has to look good.
 
 **Mars (Jezero crater)**
 - [ ] Butterscotch daytime sky with a **blue glow around the Sun** (real Mars sunset effect).
@@ -94,9 +95,8 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 
 ## 6. Phase 4: Solar system map polish
 
-- [ ] **Team decision needed:** Jafar's port adds world unlock gating (`Data.UnlockNeed`, `Data.Previous`, map hint), but Huseyn recommends keeping all worlds unlocked for judges. Settle this in chat first. If gating stays, use the port's API (no new `Save.IsUnlocked` needed); if not, only build the completed state.
-- [ ] Locked / unlocked / completed states.
-  - Locked: desaturated planet, grey marker, lock icon (icon from Jafar). Must not clash with the port's unlock hint text.
+- [x] **Decided** (`e1dee4a`): all worlds unlocked for the hackathon (`Data.UnlockAll = true`); gating stays one flag away.
+- [ ] Unlocked / completed states only (no locked visuals needed while `UnlockAll` is on).
   - Unlocked: cyan pulsing marker (exists).
   - Completed: marker shows the star count.
 - [ ] Selection feel: small scale bump + brighter orbit line on the selected body; smooth zoom (exists).
@@ -128,16 +128,15 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 
 | Who | What I need |
 | --- | --- |
-| Huseyn | New `WorldDef` fields if needed (haze color, bloom). Readable hazard state (phase + `dustActive`, solar storm phase) so visuals can react. Flare strength (C/M/X → 0..1) exposed from `SpaceWeather`/`Mission`. Optional photo-mode hook in DevHooks. Profiler captures from his perf pass. |
-| Jafar | Ping when Step 0 port is merged. Off-screen POI hint in the HUD. Lock icon for the map (if gating stays). Final list of shots for the video. |
-| Both | Decide: world unlock gating on or off for the demo. |
+| Huseyn | New `WorldDef` fields if needed (haze color, bloom). ~~Readable hazard state~~ (already public via `Game.I.mission`). Flare strength (C/M/X → 0..1) exposed from `SpaceWeather`/`Mission`. Optional photo-mode hook in DevHooks. Profiler captures from his perf pass. |
+| Jafar | Off-screen POI hint in the HUD. Final list of shots for the video. Decide whether `com.unity.pipeline` (my local Unity CLI package) gets committed for everyone. |
 
 ## 11. Timeline (matches PLAN.md)
 
 | When | My milestone |
 | --- | --- |
 | Start | Phase 0 baseline + "before" screenshots. |
-| +4 h | First merge (`seymur/beacons`, built on Jafar's port): beacons visible through fog + pulsing beams. |
+| +4 h | ✅ First merge (`seymur/beacons`): beacons visible through fog + pulsing beams. Merged by Jafar. |
 | +12 h | Phases 1–3 done: 60 fps on phone, 4 distinct worlds, readable POIs. |
 | +24 h | Phases 4–6 done (map states, travel, shaders). Start capturing shots. |
 | Final −6 h | Feature freeze. Only bug fixes. Test PC + Android build. |
@@ -147,6 +146,6 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [ ] 4 worlds that look clearly different at first glance (terrain, colors, sky, light).
 - [ ] Every undiscovered POI visible from 50 m+ on every world.
 - [ ] 60 fps on a mid Android phone; world load < 1.5 s; no memory growth on replay.
-- [ ] Map shows locked / unlocked / completed worlds.
+- [ ] Map shows unlocked / completed worlds (locked state not needed while `UnlockAll` is on).
 - [ ] Travel shows the destination system and is skippable.
 - [ ] No Console errors from my files. Screenshots and clips delivered to Jafar.
