@@ -398,6 +398,8 @@ namespace AstroScout
         {
             bool portrait = Screen.height > Screen.width * 1.05f;
             if (rotate.gameObject.activeSelf != portrait) { rotate.gameObject.SetActive(portrait); rotate.SetAsLastSibling(); }
+            // the canvas is only ~500 units wide in portrait: wrap the text inside it
+            if (portrait) rotTxt.rectTransform.sizeDelta = new Vector2(Mathf.Min(900f, UI.Size.x - 60f), 300f);
         }
     }
 }
