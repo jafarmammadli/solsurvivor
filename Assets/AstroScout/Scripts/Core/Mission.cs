@@ -16,6 +16,10 @@ namespace AstroScout
         // hazards
         public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;   // hazardPhase: 0 calm, 1 warning, 2 active, 3 all clear
         public const float VestRad = 0.3f, ClearTime = 2.5f;   // vest lets 30% of the radiation through; all-clear lasts 2.5 s
+        // real-timing solar storms (Save.RealStorms): a storm arriving now, else a replay of the real flare timeline
+        bool realMode, liveNow; int planVersion = -1, planIdx;
+        System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<float, SpaceWeather.Ev>> plan;
+        SpaceWeather.Ev liveEv; bool saidReal;
         float rainTimer; float fogNow;
         float lakeCd, boundaryCd, devilCd;
         bool saidO2Low, saidO2Crit, saidPowLow, saidRad, saidDark, saidCold, saidPlume, saidAll, saidRain, tipCompass, saidJetEmpty, saidVestHint;
@@ -30,6 +34,8 @@ namespace AstroScout
             // first hazard comes at a random time so it isn't the same every visit.
             // Moon's storm stays late (>= 90 s) so the first world still feels like a tutorial.
             hazardTimer = w.def.hazard == Hazard.SolarStorm ? Random.Range(90f, 110f) : w.def.hazard == Hazard.DustStorm ? Random.Range(80f, 115f) : 9999f;
+            saidReal = false;
+            if (w.def.hazard == Hazard.SolarStorm) PlanStorms(true);
             rainTimer = Random.Range(35f, 55f);
             fogNow = w.def.fogEnd;
             a.gravity = w.def.gravity; a.titanWings = w.def.glide; a.canJet = !w.def.glide;
@@ -231,38 +237,71 @@ namespace AstroScout
             return new[] { found >= total, half && rescues == 0, half && safe };
         }
 
-        static readonly Color AllClearCol = new Color(0.15f, 0.55f, 0.35f, 0.94f);
+        // Picks which real events the Moon's storms use and when. Called at Begin and again while calm
+        // if the option is toggled or the NASA fetch lands mid-mission.
+        void PlanStorms(bool begin)
+        {
+            realMode = Save.RealStorms; planVersion = SpaceWeather.Version; plan = null; planIdx = 0; liveNow = false;
+            if (!realMode) { SpaceWeather.Use(SpaceWeather.Strongest); return; }
+            if (SpaceWeather.TryArriving(out liveEv))
+            {
+                // the particles are reaching the Moon right now: storm a bit sooner, after the first tips
+                liveNow = true;
+                hazardTimer = begin ? Random.Range(60f, 75f) : Mathf.Min(hazardTimer, Mathf.Max(60f - elapsed, 5f));
+                return;
+            }
+            plan = SpaceWeather.Replay(elapsed + hazardTimer);
+        }
+
+        // seconds until the next storm warning
+        float NextStormIn()
+        {
+            if (realMode && !liveNow && plan != null && planIdx < plan.Count) return Mathf.Max(5f, plan[planIdx].Key - elapsed);
+            return Random.Range(140f, 170f);
+        }
+
+        void StartStormEvent()
+        {
+            if (!realMode) return;
+            if (liveNow) SpaceWeather.Use(liveEv, true);
+            else if (plan != null && planIdx < plan.Count) SpaceWeather.Use(plan[planIdx++].Value);
+            else SpaceWeather.Use(SpaceWeather.Strongest);   // replay finished: back to the strongest event
+            if (!saidReal) { saidReal = true; hud.Say(Loc.F(liveNow ? "storm_live" : "storm_replay", Mathf.RoundToInt(SpaceWeather.ReplaySecPerDay))); }
+        }
+
+        static Color AllClearCol { get { return Theme.Good; } }
 
         void Hazards(float dt)
         {
             switch (w.def.hazard)
             {
                 case Hazard.SolarStorm:
+                    if (hazardPhase == 0 && (realMode != Save.RealStorms || planVersion != SpaceWeather.Version)) PlanStorms(false);
                     hazardTimer -= dt;
-                    if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = SpaceWeather.StormWarnTime; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
+                    if (hazardPhase == 0 && hazardTimer <= 0f) { StartStormEvent(); hazardPhase = 1; hazardTimer = SpaceWeather.StormWarnTime; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
                     else if (hazardPhase == 1)
                     {
-                        hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), new Color(0.9f, 0.45f, 0.1f, 0.94f));
+                        hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), Theme.Warn);
                         beepTimer -= dt; if (beepTimer <= 0f) { beepTimer = 4f; Sfx.Warn(); }
                         if (hazardTimer <= 0f) { hazardPhase = 2; hazardTimer = 22f; stormActive = true; w.streaks.Set(true); }
                     }
                     else if (hazardPhase == 2)
                     {
-                        hud.SetBanner(sheltered ? Loc.T("sheltered") : Loc.T("storm_now"), sheltered ? new Color(0.15f, 0.55f, 0.35f, 0.94f) : new Color(0.85f, 0.12f, 0.2f, 0.94f));
+                        hud.SetBanner(sheltered ? Loc.T("sheltered") : Loc.T("storm_now"), sheltered ? Theme.Good : Theme.Danger);
                         if (hazardTimer <= 0f)
                         {
                             hazardPhase = 3; hazardTimer = ClearTime; stormActive = false; w.streaks.Set(false);
                             hud.SetBanner(Data.AllClear, AllClearCol); hud.Say(Data.BipStormEnd);
                         }
                     }
-                    else if (hazardPhase == 3 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(140f, 170f); hud.SetBanner(null, Color.clear); }
+                    else if (hazardPhase == 3 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = NextStormIn(); hud.SetBanner(null, Color.clear); }
                     break;
                 case Hazard.DustStorm:
                     hazardTimer -= dt;
                     if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = 15f; beepTimer = 0f; hud.Say(Data.BipDustWarn, true); }
                     else if (hazardPhase == 1 && hazardTimer > 0f)
                     {
-                        hud.SetBanner(Loc.F("dust_in", Mathf.CeilToInt(hazardTimer)), new Color(0.75f, 0.45f, 0.2f, 0.94f));
+                        hud.SetBanner(Loc.F("dust_in", Mathf.CeilToInt(hazardTimer)), Theme.Warn);
                         beepTimer -= dt; if (beepTimer <= 0f) { beepTimer = 4f; Sfx.Warn(); }
                     }
                     else if (hazardPhase == 1) { hazardPhase = 2; hazardTimer = 35f; dustActive = true; hud.Say(Data.BipDustStorm, true); hud.SetBanner(null, Color.clear); }

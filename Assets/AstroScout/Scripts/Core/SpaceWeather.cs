@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -11,7 +12,9 @@ namespace AstroScout
     // On start: strongest solar flare of the last 30 days (DONKI FLR). If that endpoint fails
     // (it returns 404 on api.nasa.gov since Nov 2026), the strongest flare named in DONKI CME
     // records ("source is an M3.5 class flare..."), else the fastest CME. If the network fails, the last saved result,
-    // else one built-in real flare. The game never waits on the network: values are valid from frame one.
+    // else built-in real flares (Oct 2024). The game never waits on the network: values are valid from frame one.
+    // Every event in the window is kept (Events): with the "Real Sun" option (Save.RealStorms) Mission uses one that
+    // is arriving right now, else replays them all with their real gaps (1 day = 20 s).
     public static class SpaceWeather
     {
         public enum Origin { BuiltIn, Saved, Live }
@@ -30,7 +33,37 @@ namespace AstroScout
         public static Origin From = Origin.BuiltIn;
         public static bool IsLive { get { return From == Origin.Live && !IsTest; } }
         public static bool IsTest;                  // true after the dev "flare" command: a made-up event, not real NASA data
+        public static bool ArrivingNow;             // the storm on screen is a real event from the last few hours (real-timing mode)
         public static System.Action OnUpdated;
+        public static int Version;                  // +1 whenever the event list changes (Mission re-plans real-timing storms)
+
+        // ---- every event in the window, oldest first (real-timing storms replay these)
+        public struct Ev
+        {
+            public bool flare; public string cls; public float speed; public DateTime t; public float s;
+            public string Label { get { return flare ? cls : "CME " + Mathf.RoundToInt(speed) + " km/s"; } }
+        }
+        public static List<Ev> Events = BuiltIn();
+        public static Ev Strongest = Events[1];   // X9.0, matches the defaults above
+
+        // real flares of 1-9 Oct 2024 (NOAA/SWPC), used until a fetch or a saved result replaces them
+        static List<Ev> BuiltIn()
+        {
+            return new List<Ev> {
+                BuiltInFlare("X7.1", new DateTime(2024, 10, 1, 22, 20, 0, DateTimeKind.Utc)),
+                BuiltInFlare("X9.0", new DateTime(2024, 10, 3, 12, 18, 0, DateTimeKind.Utc)),
+                BuiltInFlare("X1.8", new DateTime(2024, 10, 9, 1, 56, 0, DateTimeKind.Utc)),
+            };
+        }
+        static Ev BuiltInFlare(string cls, DateTime t) { return new Ev { flare = true, cls = cls, t = t, s = FlareStrength(cls) }; }
+
+        // the storm on screen now shows this event (strength, label, HUD line)
+        public static void Use(Ev e, bool now = false)
+        {
+            if (IsTest) return;   // keep a dev "flare" until the next mission
+            IsFlare = e.flare; ClassType = e.flare ? e.cls : ""; CmeSpeed = e.speed; PeakUtc = e.t; Strength = e.s; ArrivingNow = now;
+            if (OnUpdated != null) OnUpdated();
+        }
 
         // "X9.0 flare" / "CME 1200 km/s" (English short label; UI localises the rest)
         public static string Label { get { return IsFlare ? ClassType : "CME " + Mathf.RoundToInt(CmeSpeed) + " km/s"; } }
@@ -38,6 +71,55 @@ namespace AstroScout
         // Gameplay scaling (Mission). M-class keeps the original 8x radiation; strong X ~10x.
         public static float StormRadMult { get { return Mathf.Lerp(5f, 10f, Strength); } }
         public static float StormWarnTime { get { return Mathf.Lerp(18f, 24f, Strength); } } // stronger storm, more warning
+
+        // ---------------------------------------------------------- real timing
+        // Solar particles from a big flare reach the Moon in ~20 min to a few hours and can last about a day,
+        // so an M/X-strength event that reached us in the last LiveHours is a storm that is "arriving now".
+        public const double LiveHours = 6;
+        public const float ReplaySecPerDay = 20f;   // replay: one real day of the Sun = 20 s of mission
+        public const float MinStormGap = 75f;       // replay: storms never overlap (warning + 22 s storm + all clear < 75 s)
+
+        public static bool TryArriving(out Ev e)
+        {
+            e = default(Ev); bool found = false;
+            var now = DateTime.UtcNow;
+            foreach (var x in Events)
+            {
+                // flares: particles arrive within hours. CMEs: the cloud crosses ~150 million km at its own speed (1-3 days)
+                double h = (now - x.t).TotalHours - (x.flare ? 0 : 1.5e8 / Math.Max(x.speed, 1f) / 3600.0);
+                if (x.s < 0.45f || h < 0 || h > LiveHours) continue;   // M class and stronger only
+                if (!found || x.s > e.s) { e = x; found = true; }
+            }
+            return found;
+        }
+
+        // Mission seconds (from firstAt) for each real event, keeping the real gaps: 1 day = ReplaySecPerDay.
+        // Uses M/X events; if there are fewer than two, every event.
+        public static List<KeyValuePair<float, Ev>> Replay(float firstAt)
+        {
+            var pick = new List<Ev>();
+            foreach (var x in Events) if (x.s >= 0.45f) pick.Add(x);
+            if (pick.Count < 2) pick = new List<Ev>(Events);
+            pick.Sort((a, b) => a.t.CompareTo(b.t));
+            var outList = new List<KeyValuePair<float, Ev>>();
+            float last = float.NegativeInfinity;
+            foreach (var x in pick)
+            {
+                float at = firstAt + (float)(x.t - pick[0].t).TotalDays * ReplaySecPerDay;
+                if (at < last + MinStormGap)
+                {
+                    // two flares close together: one storm, the stronger of them
+                    if (outList.Count > 0 && (x.t - outList[outList.Count - 1].Value.t).TotalDays * ReplaySecPerDay < MinStormGap)
+                    {
+                        if (x.s > outList[outList.Count - 1].Value.s) outList[outList.Count - 1] = new KeyValuePair<float, Ev>(outList[outList.Count - 1].Key, x);
+                        continue;
+                    }
+                    at = last + MinStormGap;
+                }
+                outList.Add(new KeyValuePair<float, Ev>(at, x)); last = at;
+            }
+            return outList;
+        }
 
         static bool started;
 
@@ -99,6 +181,7 @@ namespace AstroScout
         static void Done()
         {
             From = Origin.Live;
+            Events = found; Strongest = Pick(found); Version++;
             Save();
             Debug.Log("[SpaceWeather] live NASA DONKI: " + Label + " at " + PeakUtc.ToString("u", CultureInfo.InvariantCulture) + ", strength " + Strength.ToString("0.00", CultureInfo.InvariantCulture));
             if (OnUpdated != null) OnUpdated();
@@ -114,13 +197,31 @@ namespace AstroScout
 
         static T Wrap<T>(string arrayJson) { return JsonUtility.FromJson<T>("{\"items\":" + arrayJson + "}"); }
 
-        // strongest flare in the window (ties: most recent)
+        static List<Ev> found;
+
+        // strongest event (ties: most recent); also loads it into the fields the game reads
+        static Ev Pick(List<Ev> list)
+        {
+            Ev best = list[0];
+            foreach (var e in list) if (e.s > best.s || (Mathf.Approximately(e.s, best.s) && e.t > best.t)) best = e;
+            IsFlare = best.flare; ClassType = best.flare ? best.cls : ""; CmeSpeed = best.speed; PeakUtc = best.t; Strength = best.s;
+            return best;
+        }
+
+        static bool Keep(List<Ev> list)
+        {
+            if (list.Count == 0) return false;
+            list.Sort((a, b) => a.t.CompareTo(b.t));
+            found = list; return true;
+        }
+
+        // every flare in the window
         static bool TryFlares(string json)
         {
             FlrList list;
             try { list = Wrap<FlrList>(json); } catch { return false; }
             if (list == null || list.items == null) return false;
-            Flr best = null; float bestS = -1f; DateTime bestT = default(DateTime);
+            var evs = new List<Ev>();
             foreach (var f in list.items)
             {
                 if (f == null || string.IsNullOrEmpty(f.classType)) continue;
@@ -128,49 +229,45 @@ namespace AstroScout
                 if (s < 0f) continue;
                 DateTime t;
                 if (!ParseTime(f.peakTime, out t) && !ParseTime(f.beginTime, out t)) continue;
-                if (s > bestS || (Mathf.Approximately(s, bestS) && t > bestT)) { best = f; bestS = s; bestT = t; }
+                evs.Add(new Ev { flare = true, cls = f.classType.Trim(), t = t, s = s });
             }
-            if (best == null) return false;
-            IsFlare = true; ClassType = best.classType.Trim(); PeakUtc = bestT; Strength = bestS; CmeSpeed = 0f;
-            return true;
+            return Keep(evs);
         }
 
         // "M3.5 class flare" / "C1.3 flare" / "X1.0-class flare" in a CME note (not "LASCO C2/C3")
         static readonly Regex FlareInNote = new Regex(@"\b([CMX]\d+(?:\.\d+)?)[\s-]*(?:class\s+)?flare", RegexOptions.IgnoreCase);
 
-        // strongest flare that DONKI links to a CME, class read from the CME's note (ties: most recent)
+        // flares that DONKI links to a CME, class read from the CME's note
         static bool TryCmeFlares(string json)
         {
             CmeList list;
             try { list = Wrap<CmeList>(json); } catch { return false; }
             if (list == null || list.items == null) return false;
-            string bestC = null; float bestS = -1f; DateTime bestT = default(DateTime);
+            var evs = new List<Ev>(); var seen = new HashSet<string>();
             foreach (var c in list.items)
             {
                 if (c == null || c.linkedEvents == null || string.IsNullOrEmpty(c.note)) continue;
                 string flrId = null;
                 foreach (var l in c.linkedEvents) if (l != null && l.activityID != null && l.activityID.Contains("-FLR-")) { flrId = l.activityID; break; }
-                if (flrId == null) continue;
+                if (flrId == null || !seen.Add(flrId)) continue;   // several CMEs can link the same flare
                 var m = FlareInNote.Match(c.note);
                 if (!m.Success) continue;
                 string cls = m.Groups[1].Value.ToUpperInvariant();
                 float s = FlareStrength(cls);
                 DateTime t;   // flare start time from its id: "2026-11-05T18:21:00-FLR-001"
                 if (s < 0f || !ParseTime(flrId.Substring(0, flrId.IndexOf("-FLR-")), out t)) continue;
-                if (s > bestS || (Mathf.Approximately(s, bestS) && t > bestT)) { bestC = cls; bestS = s; bestT = t; }
+                evs.Add(new Ev { flare = true, cls = cls, t = t, s = s });
             }
-            if (bestC == null) return false;
-            IsFlare = true; ClassType = bestC; PeakUtc = bestT; Strength = bestS; CmeSpeed = 0f;
-            return true;
+            return Keep(evs);
         }
 
-        // fastest CME in the window (uses the most accurate analysis when marked)
+        // every CME with a speed (uses the most accurate analysis when marked)
         static bool TryCmes(string json)
         {
             CmeList list;
             try { list = Wrap<CmeList>(json); } catch { return false; }
             if (list == null || list.items == null) return false;
-            float bestV = 0f; DateTime bestT = default(DateTime);
+            var evs = new List<Ev>();
             foreach (var c in list.items)
             {
                 if (c == null || c.cmeAnalyses == null || c.cmeAnalyses.Length == 0) continue;
@@ -179,11 +276,9 @@ namespace AstroScout
                 if (v <= 0f) foreach (var a in c.cmeAnalyses) if (a != null) v = Mathf.Max(v, a.speed);
                 DateTime t;
                 if (v <= 0f || !ParseTime(c.startTime, out t)) continue;
-                if (v > bestV) { bestV = v; bestT = t; }
+                evs.Add(new Ev { flare = false, cls = "", speed = v, t = t, s = CmeStrength(v) });
             }
-            if (bestV <= 0f) return false;
-            IsFlare = false; ClassType = ""; CmeSpeed = bestV; PeakUtc = bestT; Strength = CmeStrength(bestV);
-            return true;
+            return Keep(evs);
         }
 
         // C = weak, M = medium, X = strong; the number nudges within the band. -1 if unreadable.
@@ -218,22 +313,43 @@ namespace AstroScout
         }
 
         // ---------------------------------------------------------- saved last result
+        // one event per line: F|X1.2|0|2026-11-05T18:21:00Z|0.82
+        static string Enc(Ev e)
+        {
+            return (e.flare ? "F|" : "C|") + e.cls + "|" + e.speed.ToString(CultureInfo.InvariantCulture) + "|" +
+                   e.t.ToString("o", CultureInfo.InvariantCulture) + "|" + e.s.ToString(CultureInfo.InvariantCulture);
+        }
+
+        static bool Dec(string line, out Ev e)
+        {
+            e = default(Ev);
+            var p = line.Split('|');
+            if (p.Length != 5) return false;
+            float v, s; DateTime t;
+            if (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return false;
+            if (!float.TryParse(p[4], NumberStyles.Float, CultureInfo.InvariantCulture, out s)) return false;
+            if (!DateTime.TryParse(p[3], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out t)) return false;
+            e = new Ev { flare = p[0] == "F", cls = p[1], speed = v, t = t.ToUniversalTime(), s = Mathf.Clamp01(s) };
+            return true;
+        }
+
         static void Save()
         {
-            string v = (IsFlare ? "F|" : "C|") + ClassType + "|" + CmeSpeed.ToString(CultureInfo.InvariantCulture) + "|" +
-                       PeakUtc.ToString("o", CultureInfo.InvariantCulture) + "|" + Strength.ToString(CultureInfo.InvariantCulture);
-            PlayerPrefs.SetString(CacheKey, v); PlayerPrefs.Save();
+            PlayerPrefs.SetString(CacheKey, Enc(Strongest));   // older builds read this key
+            var sb = new System.Text.StringBuilder();
+            foreach (var e in Events) sb.Append(Enc(e)).Append('\n');
+            PlayerPrefs.SetString(CacheKey + "_all", sb.ToString());
+            PlayerPrefs.Save();
         }
 
         static void LoadSaved()
         {
-            var p = PlayerPrefs.GetString(CacheKey, "").Split('|');
-            if (p.Length != 5) return;
-            float v, s; DateTime t;
-            if (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return;
-            if (!float.TryParse(p[4], NumberStyles.Float, CultureInfo.InvariantCulture, out s)) return;
-            if (!DateTime.TryParse(p[3], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out t)) return;
-            IsFlare = p[0] == "F"; ClassType = p[1]; CmeSpeed = v; PeakUtc = t.ToUniversalTime(); Strength = Mathf.Clamp01(s);
+            var list = new List<Ev>(); Ev e;
+            foreach (var line in PlayerPrefs.GetString(CacheKey + "_all", "").Split('\n')) if (Dec(line, out e)) list.Add(e);
+            if (list.Count == 0 && Dec(PlayerPrefs.GetString(CacheKey, ""), out e)) list.Add(e);   // saved by an older build
+            if (list.Count == 0) return;
+            list.Sort((a, b) => a.t.CompareTo(b.t));
+            Events = list; Strongest = Pick(list); Version++;
             From = Origin.Saved;
         }
     }

@@ -112,10 +112,23 @@ namespace AstroScout
                     SpaceWeather.From = SpaceWeather.Origin.Saved;
                     if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
                     break;
+                case "realsun": Save.RealStorms = a.Length < 2 || a[1] != "off"; break;   // realsun on|off: real flare timing for Moon storms
+                case "arrive": // arrive M5.0 : pretend NASA logged this flare 1 h ago (tests the "arriving now" path)
+                    {
+                        var e = new SpaceWeather.Ev { flare = true, cls = a.Length > 1 ? a[1] : "M5.0", t = System.DateTime.UtcNow.AddHours(-1) };
+                        e.s = Mathf.Max(0f, SpaceWeather.FlareStrength(e.cls));
+                        SpaceWeather.Events.Add(e); SpaceWeather.Version++;
+                        break;
+                    }
+                case "replay": // log the replay plan for the current event list
+                    foreach (var kv in SpaceWeather.Replay(0f))
+                        Debug.Log("[AstroScout] replay +" + kv.Key.ToString("F0") + "s " + kv.Value.Label + " " + kv.Value.t.ToString("u") + " s=" + kv.Value.s.ToString("F2"));
+                    break;
                 case "weather":
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
                               " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive + " test=" + SpaceWeather.IsTest +
-                              " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1"));
+                              " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1") +
+                              " events=" + SpaceWeather.Events.Count + " realSun=" + Save.RealStorms + " now=" + SpaceWeather.ArrivingNow);
                     break;
                 case "set":
                     if (a[1] == "o2") g.mission.o2 = F(a, 2, 100);
