@@ -8,6 +8,8 @@ namespace AstroScout
     {
         public int index; public DiscoveryDef def; public Vector3 pos; public float radius = 5f;
         public Transform root, gem; public Renderer beam; public bool found;
+        public bool firstTime;                 // found for the first time ever (shows the NEW badge)
+        public Material gemMat; public Vector3 gemScale;
     }
 
     public struct Blocker { public Vector2 c; public float r, top; }
@@ -254,6 +256,8 @@ namespace AstroScout
             dome.rotation = Quaternion.Euler(0, -90f, 0);
             blockers.Add(new Blocker { c = domeCenter, r = 4.1f, top = 3.2f });
 
+            // the shield vest only matters where radiation is the hazard
+            if (!HasVest) return;
             var vest = Models.VestRack(transform);
             vest.position = Ground(vestPos.x, vestPos.y);
             vest.rotation = Quaternion.Euler(0, -40f, 0);
@@ -266,7 +270,9 @@ namespace AstroScout
             return (q - padCenter).magnitude < padR || (q - domeCenter).magnitude < domeZone;
         }
 
-        public bool AtVest(Vector3 p) { return (new Vector2(p.x, p.z) - vestPos).magnitude < 2.4f; }
+        bool HasVest { get { return def.hazard == Hazard.Radiation; } }
+
+        public bool AtVest(Vector3 p) { return HasVest &&  (new Vector2(p.x, p.z) - vestPos).magnitude < 2.4f; }
 
         public bool InPit(Vector3 p)
         {
@@ -277,7 +283,6 @@ namespace AstroScout
 
         public bool InDark(Vector3 p)
         {
-            if (def.id == "titan") return true;
             if (psr != null && (new Vector2(p.x, p.z) - psr.c).magnitude < psr.r * 0.78f) return true;
             if (pit != null && InPit(p)) return true;
             return false;
@@ -285,13 +290,21 @@ namespace AstroScout
 
         public bool Sheltered(Vector3 p) { return InBase(p) || InPit(p); }
 
+        // Base or cave, whichever is closer (for the storm compass).
+        public Vector3 NearestShelter(Vector3 p)
+        {
+            var q = new Vector2(p.x, p.z);
+            Vector2 s = pit != null && (pit.c - q).sqrMagnitude < (padCenter - q).sqrMagnitude ? pit.c : padCenter;
+            return Ground(s.x, s.y);
+        }
+
         // --------------------------------------------------------- discoveries
         void BuildPois()
         {
             for (int i = 0; i < def.disc.Length; i++)
             {
                 var d = def.disc[i];
-                var poi = new Poi { index = i, def = d, found = Save.IsFound(def.id, i) };
+                var poi = new Poi { index = i, def = d };   // every visit starts fresh; the save only feeds the journal
                 pois.Add(poi);
                 if (d.auto) continue;
                 Vector3 at = Ground(d.pos.x, d.pos.y);
@@ -320,22 +333,30 @@ namespace AstroScout
                     case "pebbles": model = Models.HuygensProbe(holder, def.seed); break;
                 }
                 if (model != null && d.kind != "pit") model.localRotation = Quaternion.Euler(0, Noise.Hash01(i, def.seed) * 360f, 0);
-                var beacon = Models.Beacon(holder, poi.found ? UI.Green : def.accent, out poi.beam, out poi.gem);
+                var beacon = Models.Beacon(holder, def.accent, out poi.beam, out poi.gem);
                 if (d.kind == "ice" || d.kind == "pit") beacon.localPosition = Vector3.up * 0.2f;
-                SetFoundLook(poi);
+                poi.gemMat = poi.gem.GetComponent<Renderer>().sharedMaterial; poi.gemScale = poi.gem.localScale;
             }
         }
+
+        static Material foundMat;
 
         public void SetFoundLook(Poi p)
         {
             if (p.root == null) return;
-            if (p.found)
-            {
-                p.beam.gameObject.SetActive(false);
-                p.gem.localScale = Vector3.one * 0.55f;
-                var r = p.gem.GetComponent<Renderer>();
-                r.sharedMaterial = Gfx.Hologram(UI.Green, 1.4f, 30f);
-            }
+            p.beam.gameObject.SetActive(!p.found);
+            p.gem.localScale = p.found ? Vector3.one * 0.55f : p.gemScale;
+            if (foundMat == null) foundMat = Gfx.Hologram(UI.Green, 1.4f, 30f);
+            p.gem.GetComponent<Renderer>().sharedMaterial = p.found ? foundMat : p.gemMat;
+        }
+
+        // Worlds are built once and reused, so each visit resets what the last one changed.
+        public void ResetRun()
+        {
+            foreach (var p in pois) { p.found = false; p.firstTime = false; SetFoundLook(p); }
+            if (prints != null) prints.Clear();
+            if (streaks != null) streaks.Set(false);
+            if (rain != null && rain.raining) rain.SetRain(false);
         }
 
         public Poi NearestUnfound(Vector3 from)
@@ -390,6 +411,7 @@ namespace AstroScout
                 if (s > 1.2f) blockers.Add(new Blocker { c = p, r = s * 0.55f, top = s * 0.6f });
                 placed++;
             }
+            StaticBatchingUtility.Combine(parent.gameObject);   // rocks never move: one batch instead of ~200 draws
         }
 
         // --------------------------------------------------------- specials
@@ -489,7 +511,7 @@ namespace AstroScout
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             DynamicGI.UpdateEnvironment();
             cam.farClipPlane = 4000f; cam.nearClipPlane = 0.1f; cam.fieldOfView = 55f;
-            Sfx.Ambient(def.id == "mars" || def.id == "titan" ? "wind" : "hum", def.id == "titan" ? 0.35f : def.id == "mars" ? 0.25f : 0.12f);
+            Sfx.Ambient(def.ambient, def.ambientVol);
         }
 
         // --------------------------------------------------------- runtime
@@ -513,6 +535,8 @@ namespace AstroScout
             if (flat.magnitude > 128f) { flat = flat.normalized * 128f; p.x = flat.x; p.z = flat.y; }
         }
 
+        static readonly Color PadGlow = new Color(0.298f, 0.788f, 0.941f);   // #4cc9f0
+
         public void Tick(float dt, Camera cam, Vector3 playerPos)
         {
             float t = Time.time;
@@ -524,7 +548,7 @@ namespace AstroScout
                 p.gem.localRotation = Quaternion.Euler(0, t * 60f, 0);
                 p.gem.localPosition = Vector3.up * ((p.found ? 2.6f : 3.6f) + Mathf.Sin(t * 2f + p.index) * 0.25f);
             }
-            if (padRingMat != null) Gfx.SetGlow(padRingMat, Gfx.Hex("#4cc9f0"), 1.4f + Mathf.Sin(t * 3f) * 0.6f);
+            if (padRingMat != null) Gfx.SetGlow(padRingMat, PadGlow, 1.4f + Mathf.Sin(t * 3f) * 0.6f);
             foreach (var d in devils) d.Tick(dt, land);
             foreach (var pl in plumes) pl.Tick(dt);
             if (rain != null) rain.Tick(dt, land);

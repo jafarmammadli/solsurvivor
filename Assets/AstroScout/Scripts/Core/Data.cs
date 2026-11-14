@@ -36,6 +36,15 @@ namespace AstroScout
         public L temp, day, trip, radio, distance;
         public string gravityTxt;
         public DiscoveryDef[] disc;
+        // rules (read these instead of checking the world id in code)
+        public bool glide;                          // wings instead of a jetpack
+        public bool noPrints;                       // ground doesn't keep footprints
+        public bool hazeLamp;                       // lamp always on in thick haze, costs no power
+        public float radioMin, radioMax;            // one-way radio delay in minutes (0 = seconds, see radio text)
+        public string ambient = "hum"; public float ambientVol = 0.12f;
+        public float travelSize = 34f;              // target planet size in the travel scene
+        public float starDose;                      // star 3: dose under this; 0 = never run out of power
+        public L tip, lesson;                       // extra Bip line at start, lesson in the report
     }
 
     public class PlanetInfo
@@ -80,6 +89,8 @@ namespace AstroScout
                 trip = l("≈ 3 gün", "≈ 3 days"),
                 radio = l("1,3 saniyə", "1.3 seconds"),
                 distance = l("384 400 km", "384,400 km"),
+                travelSize = 40f, starDose = 40f,
+                lesson = l("Dərs: fırtınada sığınacaq radiasiyanı sıfıra endirir, amma kəşf üçün vaxt itirirsən.", "Lesson: shelter stops radiation during a storm, but you lose exploring time."),
                 disc = new[]
                 {
                     new DiscoveryDef { kind = "gravity", auto = true, label = l("Tullan!", "Jump!"),
@@ -147,6 +158,8 @@ namespace AstroScout
                 trip = l("≈ 7 ay (Perseverance: 203 gün)", "≈ 7 months (Perseverance: 203 days)"),
                 radio = l("3–22 dəqiqə", "3–22 minutes"),
                 distance = l("55–401 milyon km", "55–401 million km"),
+                radioMin = 3, radioMax = 22, ambient = "wind", ambientVol = 0.25f, travelSize = 60f, starDose = 25f,
+                lesson = l("Dərs: toz fırtınası günəş enerjisini azaldır — enerjini planlaşdır.", "Lesson: dust storms cut solar power — plan your energy."),
                 disc = new[]
                 {
                     new DiscoveryDef { kind = "gravity", auto = true, label = l("Tullan!", "Jump!"),
@@ -214,6 +227,8 @@ namespace AstroScout
                 trip = l("≈ 5,5 il (Europa Clipper: 2024 → 2030)", "≈ 5.5 years (Europa Clipper: 2024 → 2030)"),
                 radio = l("33–54 dəqiqə", "33–54 minutes"),
                 distance = l("588–968 milyon km", "588–968 million km"),
+                radioMin = 33, radioMax = 54, starDose = 60f,
+                lesson = l("Dərs: qalxan jileti radiasiyanı azaldır, amma ağırdır və oksigeni tez xərcləyir.", "Lesson: the shield vest cuts radiation, but it's heavy and uses oxygen faster."),
                 disc = new[]
                 {
                     new DiscoveryDef { kind = "gravity", auto = true, label = l("Tullan!", "Jump!"),
@@ -281,6 +296,10 @@ namespace AstroScout
                 trip = l("≈ 6 il (Dragonfly: 2028 → 2034)", "≈ 6 years (Dragonfly: 2028 → 2034)"),
                 radio = l("66–92 dəqiqə", "66–92 minutes"),
                 distance = l("1,2–1,7 milyard km", "1.2–1.7 billion km"),
+                radioMin = 66, radioMax = 92, ambient = "wind", ambientVol = 0.35f, starDose = 0f,
+                glide = true, noPrints = true, hazeLamp = true,
+                tip = l("Burada çox soyuqdur: qızdırıcı enerjini tez yeyir.", "It's very cold here: the heater drains power fast."),
+                lesson = l("Dərs: soyuq enerjini yeyir, amma sıx hava uçmağı pulsuz edir.", "Lesson: the cold drains power, but the thick air makes flying almost free."),
                 disc = new[]
                 {
                     new DiscoveryDef { kind = "fly", auto = true, label = l("Süzül!", "Glide!"),
@@ -353,14 +372,14 @@ namespace AstroScout
             new PlanetInfo { id = "jupiter", name = l("Yupiter", "Jupiter"), color = Gfx.Hex("#d9b48a"), size = 2.6f, orbit = 34f, angle = 60f,
                 blurb = l("Ən böyük planet. Böyük Qırmızı Ləkə Yerdən böyük fırtınadır.", "The biggest planet. The Great Red Spot is a storm bigger than Earth."),
                 why = l("Bərk səthi yoxdur — qaz və maye nəhəngdir. Amma peyki Avropaya enə bilərik!", "It has no solid surface — it is a giant of gas and liquid. But we can land on its moon Europa!"),
-                gravity = 23.1f, temp = l("−110 °C", "−110 °C"), day = l("9 saat 55 dəq", "9 h 55 min"), sunlight = l("43 dəqiqə", "43 minutes"), moons = "95", source = l("NASA Planetary Fact Sheet", "NASA Planetary Fact Sheet") },
+                gravity = 23.1f, temp = l("−110 °C", "−110 °C"), day = l("9 saat 55 dəq", "9 h 55 min"), sunlight = l("43 dəqiqə", "43 minutes"), moons = "100+", source = l("NASA Planetary Fact Sheet", "NASA Planetary Fact Sheet") },
             new PlanetInfo { id = "europa", name = l("Avropa", "Europa"), color = Gfx.Hex("#e9e2d4"), size = 0.28f, orbit = 3.4f, angle = 200f, parent = "jupiter", worldId = "europa",
                 blurb = l("Yupiterin buz peyki. Buzun altında nəhəng okean var.", "Jupiter's icy moon. A huge ocean hides under its ice."),
                 gravity = 1.3f, temp = l("Buz daş kimi bərk", "Ice hard as rock"), day = l("3,5 Yer günü", "3.5 Earth days"), sunlight = l("43 dəqiqə", "43 minutes"), moons = "—", source = l("NASA", "NASA") },
             new PlanetInfo { id = "saturn", name = l("Saturn", "Saturn"), color = Gfx.Hex("#e3cf9a"), size = 2.2f, orbit = 45f, angle = 175f,
                 blurb = l("Halqaları milyardlarla buz və daş parçasındandır. Saturn elə yüngüldür ki, nəhəng vannada üzərdi!", "Its rings are billions of pieces of ice and rock. Saturn is so light it would float in a giant bathtub!"),
                 why = l("Bərk səthi yoxdur. Amma peyki Titana enə bilərik!", "It has no solid surface. But we can land on its moon Titan!"),
-                gravity = 9.0f, temp = l("−140 °C", "−140 °C"), day = l("10 saat 40 dəq", "10 h 40 min"), sunlight = l("1 saat 20 dəq", "1 h 20 min"), moons = "274", source = l("NASA Planetary Fact Sheet", "NASA Planetary Fact Sheet") },
+                gravity = 9.0f, temp = l("−140 °C", "−140 °C"), day = l("10 saat 40 dəq", "10 h 40 min"), sunlight = l("1 saat 20 dəq", "1 h 20 min"), moons = "290+", source = l("NASA Planetary Fact Sheet", "NASA Planetary Fact Sheet") },
             new PlanetInfo { id = "titan", name = l("Titan", "Titan"), color = Gfx.Hex("#e0a050"), size = 0.36f, orbit = 3.6f, angle = 40f, parent = "saturn", worldId = "titan",
                 blurb = l("Saturnun ən böyük peyki. Qalın narıncı hava, metan gölləri və yağışları.", "Saturn's largest moon. Thick orange air, methane lakes and rain."),
                 gravity = 1.35f, temp = l("−179 °C", "−179 °C"), day = l("15 gün 22 saat", "15 days 22 hours"), sunlight = l("1 saat 20 dəq", "1 h 20 min"), moons = "—", source = l("NASA", "NASA") },
@@ -373,6 +392,17 @@ namespace AstroScout
                 why = l("Bərk səthi yoxdur və çox uzaqdır: Günəş işığı ora 4 saata çatır.", "No solid surface, and very far away: sunlight takes 4 hours to get there."),
                 gravity = 11.0f, temp = l("−200 °C", "−200 °C"), day = l("16 saat", "16 hours"), sunlight = l("4 saat 10 dəq", "4 h 10 min"), moons = "16", source = l("NASA Planetary Fact Sheet", "NASA Planetary Fact Sheet") },
         };
+
+        // A world opens once the world before it (in Worlds order) has this many saved discoveries.
+        public const int UnlockNeed = 4;
+
+        public static int Index(string id) { for (int i = 0; i < Worlds.Length; i++) if (Worlds[i].id == id) return i; return -1; }
+
+        public static WorldDef Previous(string id) { int i = Index(id); return i > 0 ? Worlds[i - 1] : null; }
+
+        public static bool Unlocked(string id) { var p = Previous(id); return p == null || Save.FoundCount(p.id) >= UnlockNeed; }
+
+        public static int MaxDisc { get { int m = 0; foreach (var w in Worlds) m = Mathf.Max(m, w.disc.Length); return m; } }
 
         public static PlanetInfo Planet(string id)
         {
@@ -395,9 +425,9 @@ namespace AstroScout
         public static readonly L BipPlume = l("Bax! Su buxarı fontanı! Alimlər düşünür ki, Avropada belə fontanlar ola bilər.", "Look! A water vapor plume! Scientists think Europa might have plumes like this.");
         public static readonly L BipStormWarn = l("Günəşdə partlayış oldu! Hissəciklər tezliklə çatacaq — bazaya və ya mağaraya qaç!", "An explosion on the Sun! Particles will arrive soon — run to the base or a cave!");
         public static readonly L BipStormEnd = l("Fırtına keçdi. Davam edə bilərik!", "The storm is over. We can keep exploring!");
+        public static readonly L BipDustWarn = l("Toz fırtınası gəlir! Günəş zəifləməmiş enerjini bazada doldur.", "A dust storm is coming! Charge your power at the base before the Sun goes dim.");
         public static readonly L BipDustStorm = l("Toz fırtınası başladı! Günəş zəifləyir — bazada enerji yavaş dolacaq.", "A dust storm has started! The Sun gets dim — power will refill slowly at the base.");
         public static readonly L BipRain = l("Metan yağışı! Damcılara bax — necə yavaş düşürlər.", "Methane rain! Look at the drops — see how slowly they fall.");
-        public static readonly L BipCold = l("Burada çox soyuqdur: qızdırıcı enerjini tez yeyir.", "It's very cold here: the heater drains power fast.");
         public static readonly L BipAllFound = l("Hamısını tapdın! Bazaya qayıt və missiyanı bitir.", "You found them all! Go back to the base and finish the mission.");
         public static readonly L BipNear = l("Yaxındayıq! Skan düyməsini bas.", "We're close! Press the scan button.");
         public static readonly L BipHello = l("Yerə \"Salam!\" göndərirəm...", "Sending \"Hello!\" to Earth...");

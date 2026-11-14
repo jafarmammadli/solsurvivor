@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AstroScout
@@ -35,7 +36,8 @@ namespace AstroScout
         public bool paused;
         Transform worldParent;
         float orbitYaw;
-        string currentWorld;
+        // ponytail: every visited world stays built (a few MB each). Fine for 4 worlds; unload old ones if many more are added.
+        readonly Dictionary<string, WorldScene> worlds = new Dictionary<string, WorldScene>();
 
         void Awake()
         {
@@ -130,6 +132,7 @@ namespace AstroScout
 
         public void Launch(string worldId)
         {
+            if (mode != Mode.Map || !Data.Unlocked(worldId)) return;
             mode = Mode.Travel;
             map.Show(false);
             screens.ShowTravel(worldId);
@@ -146,18 +149,20 @@ namespace AstroScout
 
         void LoadWorld(string id)
         {
-            if (world != null && currentWorld == id) return;
-            if (world != null) Destroy(world.gameObject);
-            world = WorldScene.Create(Data.Get(id), worldParent);
-            currentWorld = id;
+            if (world != null) world.gameObject.SetActive(false);
+            if (!worlds.TryGetValue(id, out world))
+            {
+                world = WorldScene.Create(Data.Get(id), worldParent);
+                worlds[id] = world;
+            }
         }
 
         public void EnterWorld(string id)
         {
             Time.timeScale = 1f; paused = false;
             travel.Show(false); map.Show(false);
-            if (world == null || currentWorld != id || world.def.id != id) LoadWorld(id);
-            else { Destroy(world.gameObject); world = null; LoadWorld(id); }
+            LoadWorld(id);
+            world.ResetRun();
             world.gameObject.SetActive(true);
             world.ApplyEnvironment(cam, sun);
             astro.gameObject.SetActive(true); bip.gameObject.SetActive(true);
@@ -167,7 +172,8 @@ namespace AstroScout
             rig.pitch = 16f; rig.dist = 7.5f; rig.Snap(astro, world.spawnYaw);
             mission = new Mission { w = world, a = astro, bip = bip, hud = hud };
             mission.OnDiscover = OpenCard;
-            mission.OnDoseFull = () => ShowSummary(true);
+            mission.OnDoseFull = () => ShowSummary("dose_full");
+            mission.OnRescueLimit = () => ShowSummary("rescue_limit");
             hud.Bind(world); hud.Show(true);
             screens.HideAll();
             mode = Mode.World;
@@ -180,6 +186,7 @@ namespace AstroScout
             GameInput.Update();
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             screens.Tick();
+            if (mode != Mode.World || paused || card.IsOpen) Sfx.StopJet();
             switch (mode)
             {
                 case Mode.Title:
@@ -198,6 +205,7 @@ namespace AstroScout
                     }
                 case Mode.Map:
                     map.Tick(dt, cam);
+                    if (GameInput.NavX != 0) map.Cycle(GameInput.NavX);
                     if (GameInput.PauseDown) GoTitle();
                     break;
                 case Mode.Travel:
@@ -225,7 +233,7 @@ namespace AstroScout
         public void OpenCard(Poi p)
         {
             paused = true; Time.timeScale = 0f;
-            card.Show(world.def, p.def, p.index, true, () =>
+            card.Show(world.def, p.def, p.index, p.firstTime, () =>
             {
                 paused = false; Time.timeScale = 1f;
                 mission.AfterCard(p);
@@ -245,20 +253,18 @@ namespace AstroScout
             screens.HidePause();
         }
 
-        public void FinishMission() { ShowSummary(false); }
+        public void FinishMission() { ShowSummary(null); }
 
-        public void ShowSummary(bool doseFull)
+        // reason: a Loc key shown in the report when the mission ended early (null = finished at the base)
+        public void ShowSummary(string reason)
         {
             if (mode != Mode.World) return;
-            paused = true; Time.timeScale = 0f;
-            int stars = 0;
-            bool s1 = world.FoundCount() >= world.pois.Count, s2 = mission.rescues == 0 && world.FoundCount() > 0, s3 = mission.dose < 60f && world.FoundCount() > 0;
-            if (s1) stars++; if (s2) stars++; if (s3) stars++;
+            var st = Mission.Stars(world.FoundCount(), world.pois.Count, mission.rescues, mission.dose, mission.powerOuts, world.def.starDose);
+            int stars = 0; foreach (var b in st) if (b) stars++;
             Save.SetStars(world.def.id, stars);
-            hud.Show(false);
-            screens.ShowSummary(world, mission, s1, s2, s3, doseFull);
+            hud.Show(false); card.Hide();
             mode = Mode.Summary;
-            Time.timeScale = 1f; paused = false;
+            screens.ShowQuizThenSummary(world, mission, st, reason);
         }
 
         public void ReplayWorld() { EnterWorld(world.def.id); }
@@ -268,6 +274,7 @@ namespace AstroScout
         IEnumerator RescueRoutine()
         {
             mission.locked = true; astro.frozen = true;
+            hud.Say(Loc.F("sum_rescues", mission.rescues + "/" + Mission.MaxRescues), true);
             for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 2.5f) { hud.fade.color = new Color(0, 0, 0, t); yield return null; }
             astro.Place(world.spawn, world.spawnYaw);
             bip.Snap(astro.transform.position + new Vector3(1.2f, 2.1f, 0));
