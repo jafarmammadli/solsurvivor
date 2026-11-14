@@ -17,7 +17,7 @@ namespace AstroScout
         PlanetInfo selected;
         Text mMisHead; Button[] mMis; Text[] mMisFound; Image[] mMisStars;   // mission list (one row per landable world)
         // travel
-        Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar; Text trCount; float trCountAt;
+        Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar; Text trCount, trCaption; float trCountAt;
         // pause
         Text pTitle; Button pResume, pMap, pTitleBtn, pSound;
         // summary
@@ -168,6 +168,9 @@ namespace AstroScout
             }
             trCount = UI.Txt(travelUi, "Countdown", "", 170, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 330), new Vector2(1200, 240), UI.Black);   // above the rocket
             UI.Shade(trCount, 0.7f, 6f);
+            // mission-clock caption for each real launch event ("T+2:12 · Boosters separate")
+            trCaption = UI.Txt(travelUi, "Caption", "", 40, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(1500, 70), UI.Bold);
+            UI.Shade(trCaption, 0.7f, 4f);
             trSkip = UI.Btn(travelUi, "Skip", "", new Color(1, 1, 1, 0.16f), Color.white, new Vector2(1, 0), new Vector2(-180, 80), new Vector2(280, 90), () => g.travel.Skip(), "next", 32);
             var bar = UI.Img(travelUi, "Bar", UI.WhiteSprite, new Color(1, 1, 1, 0.15f), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(900, 8));
             trBar = UI.Img(bar.transform, "Fill", UI.WhiteSprite, UI.Cyan, new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(0, 8));
@@ -185,6 +188,7 @@ namespace AstroScout
             chipLbl[2].text = Loc.T("t_radio"); chipVal[2].text = w.radio;
             for (int i = 0; i < 3; i++) chips[i].gameObject.SetActive(false);
             trCount.gameObject.SetActive(false);
+            trCaption.text = "";
             UI.SetLabel(trSkip, Loc.T("skip"));
         }
 
@@ -196,6 +200,8 @@ namespace AstroScout
             trCount.text = text; trCountAt = Time.time;
             trCount.color = text.Length > 1 ? UI.Yellow : Color.white;
         }
+
+        public void TravelCaption(string text) { trCaption.text = text ?? ""; }
 
         public void TravelProgress(float k, int chipsShown)
         {
