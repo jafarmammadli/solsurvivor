@@ -15,6 +15,7 @@ namespace AstroScout
         public RectTransform touchGroup; GameObject scanBtnGo; RectTransform scanPrompt; Text scanPromptText;
         Image scanRing; Button vestBtn, finishBtn; Text keyHint;
         RectTransform banner; Text bannerText; Image bannerImg;
+        RectTransform flare; Text flareText, flareTag; Image flareTagImg; bool flareDirty = true, saidFlare;
         public Image fade;
         Image pauseBtn, vestImg;
         WorldScene world;
@@ -75,6 +76,17 @@ namespace AstroScout
             banner = (RectTransform)bannerImg.transform;
             bannerText = UI.TxtOn(UI.Fill(banner, "Text", 20, 0, 20, 0), "", 32, Color.white, TextAnchor.MiddleCenter, UI.Black);
             banner.gameObject.SetActive(false);
+
+            // the real flare behind the Moon's solar storm (NASA DONKI), shown under the storm banner
+            var fl = UI.Panel(root, "Flare", new Color(0.04f, 0.07f, 0.17f, 0.88f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -376), new Vector2(980, 54), 1.2f, false);
+            flare = (RectTransform)fl.transform;
+            flareText = UI.TxtOn(UI.Fill(flare, "Text", 24, 0, 256, 0), "", 26, Color.white, TextAnchor.MiddleLeft, UI.Bold);
+            flareText.verticalOverflow = VerticalWrapMode.Truncate;   // one line: best fit shrinks the long CME text
+            flareText.resizeTextForBestFit = true; flareText.resizeTextMinSize = 18; flareText.resizeTextMaxSize = 26;
+            flareTagImg = UI.Panel(flare, "Tag", UI.Green, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(236, 38), 1f, false);
+            flareTag = UI.TxtOn(UI.Fill(flareTagImg.transform, "T", 6, 0, 6, 0), "", 22, UI.Ink, TextAnchor.MiddleCenter, UI.Black);
+            flare.gameObject.SetActive(false);
+            SpaceWeather.OnUpdated += () => flareDirty = true;   // the live fetch can land mid-storm
 
             // scan progress ring
             scanRing = UI.Img(root, "Scan ring", UI.RingSprite, UI.Cyan, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(170, 170));
@@ -155,6 +167,7 @@ namespace AstroScout
             }
             queue.Clear(); bubble.gameObject.SetActive(false); bubbleUntil = 0;
             banner.gameObject.SetActive(false);
+            flare.gameObject.SetActive(false); saidFlare = false;
             for (int i = 0; i < dots.Count; i++) dots[i].gameObject.SetActive(i < w.pois.Count);
             for (int i = 0; i < shown.Length; i++) shown[i] = -1;
             shownFound = -1; shownDist = -1; shownNear = null; shownScan = null; shownMode = -1;
@@ -262,6 +275,19 @@ namespace AstroScout
             if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : "  [E]"));
             vestImg.color = a.vest ? VestOnCol : VestOffCol;
             finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
+
+            // real flare line: up for as long as the solar storm warning or the storm itself
+            bool flareOn = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1;
+            if (flareOn && (flareDirty || !flare.gameObject.activeSelf))
+            {
+                flareDirty = false;
+                flareText.text = Loc.F(SpaceWeather.IsFlare ? "flare_real" : "cme_real", SpaceWeather.Label,
+                    SpaceWeather.PeakUtc.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture));
+                flareTag.text = Loc.T(SpaceWeather.IsLive ? "tag_live" : "tag_saved");
+                flareTagImg.color = SpaceWeather.IsLive ? UI.Green : UI.Muted;
+            }
+            if (flare.gameObject.activeSelf != flareOn) flare.gameObject.SetActive(flareOn);
+            if (flareOn && !saidFlare) { saidFlare = true; Say(Loc.T(SpaceWeather.IsFlare ? "flare_classes" : "cme_what")); }
 
             if (tut < 4) Tutorial(m, a, found);
 
