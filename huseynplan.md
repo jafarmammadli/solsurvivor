@@ -65,6 +65,12 @@ Current world definitions to verify/tune:
 
 `Astronaut.gravity` is set when entering a world from `WorldDef.gravity`.
 
+> **Note from Jafar (after playtesting): high priority.**
+> The walk animation looks bad on some worlds: the character looks like a bunny hopping instead of taking steps. Please:
+> - **Fix the walk cycle and make it smoother.** Likely cause: in `Astronaut.Animate()` (around line 246), the low-gravity branch (`gravity < 2.5`, which covers the Moon, Europa and Titan) sets `legA = legB` (both legs move together) with a big `bob` (0.16), so it reads as a two-footed hop. Use alternating legs like the Mars branch (`legB = -legA`), with a softer bob and a longer, floatier stride for low gravity.
+> - **Running must be faster.** Raise `RunSpeed` (5.2 now, `WalkSpeed` 3.0) so the difference from walking is obvious. Make the run animation match it: faster leg cycle, bigger arm swing, more forward lean, and leg speed synced to ground speed so the feet don't slide.
+> - **Improve the character animations and mesh a little.** Make the transitions between idle, walk, run and jump smoother (blend instead of snapping) and slightly better body proportions and details.
+
 - [ ] **Moon (1.62 m/s²)**: jumps feel floaty and high — good. Confirm jump arc reaches ~4m height. No jetpack, no glide. This is the tutorial world so movement should feel immediately fun.
 - [ ] **Mars (3.72 m/s²)**: noticeably heavier than Moon. Jetpack (`canJet = true`) should feel useful here. Confirm `Astronaut.Tick()` uses `hasPower` from mission correctly — no jetpack if power = 0.
 - [ ] **Europa (1.31 m/s²)**: slightly lower gravity than Moon. Jetpack on. Combined with low gravity, jetpack should let players cross large gaps — this is a fun design moment.

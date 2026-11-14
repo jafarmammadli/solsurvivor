@@ -77,7 +77,7 @@ namespace AstroScout
                 intro = l("Ayın cənub qütbünə xoş gəldin! Burada Günəş həmişə üfüqə yaxındır, ona görə kölgələr çox uzundur. Gəl 6 kəşf tapaq! Oksigen və enerjiyə diqqət et — bazada doldururuq.",
                           "Welcome to the Moon's south pole! The Sun always stays low here, so shadows are very long. Let's find 6 discoveries! Watch your oxygen and power — we refill at the base."),
                 gravity = 1.62f, gravityTxt = "1,6 m/s²",
-                o2Drain = 1f, heater = 0.12f, radRate = 0.12f, hazard = Hazard.SolarStorm,
+                o2Drain = 1.1f, heater = 0.12f, radRate = 0.12f, hazard = Hazard.SolarStorm,
                 skyTop = new Color(0.005f, 0.006f, 0.012f), skyHorizon = new Color(0.02f, 0.022f, 0.035f), skyBottom = new Color(0.01f, 0.01f, 0.015f),
                 skyGlow = new Color(0.9f, 0.88f, 0.8f), glowStrength = 0.25f, skyExp = 0.5f,
                 sunColor = Gfx.Hex("#fff4e6"), sunIntensity = 2.1f, sunElev = 9f, sunAz = 135f,
@@ -215,7 +215,7 @@ namespace AstroScout
                 intro = l("Avropa — Yupiterin buz peyki! Diqqət: radiasiya burada çox güclüdür. Bazada qalxan jiletini taxa bilərsən: qoruyur, amma ağırdır.",
                           "Europa — Jupiter's icy moon! Careful: radiation is very strong here. You can wear the shield vest at the base: it protects you, but it's heavy."),
                 gravity = 1.31f, gravityTxt = "1,3 m/s²",
-                o2Drain = 1f, heater = 0.16f, radRate = 1.0f, hazard = Hazard.Radiation,
+                o2Drain = 1f, heater = 0.16f, radRate = 0.75f, hazard = Hazard.Radiation,
                 skyTop = new Color(0.006f, 0.006f, 0.012f), skyHorizon = new Color(0.03f, 0.028f, 0.035f), skyBottom = new Color(0.01f, 0.01f, 0.015f),
                 skyGlow = new Color(0.8f, 0.8f, 0.85f), glowStrength = 0.15f, skyExp = 0.5f,
                 sunColor = Gfx.Hex("#f2f4ff"), sunIntensity = 1.25f, sunElev = 30f, sunAz = 40f,
@@ -284,7 +284,7 @@ namespace AstroScout
                 intro = l("Titan — Saturnun ən böyük peyki! Hava sıx və narıncıdır, çox soyuqdur: −179 °C. Qızdırıcılar çox enerji yeyir. Tullan və boşluğu saxla — süzüləcəksən!",
                           "Titan — Saturn's largest moon! The air is thick and orange, and it is very cold: −179 °C. Heaters use a lot of power. Jump and hold Space — you'll glide!"),
                 gravity = 1.35f, gravityTxt = "1,35 m/s²",
-                o2Drain = 0.9f, heater = 0.34f, radRate = 0.01f, hazard = Hazard.Cold,
+                o2Drain = 0.85f, heater = 0.42f, radRate = 0.01f, hazard = Hazard.Cold,
                 skyTop = Gfx.Hex("#a8612a"), skyHorizon = Gfx.Hex("#d99a55"), skyBottom = Gfx.Hex("#8a5524"),
                 skyGlow = Gfx.Hex("#ffe0a8"), glowStrength = 0.5f, skyExp = 0.8f,
                 sunColor = Gfx.Hex("#ffcf8a"), sunIntensity = 0.85f, sunElev = 40f, sunAz = 200f,
@@ -416,6 +416,7 @@ namespace AstroScout
         public static readonly L BipPowerLow = l("Enerji azdır. Jetpakdan az istifadə et.", "Power is low. Use the jetpack less.");
         public static readonly L BipRadHigh = l("Radiasiya dozası artır. Vaxtı boşa keçirməyək!", "Your radiation dose is rising. Let's not waste time!");
         public static readonly L BipRefill = l("Bazadasan: oksigen və enerji dolur, radiasiya da yoxdur.", "You're at the base: oxygen and power refill, and there's no radiation.");
+        public static readonly L BipVestHint = l("Radiasiya güclüdür — bazada qalxan jiletini taxmağı düşün!", "Radiation is high — consider putting on the shield vest at the base!");
         public static readonly L BipVestOn = l("Qalxan jileti taxıldı: radiasiya 2 dəfədən çox az olacaq. Amma ağırdır — yavaş qaçacaqsan, alçaq tullanacaqsan.", "Shield vest on: radiation will be more than 2 times lower. But it's heavy — you'll run slower and jump lower.");
         public static readonly L BipVestOff = l("Jileti çıxardın: yüngülsən, amma radiasiyadan az qorunursan.", "Vest off: you're lighter, but less protected from radiation.");
         public static readonly L BipBoundary = l("Siqnal zəifləyir — bazadan çox uzaqlaşma!", "The signal is getting weak — don't go too far from the base!");
@@ -427,6 +428,7 @@ namespace AstroScout
         public static readonly L BipStormEnd = l("Fırtına keçdi. Davam edə bilərik!", "The storm is over. We can keep exploring!");
         public static readonly L BipDustWarn = l("Toz fırtınası gəlir! Günəş zəifləməmiş enerjini bazada doldur.", "A dust storm is coming! Charge your power at the base before the Sun goes dim.");
         public static readonly L BipDustStorm = l("Toz fırtınası başladı! Günəş zəifləyir — bazada enerji yavaş dolacaq.", "A dust storm has started! The Sun gets dim — power will refill slowly at the base.");
+        public static readonly L BipDustStormEnd = l("Toz fırtınası keçdi. Günəş enerjisi normallaşır!", "Dust storm has passed. Solar power is back to normal!");
         public static readonly L BipRain = l("Metan yağışı! Damcılara bax — necə yavaş düşürlər.", "Methane rain! Look at the drops — see how slowly they fall.");
         public static readonly L BipAllFound = l("Hamısını tapdın! Bazaya qayıt və missiyanı bitir.", "You found them all! Go back to the base and finish the mission.");
         public static readonly L BipNear = l("Yaxındayıq! Skan düyməsini bas.", "We're close! Press the scan button.");
