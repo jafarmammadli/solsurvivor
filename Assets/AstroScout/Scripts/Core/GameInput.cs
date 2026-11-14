@@ -15,7 +15,7 @@ namespace AstroScout
         public static float UIZoom;
 
         // written by the dev bridge (editor tests)
-        public static Vector2 DevStick; public static float DevStickUntil;
+        public static Vector2 DevStick; public static float DevStickUntil; public static bool DevRun;
         public static float DevJumpUntil; public static bool DevJumpTap, DevScanTap;
 
         // read by the game
@@ -53,8 +53,9 @@ namespace AstroScout
                 map |= kb.mKey.wasPressedThisFrame;
                 if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) nav = -1;
                 if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) nav = 1;
-                if (kb.anyKey.wasPressedThisFrame) UsingPad = false;
-                if (move.sqrMagnitude > 0 || kb.spaceKey.wasPressedThisFrame) TouchMode = false;
+                // any key means a keyboard player: on-screen controls fade (a tap brings them back)
+                if (kb.anyKey.wasPressedThisFrame) { UsingPad = false; TouchMode = false; }
+                if (move.sqrMagnitude > 0) TouchMode = false;
                 if (kb.qKey.isPressed) cam.x -= 90f * dt;
                 if (kb.rKey.isPressed) cam.x += 90f * dt;
             }
@@ -111,7 +112,7 @@ namespace AstroScout
             cam += UICamDelta; zoom += UIZoom;
 
             // dev bridge
-            if (Time.unscaledTime < DevStickUntil) move += DevStick;
+            if (Time.unscaledTime < DevStickUntil) { move += DevStick; run |= DevRun; }
             if (Time.unscaledTime < DevJumpUntil) jump = true;
             bool devJumpTap = DevJumpTap; DevJumpTap = false;
             if (DevScanTap) { scan = true; DevScanTap = false; }
