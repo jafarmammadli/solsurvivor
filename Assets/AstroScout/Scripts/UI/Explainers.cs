@@ -612,9 +612,9 @@ namespace AstroScout
                 A2.Box(new Vector2(50, -20), new Vector2(120, 120), Gfx.Hex("#3a2412"), 1f, kr);
                 cas.localScale = Vector3.zero; kr.localScale = Vector3.zero;
                 yield return A2.Scale(cas, 1f, 0.7f, Ease.Back);
-                A2.Label("≈ 371 000 km²".Replace(" ", Az ? " " : ","), new Vector2(-190, -230), 30, UI.Cyan, 320);
+                A2.Label(T("≈ 371 000 km²", "≈ 371,000 km²"), new Vector2(-190, -230), 30, UI.Cyan, 320);
                 yield return A2.Scale(kr, 1f, 0.7f, Ease.Back);
-                A2.Label("≈ 500 000 km²".Replace(" ", Az ? " " : ","), new Vector2(170, -230), 30, UI.Orange, 340);
+                A2.Label(T("≈ 400 000 km²", "≈ 400,000 km²"), new Vector2(170, -230), 30, UI.Orange, 340);
                 A2.Label(T("Su yox — maye metan və etan!", "Not water — liquid methane and ethane!"), new Vector2(0, -310), 28, UI.Yellow, 700);
                 yield return A2.Wait(3f);
             }
@@ -630,10 +630,11 @@ namespace AstroScout
                 A2.Label(T("Titanda yağış", "Rain on Titan"), new Vector2(190, 300), 28, w.accent, 320);
                 A2.Rect(new Vector2(-190, -300), new Vector2(320, 30), EarthGreen);
                 A2.Rect(new Vector2(190, -300), new Vector2(320, 30), w.ground);
-                var d1 = A2.Icon("drop", new Vector2(-190, 230), 40, UI.Cyan);
-                var d2 = A2.Icon("drop", new Vector2(190, 230), 62, UI.Orange);
-                var s1 = A2.Label("9 m/s", new Vector2(-190, -250), 34, UI.Cyan, 300);
-                var s2 = A2.Label("1,6 m/s".Replace(",", Az ? "," : "."), new Vector2(190, -250), 34, UI.Orange, 300);
+                var d1 = A2.Icon("drop", new Vector2(-190, 180), 40, UI.Cyan);
+                var d2 = A2.Icon("drop", new Vector2(190, 180), 62, UI.Orange);
+                // speeds sit under the titles so the falling drops never cover them
+                var s1 = A2.Label("9 m/s", new Vector2(-190, 250), 34, UI.Cyan, 300);
+                var s2 = A2.Label("1,6 m/s".Replace(",", Az ? "," : "."), new Vector2(190, 250), 34, UI.Orange, 300);
                 Go(A2.Move(d1.transform, new Vector2(-190, -270), 0.55f, Ease.In));
                 yield return A2.Move(d2.transform, new Vector2(190, -270), 3.1f, Ease.Linear);
                 A2.Label(T("6 dəfə yavaş!", "6 times slower!"), new Vector2(0, 30), 52, UI.Yellow, 600);
