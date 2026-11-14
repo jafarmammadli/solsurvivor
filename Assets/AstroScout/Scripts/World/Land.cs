@@ -200,6 +200,7 @@ namespace AstroScout
             foreach (var c in craters)
             {
                 float d = (p - c.c).magnitude / c.r;
+                if (d > 1.6f) continue;   // rim term < 2e-5 beyond here; called per pixel when painting
                 if (d < 1f) inside = Mathf.Max(inside, (1f - d) * Mathf.Clamp01(c.depth / 2f));
                 float rr = (d - 1f) / 0.18f; rimMask = Mathf.Max(rimMask, Mathf.Exp(-rr * rr) * Mathf.Clamp01(c.depth / 2f));
             }

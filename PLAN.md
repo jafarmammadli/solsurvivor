@@ -24,7 +24,7 @@ Three people, three parts, one playable game. Each of us works with our own Clau
 
 - `main` must **always be playable**. Never push broken code to `main`.
 - Work on your own branch: `huseyn/<topic>`, `seymur/<topic>`, `jafar/<topic>`.
-- Pull `main` often: `git pull --rebase origin main`.
+- Keep up to date: update your branch with `git merge origin/main`; on `main` use `git pull --ff-only`. Never rebase or force-push a branch that is already pushed.
 - Merge small and often (every 1–3 hours) with a PR or a fast merge after pressing Play once.
 - Avoid committing scene changes (`SampleScene.unity`). Everything is created in code, so put your changes there.
 
