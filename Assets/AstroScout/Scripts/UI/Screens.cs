@@ -25,7 +25,10 @@ namespace AstroScout
         // journal
         Text jTitle; Button jClose; RectTransform jGrid;
         // quiz
-        RectTransform quiz; Text qTitle, qText, qFeedback; readonly Button[] qOpts = new Button[3]; Button qNext; int qRight;
+        RectTransform quiz; Text qTitle, qText, qFeedback, qWhy; readonly Button[] qOpts = new Button[3]; Button qNext; int qRight;
+        readonly System.Collections.Generic.List<QuizQ> quizQs = new System.Collections.Generic.List<QuizQ>();
+        readonly System.Collections.Generic.List<int> qOrder = new System.Collections.Generic.List<int>();
+        int quizIndex, quizRight; System.Action quizReport;
         Text rotTxt;
 
         public void Build(Game game)
@@ -225,7 +228,7 @@ namespace AstroScout
             HideAll();
             summary.gameObject.SetActive(true); summary.SetAsLastSibling();
             sTitle.text = Loc.T("sum_title");
-            sWorld.text = w.def.name + "  ·  " + w.def.site;
+            sWorld.text = w.def.name + "  ·  " + w.def.site + (quizQs.Count > 0 ? "  ·  " + Loc.F("quiz_score", quizRight, quizQs.Count) : "");
             sMsg.text = reason != null ? Loc.T(reason) : (w.FoundCount() >= w.pois.Count ? Loc.T("sum_all") : "");
             sMsg.color = reason != null ? UI.Orange : UI.Green;
             for (int i = 0; i < sRows.Length; i++)
@@ -254,61 +257,74 @@ namespace AstroScout
         }
 
         // ================================================================ quiz
-        // One multiple-choice question about a discovery found this run, before the report.
+        // Up to 3 hand-written questions (Quiz.cs) about discoveries found this run, before the report.
         void BuildQuiz()
         {
             quiz = UI.Fill(UI.Root, "Quiz");
             UI.Backdrop(quiz, new Color(0.02f, 0.03f, 0.08f, 0.85f), true);
-            var p = UI.Panel(quiz, "Panel", UI.PanelCol, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 860), 1.4f, true);
+            var p = UI.Panel(quiz, "Panel", UI.PanelCol, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 1000), 1.4f, true);
             var pt = p.transform;
-            qTitle = UI.Txt(pt, "Title", "", 56, UI.Yellow, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1100, 80), UI.Black);
+            qTitle = UI.Txt(pt, "Title", "", 52, UI.Yellow, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1100, 80), UI.Black);
             qText = UI.Txt(pt, "Question", "", 34, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(1100, 140), UI.Bold);
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
-                qOpts[i] = UI.Btn(pt, "Option", "", new Color(1, 1, 1, 0.12f), Color.white, new Vector2(0.5f, 1), new Vector2(0, -330 - i * 120), new Vector2(1000, 100), () => Answer(idx), null, 32);
+                qOpts[i] = UI.Btn(pt, "Option", "", new Color(1, 1, 1, 0.12f), Color.white, new Vector2(0.5f, 1), new Vector2(0, -320 - i * 110), new Vector2(1000, 96), () => Answer(idx), null, 32);
             }
-            qFeedback = UI.Txt(pt, "Feedback", "", 32, UI.Green, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 170), new Vector2(1100, 50), UI.Black);
-            qNext = UI.Btn(pt, "Next", "", UI.Cyan, UI.Ink, new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(420, 100), null, "next", 36);
+            qFeedback = UI.Txt(pt, "Feedback", "", 34, UI.Green, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -632), new Vector2(1100, 48), UI.Black);
+            qWhy = UI.Txt(pt, "Why", "", 28, new Color(0.88f, 0.91f, 1f), TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -725), new Vector2(1060, 120), UI.Bold);
+            qNext = UI.Btn(pt, "Next", "", UI.Cyan, UI.Ink, new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(420, 100), NextQuestion, "next", 36);
         }
 
         public void ShowQuizThenSummary(WorldScene w, Mission m, bool[] got, string reason)
         {
             HideAll();
-            System.Action report = () => ShowSummary(w, m, got, reason);
-            var found = w.pois.FindAll(x => x.found);
-            if (found.Count < 2) { report(); return; }
-            var ask = found[Random.Range(0, found.Count)];
-            // answers: the right number plus two others from this world
-            var answers = new System.Collections.Generic.List<string> { ask.def.data };
-            var others = w.pois.FindAll(x => x != ask && (string)x.def.data != (string)ask.def.data);
-            while (answers.Count < 3 && others.Count > 0) { int k = Random.Range(0, others.Count); answers.Add(others[k].def.data); others.RemoveAt(k); }
-            for (int i = answers.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); var t = answers[i]; answers[i] = answers[j]; answers[j] = t; }
-            qRight = answers.IndexOf(ask.def.data);
-
+            quizReport = () => ShowSummary(w, m, got, reason);
+            // one question per found discovery, up to 3, in random order
+            quizQs.Clear(); quizRight = 0; quizIndex = -1;
+            var found = w.pois.FindAll(x => x.found && Quiz.For(w.def.id, x.def.kind) != null);
+            while (quizQs.Count < 3 && found.Count > 0)
+            {
+                int k = Random.Range(0, found.Count);
+                quizQs.Add(Quiz.For(w.def.id, found[k].def.kind)); found.RemoveAt(k);
+            }
+            if (quizQs.Count == 0) { quizReport(); return; }
             quiz.gameObject.SetActive(true); quiz.SetAsLastSibling();
-            qTitle.text = Loc.T("quiz_title");
-            qText.text = Loc.F("quiz_q", (string)ask.def.title);
-            qFeedback.text = "";
+            NextQuestion();
+        }
+
+        void NextQuestion()
+        {
+            quizIndex++;
+            if (quizIndex >= quizQs.Count) { quiz.gameObject.SetActive(false); quizReport(); return; }
+            var q = quizQs[quizIndex];
+            // shuffle the answers (True/False keeps its order)
+            qOrder.Clear(); for (int i = 0; i < q.answers.Length; i++) qOrder.Add(i);
+            if (q.answers.Length > 2)
+                for (int i = qOrder.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); int t = qOrder[i]; qOrder[i] = qOrder[j]; qOrder[j] = t; }
+            qRight = qOrder.IndexOf(q.right);
+
+            qTitle.text = Loc.F("quiz_title", quizIndex + 1, quizQs.Count);
+            qText.text = q.q;
+            qFeedback.text = ""; qWhy.text = "";
             for (int i = 0; i < 3; i++)
             {
-                bool has = i < answers.Count;
+                bool has = i < qOrder.Count;
                 qOpts[i].gameObject.SetActive(has);
                 if (!has) continue;
-                UI.SetLabel(qOpts[i], answers[i]);
+                UI.SetLabel(qOpts[i], q.answers[qOrder[i]]);
                 qOpts[i].interactable = true;
                 ((Image)qOpts[i].targetGraphic).color = new Color(1, 1, 1, 0.12f);
             }
             qNext.gameObject.SetActive(false);
-            qNext.onClick.RemoveAllListeners();
-            qNext.onClick.AddListener(() => { Sfx.Click(); quiz.gameObject.SetActive(false); report(); });
-            UI.SetLabel(qNext, Loc.T("continue"));
+            UI.SetLabel(qNext, Loc.T(quizIndex + 1 < quizQs.Count ? "quiz_next" : "continue"));
             UI.Focus(qOpts[0]);
         }
 
         void Answer(int i)
         {
             bool right = i == qRight;
+            if (right) quizRight++;
             for (int k = 0; k < 3; k++)
             {
                 qOpts[k].interactable = false;
@@ -317,6 +333,7 @@ namespace AstroScout
             }
             qFeedback.text = Loc.T(right ? "quiz_right" : "quiz_wrong");
             qFeedback.color = right ? UI.Green : UI.Orange;
+            qWhy.text = quizQs[quizIndex].why;
             if (right) Sfx.Found(); else Sfx.Warn();
             qNext.gameObject.SetActive(true);
             UI.Focus(qNext);
