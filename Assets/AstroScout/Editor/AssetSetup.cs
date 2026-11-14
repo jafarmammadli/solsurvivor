@@ -23,6 +23,7 @@ namespace AstroScout.DevTools
             made |= Make(Dir + "/Unlit.mat", "AstroScout/Unlit", null);
             made |= Make(Dir + "/Sky.mat", "AstroScout/Sky", null);
             made |= Make(Dir + "/Hologram.mat", "AstroScout/Hologram", null);
+            made |= Make(Dir + "/Lit.mat", "Universal Render Pipeline/Lit", m => m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None);
             made |= Make(Dir + "/LitEmissive.mat", "Universal Render Pipeline/Lit", m =>
             {
                 m.EnableKeyword("_EMISSION");
