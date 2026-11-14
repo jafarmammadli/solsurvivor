@@ -20,16 +20,18 @@ namespace AstroScout
         // pause
         Text pTitle; Button pResume, pMap, pTitleBtn, pLang, pSound;
         // summary
-        Text sTitle, sWorld, sMsg, sDose, sRescue, sLesson; readonly Text[] sRows = new Text[6]; readonly Image[] sIcons = new Image[6];
+        Text sTitle, sWorld, sMsg, sDose, sRescue, sLesson; Text[] sRows; Image[] sIcons;
         readonly Image[] sStars = new Image[3]; readonly Text[] sStarTxt = new Text[3]; Button sMap, sAgain;
         // journal
         Text jTitle; Button jClose; RectTransform jGrid;
+        // quiz
+        RectTransform quiz; Text qTitle, qText, qFeedback; readonly Button[] qOpts = new Button[3]; Button qNext; int qRight;
         Text rotTxt;
 
         public void Build(Game game)
         {
             g = game;
-            BuildTitle(); BuildMap(); BuildTravel(); BuildPause(); BuildSummary(); BuildJournal(); BuildRotate();
+            BuildTitle(); BuildMap(); BuildTravel(); BuildPause(); BuildSummary(); BuildQuiz(); BuildJournal(); BuildRotate();
             Relabel();
             HideAll();
         }
@@ -92,6 +94,8 @@ namespace AstroScout
             iFound = UI.Txt(iProgress, "Found", "", 28, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(140, 0), new Vector2(280, 50), UI.Black);
             for (int i = 0; i < 3; i++) iStars[i] = UI.Icon(iProgress, "star", UI.Yellow, new Vector2(0, 0.5f), new Vector2(400 + i * 60, 0), 52);
             mLaunch = UI.Btn(info, "Launch", "", UI.Cyan, UI.Ink, new Vector2(0.5f, 0), new Vector2(0, 86), new Vector2(580, 112), () => { if (selected != null && selected.worldId != null) g.Launch(selected.worldId); }, "rocket", 48);
+            // the planet list is picked with ←/→, so the launch button needs no up/down neighbours
+            var ln = mLaunch.navigation; ln.mode = Navigation.Mode.None; mLaunch.navigation = ln;
         }
 
         public void ShowPlanet(PlanetInfo p)
@@ -107,15 +111,19 @@ namespace AstroScout
             fLbl[3].text = Loc.T("f_sunlight"); fVal[3].text = p.sunlight;
             fLbl[4].text = Loc.T("f_moons"); fVal[4].text = p.moons;
             bool land = p.worldId != null;
-            iWalkImg.color = land ? UI.Green : UI.Orange;
-            iWalk.text = land ? Loc.T("can_walk") : Loc.T("cant_walk");
-            iWhy.text = land ? (string)Data.Get(p.worldId).site + " — " + (string)Data.Get(p.worldId).trip : (string)p.why;
-            mLaunch.gameObject.SetActive(land);
+            bool open = land && Data.Unlocked(p.worldId);
+            iWalkImg.color = open ? UI.Green : UI.Orange;
+            iWalk.text = !land ? Loc.T("cant_walk") : open ? Loc.T("can_walk") : Loc.T("locked");
+            if (!land) iWhy.text = p.why;
+            else if (open) iWhy.text = (string)Data.Get(p.worldId).site + " — " + (string)Data.Get(p.worldId).trip;
+            else iWhy.text = Loc.F("unlock_hint", (string)Data.Previous(p.worldId).name, Data.UnlockNeed);
+            mLaunch.gameObject.SetActive(open);
             iProgress.gameObject.SetActive(land);
+            if (open) UI.Focus(mLaunch);
             if (land)
             {
                 int f = Save.FoundCount(p.worldId), s = Save.Stars(p.worldId);
-                iFound.text = Loc.T("f_found") + ": " + f + "/6";
+                iFound.text = Loc.T("f_found") + ": " + f + "/" + Data.Get(p.worldId).disc.Length;
                 for (int i = 0; i < 3; i++) iStars[i].color = i < s ? UI.Yellow : new Color(1, 1, 1, 0.2f);
                 UI.SetLabel(mLaunch, Loc.T("launch"));
             }
@@ -177,7 +185,7 @@ namespace AstroScout
             pSound = UI.Btn(p.transform, "Sound", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0.5f, 1), new Vector2(145, -590), new Vector2(270, 96), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
         }
 
-        public void ShowPause() { pause.gameObject.SetActive(true); pause.SetAsLastSibling(); Relabel(); }
+        public void ShowPause() { pause.gameObject.SetActive(true); pause.SetAsLastSibling(); Relabel(); UI.Focus(pResume); }
         public void HidePause() { pause.gameObject.SetActive(false); }
 
         // ================================================================ summary
@@ -190,9 +198,10 @@ namespace AstroScout
             sTitle = UI.Txt(pt, "Title", "", 58, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60 + 400, -70), new Vector2(800, 80), UI.Black);
             sWorld = UI.Txt(pt, "World", "", 32, UI.Cyan, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60 + 400, -130), new Vector2(800, 44), UI.Bold);
             sMsg = UI.Txt(pt, "Msg", "", 28, UI.Orange, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60 + 680, -180), new Vector2(1360, 44), UI.Bold);
-            for (int i = 0; i < 6; i++)
+            int rows = Data.MaxDisc; sRows = new Text[rows]; sIcons = new Image[rows];
+            for (int i = 0; i < rows; i++)
             {
-                float y = -250 - i * 82;
+                float y = -250 - i * (492f / rows);
                 sIcons[i] = UI.Icon(pt, "check", UI.Green, new Vector2(0, 1), new Vector2(90, y), 44);
                 sRows[i] = UI.Txt(pt, "Row", "", 30, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(130 + 300, y), new Vector2(600, 70), UI.Bold);
             }
@@ -209,45 +218,106 @@ namespace AstroScout
             sAgain = UI.Btn(pt, "Again", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(1, 0), new Vector2(-60 - 460 - 30 - 200, 80), new Vector2(400, 104), () => g.ReplayWorld(), "refresh", 32);
         }
 
-        public void ShowSummary(WorldScene w, Mission m, bool s1, bool s2, bool s3, bool doseFull)
+        public void ShowSummary(WorldScene w, Mission m, bool[] got, string reason)
         {
             HideAll();
             summary.gameObject.SetActive(true); summary.SetAsLastSibling();
             sTitle.text = Loc.T("sum_title");
             sWorld.text = w.def.name + "  ·  " + w.def.site;
-            sMsg.text = doseFull ? Loc.T("dose_full") : (w.FoundCount() >= 6 ? Loc.T("sum_all") : "");
-            sMsg.color = doseFull ? UI.Orange : UI.Green;
-            for (int i = 0; i < 6; i++)
+            sMsg.text = reason != null ? Loc.T(reason) : (w.FoundCount() >= w.pois.Count ? Loc.T("sum_all") : "");
+            sMsg.color = reason != null ? UI.Orange : UI.Green;
+            for (int i = 0; i < sRows.Length; i++)
             {
+                bool has = i < w.pois.Count;
+                sIcons[i].gameObject.SetActive(has); sRows[i].gameObject.SetActive(has);
+                if (!has) continue;
                 var p = w.pois[i];
                 sIcons[i].sprite = Icons.Get(p.found ? "check" : "question");
                 sIcons[i].color = p.found ? UI.Green : new Color(1, 1, 1, 0.3f);
                 sRows[i].text = p.found ? (string)p.def.title : Loc.T("locked_card");
                 sRows[i].color = p.found ? Color.white : new Color(1, 1, 1, 0.4f);
             }
-            bool[] got = { s1, s2, s3 };
-            string[] keys = { "star1", "star2", "star3" };
+            string[] texts = { Loc.F("star1", w.pois.Count), Loc.T("star2"), w.def.starDose > 0f ? Loc.F("star3", Mathf.RoundToInt(w.def.starDose)) : Loc.T("star3_power") };
             for (int i = 0; i < 3; i++)
             {
                 sStars[i].color = got[i] ? UI.Yellow : new Color(1, 1, 1, 0.18f);
-                sStarTxt[i].text = Loc.T(keys[i]);
+                sStarTxt[i].text = texts[i];
                 sStarTxt[i].color = got[i] ? Color.white : new Color(1, 1, 1, 0.5f);
             }
             sDose.text = Loc.F("sum_dose", Mathf.RoundToInt(m.dose));
             sRescue.text = Loc.F("sum_rescues", m.rescues);
-            sLesson.text = Lesson(w.def.id);
+            sLesson.text = w.def.lesson;
             UI.SetLabel(sMap, Loc.T("to_map")); UI.SetLabel(sAgain, Loc.T("again"));
+            UI.Focus(sMap);
         }
 
-        static string Lesson(string id)
+        // ================================================================ quiz
+        // One multiple-choice question about a discovery found this run, before the report.
+        void BuildQuiz()
         {
-            switch (id)
+            quiz = UI.Fill(UI.Root, "Quiz");
+            UI.Backdrop(quiz, new Color(0.02f, 0.03f, 0.08f, 0.85f), true);
+            var p = UI.Panel(quiz, "Panel", UI.PanelCol, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 860), 1.4f, true);
+            var pt = p.transform;
+            qTitle = UI.Txt(pt, "Title", "", 56, UI.Yellow, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1100, 80), UI.Black);
+            qText = UI.Txt(pt, "Question", "", 34, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(1100, 140), UI.Bold);
+            for (int i = 0; i < 3; i++)
             {
-                case "moon": return T2("Dərs: fırtınada sığınacaq radiasiyanı sıfıra endirir, amma kəşf üçün vaxt itirirsən.", "Lesson: shelter stops radiation during a storm, but you lose exploring time.");
-                case "mars": return T2("Dərs: toz fırtınası günəş enerjisini azaldır — enerjini planlaşdır.", "Lesson: dust storms cut solar power — plan your energy.");
-                case "europa": return T2("Dərs: qalxan jileti radiasiyanı azaldır, amma ağırdır və oksigeni tez xərcləyir.", "Lesson: the shield vest cuts radiation, but it's heavy and uses oxygen faster.");
-                default: return T2("Dərs: soyuq enerjini yeyir, amma sıx hava uçmağı pulsuz edir.", "Lesson: the cold drains power, but the thick air makes flying almost free.");
+                int idx = i;
+                qOpts[i] = UI.Btn(pt, "Option", "", new Color(1, 1, 1, 0.12f), Color.white, new Vector2(0.5f, 1), new Vector2(0, -330 - i * 120), new Vector2(1000, 100), () => Answer(idx), null, 32);
             }
+            qFeedback = UI.Txt(pt, "Feedback", "", 32, UI.Green, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 170), new Vector2(1100, 50), UI.Black);
+            qNext = UI.Btn(pt, "Next", "", UI.Cyan, UI.Ink, new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(420, 100), null, "next", 36);
+        }
+
+        public void ShowQuizThenSummary(WorldScene w, Mission m, bool[] got, string reason)
+        {
+            HideAll();
+            System.Action report = () => ShowSummary(w, m, got, reason);
+            var found = w.pois.FindAll(x => x.found);
+            if (found.Count < 2) { report(); return; }
+            var ask = found[Random.Range(0, found.Count)];
+            // answers: the right number plus two others from this world
+            var answers = new System.Collections.Generic.List<string> { ask.def.data };
+            var others = w.pois.FindAll(x => x != ask && (string)x.def.data != (string)ask.def.data);
+            while (answers.Count < 3 && others.Count > 0) { int k = Random.Range(0, others.Count); answers.Add(others[k].def.data); others.RemoveAt(k); }
+            for (int i = answers.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); var t = answers[i]; answers[i] = answers[j]; answers[j] = t; }
+            qRight = answers.IndexOf(ask.def.data);
+
+            quiz.gameObject.SetActive(true); quiz.SetAsLastSibling();
+            qTitle.text = Loc.T("quiz_title");
+            qText.text = Loc.F("quiz_q", (string)ask.def.title);
+            qFeedback.text = "";
+            for (int i = 0; i < 3; i++)
+            {
+                bool has = i < answers.Count;
+                qOpts[i].gameObject.SetActive(has);
+                if (!has) continue;
+                UI.SetLabel(qOpts[i], answers[i]);
+                qOpts[i].interactable = true;
+                ((Image)qOpts[i].targetGraphic).color = new Color(1, 1, 1, 0.12f);
+            }
+            qNext.gameObject.SetActive(false);
+            qNext.onClick.RemoveAllListeners();
+            qNext.onClick.AddListener(() => { Sfx.Click(); quiz.gameObject.SetActive(false); report(); });
+            UI.SetLabel(qNext, Loc.T("continue"));
+            UI.Focus(qOpts[0]);
+        }
+
+        void Answer(int i)
+        {
+            bool right = i == qRight;
+            for (int k = 0; k < 3; k++)
+            {
+                qOpts[k].interactable = false;
+                if (k == qRight) ((Image)qOpts[k].targetGraphic).color = UI.Green;
+                else if (k == i) ((Image)qOpts[k].targetGraphic).color = UI.Red;
+            }
+            qFeedback.text = Loc.T(right ? "quiz_right" : "quiz_wrong");
+            qFeedback.color = right ? UI.Green : UI.Orange;
+            if (right) Sfx.Found(); else Sfx.Warn();
+            qNext.gameObject.SetActive(true);
+            UI.Focus(qNext);
         }
 
         // ================================================================ journal
@@ -256,7 +326,7 @@ namespace AstroScout
             journal = UI.Fill(UI.Root, "Journal");
             UI.Backdrop(journal, new Color(0.02f, 0.03f, 0.08f, 0.9f), true);
             jTitle = UI.Txt(journal, "Title", "", 60, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1200, 80), UI.Black);
-            jClose = UI.Btn(journal, "Close", null, new Color(1, 1, 1, 0.16f), Color.white, new Vector2(1, 1), new Vector2(-80, -70), new Vector2(96, 96), () => journal.gameObject.SetActive(false), "close");
+            jClose = UI.Btn(journal, "Close", null, new Color(1, 1, 1, 0.16f), Color.white, new Vector2(1, 1), new Vector2(-80, -70), new Vector2(96, 96), () => { journal.gameObject.SetActive(false); FocusCurrent(); }, "close");
             jGrid = UI.Box(journal, "Grid", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1760, 860));
         }
 
@@ -279,6 +349,13 @@ namespace AstroScout
                     b.interactable = f;
                 }
             }
+            UI.Focus(jClose);
+        }
+
+        void FocusCurrent()
+        {
+            if (title.gameObject.activeSelf) UI.Focus(tPlay);
+            else if (mapUi.gameObject.activeSelf) UI.Focus(mLaunch);
         }
 
         // ================================================================ rotate prompt
@@ -294,10 +371,10 @@ namespace AstroScout
         public void HideAll()
         {
             title.gameObject.SetActive(false); mapUi.gameObject.SetActive(false); travelUi.gameObject.SetActive(false);
-            pause.gameObject.SetActive(false); summary.gameObject.SetActive(false); journal.gameObject.SetActive(false);
+            pause.gameObject.SetActive(false); summary.gameObject.SetActive(false); journal.gameObject.SetActive(false); quiz.gameObject.SetActive(false);
         }
 
-        public void ShowTitle() { HideAll(); title.gameObject.SetActive(true); Relabel(); RefreshSuit(); }
+        public void ShowTitle() { HideAll(); title.gameObject.SetActive(true); Relabel(); RefreshSuit(); UI.Focus(tPlay); }
 
         public void ShowMap()
         {

@@ -220,6 +220,7 @@ namespace AstroScout
             Relabel();
             Replay();
             host.StartCoroutine(Pop());
+            UI.Focus(cont);
         }
 
         void Fit()

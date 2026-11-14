@@ -150,6 +150,14 @@ namespace AstroScout
             Sfx.Click();
         }
 
+        // Keyboard / gamepad: step through the planets and moons in order.
+        public void Cycle(int dir)
+        {
+            int i = selected != null ? bodies.IndexOf(selected) : -1;
+            i = i < 0 ? (dir > 0 ? 0 : bodies.Count - 1) : (i + dir + bodies.Count) % bodies.Count;
+            Select(bodies[i].info.id);
+        }
+
         public void Tick(float dt, Camera cam)
         {
             float t = Time.time;
