@@ -7,7 +7,7 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 - Unity 6000.3.22f1 (URP). The whole game builds itself from code (`Boot` in `Game.cs`). There are no prefabs.
 - Loop: title → solar system map → rocket travel → world (Moon, Mars, Europa, Titan) → walk, jetpack and scan → discovery card with an explainer animation → return to base → mission report.
 - Mission pressure: oxygen, power, radiation dose, solar and dust storms, shelters, and Bip the robot rescuing you.
-- Text is in AZ and EN (`Loc.cs` plus `L` structs in `Data.cs`). Language and sound toggles are on the title and pause screens.
+- The game is **English only** (team decision, 14 Nov). UI text is in `Loc.cs`, card and Bip text in `Data.cs`. A sound toggle is on the title and pause screens.
 - Sound is procedural SFX plus world ambience (`Sfx.cs`). **There is no music.**
 - **There is no first-time tutorial.** The only help is a keyboard hint line and a few HUD bubbles.
 - Cards have sources (35 `source` entries in `Data.cs`), but some are vague ("NASA", "NASA Science").
@@ -34,23 +34,22 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 
 ## Step 1: HUD and the first 10 seconds (`UI/HUD.cs`, `Loc.cs`)
 
-- [ ] Make the oxygen, power and radiation bars readable at a glance (size, contrast, icons, flash when low).
-- [ ] Add a "Return to base!" warning when the oxygen left is less than the time needed to walk back. This needs the distance to base and the O2 drain rate. Ask Huseyn for a small getter in `Mission` if one doesn't exist.
-- [ ] Add a first-time tutorial with 4 short steps (move, jump/jetpack, scan, return to base). Reuse the existing HUD bubble queue and do not build a new system. Each step advances when the player actually does it.
-- [ ] Add a "tutorial seen" flag. Ask Huseyn to add it to `Save.cs`.
+- [x] Make the oxygen, power and radiation bars readable at a glance (size, contrast, icons, flash when low).
+- [x] Add a "Return to base!" warning when the oxygen left is less than the time needed to walk back. This needs the distance to base and the O2 drain rate. Ask Huseyn for a small getter in `Mission` if one doesn't exist.
+- [x] Add a first-time tutorial with 4 short steps (move, jump/jetpack, scan, return to base). Reuse the existing HUD bubble queue and do not build a new system. Each step advances when the player actually does it.
+- [x] Add a "tutorial seen" flag. Ask Huseyn to add it to `Save.cs`.
 
 ## Step 2: Cards, explainers and facts (`UI/CardUI.cs`, `UI/Explainers.cs`)
 
-- [ ] Every card shows its source clearly.
-- [ ] Make vague sources specific (for example "NASA" becomes "NASA Moon Fact Sheet", and "NASA Science" becomes the page name). Do this together with Huseyn, because the text lives in `Data.cs`.
-- [ ] Proofread all 24 discoveries in AZ and EN. Keep them short and kid-level, and check every number against the source.
-- [ ] Watch every explainer animation once and fix anything unclear or broken.
+- [x] Every card shows its source clearly.
+- [x] Make vague sources specific (for example "NASA" becomes "NASA Moon Fact Sheet", and "NASA Science" becomes the page name). Do this together with Huseyn, because the text lives in `Data.cs`.
+- [x] Proofread all 24 discoveries (English only now). Keep them short and kid-level, and check every number against the source.
+- [x] Watch every explainer animation once and fix anything unclear or broken.
 
-## Step 3: Language and settings (`Loc.cs`, `UI/Screens.cs`)
+## Step 3: Text and settings (`Loc.cs`, `UI/Screens.cs`)
 
 - [ ] Search for hardcoded strings outside `Loc`/`L` and move them in.
-- [ ] Check every key has both AZ and EN.
-- [ ] Check that switching language on title and pause relabels everything immediately, including the HUD and open cards.
+- [x] Azerbaijani removed: English only, no language switch.
 
 ## Step 4: Sound (`Core/Sfx.cs`)
 
@@ -103,6 +102,6 @@ Done when: online it shows a real recent flare, offline it plays the same with t
 
 - A kid (or a judge) knows what to do within 10 seconds.
 - Every card has a specific, correct source.
-- AZ and EN are complete, and switching language works everywhere.
+- All text is clear, kid-level English.
 - Touch controls feel good on a phone.
 - Video, slides and form are submitted before the deadline.

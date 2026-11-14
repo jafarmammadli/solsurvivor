@@ -167,7 +167,7 @@ namespace AstroScout
     public class CardUI
     {
         RectTransform root, panel, stageContent, stage;
-        Text tag, title, body, dataLbl, dataVal, source, badge;
+        Text tag, title, body, dataLbl, dataVal, source, badge; RectTransform bodyBox; float bodyX;
         Image tagImg, dataImg, badgeImg;
         Button cont, replay;
         AnimHost host;
@@ -197,6 +197,7 @@ namespace AstroScout
             var tr = UI.Box(panel, "Title", new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0, -120), new Vector2(w, 130));
             title = UI.TxtOn(tr, "", 54, Color.white, TextAnchor.UpperLeft, UI.Black);
             var br = UI.Box(panel, "Body", new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0, -262), new Vector2(w, 300));
+            bodyBox = br; bodyX = x0;
             body = UI.TxtOn(br, "", 31, new Color(0.88f, 0.91f, 1f), TextAnchor.UpperLeft, UI.Bold);
             body.lineSpacing = 1.12f;
 
@@ -243,6 +244,8 @@ namespace AstroScout
             tagImg.color = wdef.accent;
             badgeImg.gameObject.SetActive(isNew); badge.text = Loc.T("new");
             title.text = ddef.title; body.text = ddef.text;
+            // a two-line title pushes the body down so they don't touch
+            bodyBox.anchoredPosition = new Vector2(bodyX, title.preferredHeight > 80f ? -300f : -262f);
             dataLbl.text = Loc.T("real_data"); dataVal.text = ddef.data;
             source.text = Loc.T("source") + ": " + ddef.source;
             UI.SetLabel(cont, Loc.T("continue")); UI.SetLabel(replay, Loc.T("replay"));
