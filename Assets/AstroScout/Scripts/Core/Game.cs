@@ -54,6 +54,7 @@ namespace AstroScout
             Sfx.Init(gameObject);
             Sfx.SetOn(Save.Sound);
             Gfx.Init(); Mats.Init(); UI.Init(); GameInput.Init();
+            SpaceWeather.Fetch(this); // real NASA flare for the Moon storm; never blocks
             SetupCamera();
 
             worldParent = new GameObject("Worlds").transform;

@@ -113,7 +113,7 @@ namespace AstroScout
             if (power > 10f) saidJetEmpty = false;
 
             // ---- radiation
-            float rate = w.def.radRate * (a.vest ? 0.42f : 1f) * (stormActive ? 8f : 1f);
+            float rate = w.def.radRate * (a.vest ? 0.42f : 1f) * (stormActive ? SpaceWeather.StormRadMult : 1f);
             if (!sheltered) dose += rate * dt;
 
             // ---- lamp in the dark
@@ -231,7 +231,7 @@ namespace AstroScout
             {
                 case Hazard.SolarStorm:
                     hazardTimer -= dt;
-                    if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = 20f; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
+                    if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = SpaceWeather.StormWarnTime; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
                     else if (hazardPhase == 1)
                     {
                         hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), new Color(0.9f, 0.45f, 0.1f, 0.94f));
