@@ -426,4 +426,46 @@ namespace AstroScout
             }
         }
     }
+
+    // Discovery burst: glowing chips fly out of a found site and fall back, shrinking. Runs on unscaled
+    // time so it still moves during the hit-stop.
+    public class Burst : MonoBehaviour
+    {
+        readonly List<Transform> bits = new List<Transform>();
+        readonly List<Vector3> vel = new List<Vector3>();
+        float t, gravity;
+        Material mat;
+
+        public static void At(Vector3 pos, Color c, float gravity)
+        {
+            var g = new GameObject("Burst");
+            g.transform.position = pos;
+            var b = g.AddComponent<Burst>();
+            b.gravity = Mathf.Max(1.2f, gravity);
+            b.mat = Gfx.Emissive(c, c, 3f);
+            for (int i = 0; i < 22; i++)
+            {
+                var bit = Gfx.Prim(PrimitiveType.Cube, b.mat, g.transform, Vector3.zero, Vector3.one * Random.Range(0.12f, 0.26f), false).transform;
+                bit.rotation = Random.rotation;
+                b.bits.Add(bit);
+                var d = Random.onUnitSphere; d.y = Mathf.Abs(d.y) * 1.6f + 0.4f;
+                b.vel.Add(d.normalized * Random.Range(3.5f, 7.5f));
+            }
+        }
+
+        void Update()
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            t += dt;
+            float k = 1f - t / 1.1f;
+            for (int i = 0; i < bits.Count; i++)
+            {
+                var v = vel[i]; v.y -= gravity * 1.6f * dt; v *= 1f - dt * 1.2f; vel[i] = v;
+                bits[i].position += v * dt;
+                bits[i].Rotate(v * 90f * dt, Space.World);
+                bits[i].localScale = Vector3.one * Mathf.Max(0f, k) * 0.22f;
+            }
+            if (t > 1.1f) { Destroy(mat); Destroy(gameObject); }
+        }
+    }
 }

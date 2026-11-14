@@ -159,7 +159,7 @@ namespace AstroScout
 
         public void EnterWorld(string id)
         {
-            Time.timeScale = 1f; paused = false; photoMode = false;
+            Time.timeScale = 1f; paused = false; photoMode = false; discovering = false;
             travel.Show(false); map.Show(false);
             LoadWorld(id);
             world.ResetRun();
@@ -218,6 +218,8 @@ namespace AstroScout
                     if (paused || card.IsOpen) { hud.Tick(mission, astro, rig); break; }
                     astro.Tick(dt, rig.Forward, world, mission.power > 0f);
                     mission.Tick(dt);
+                    world.refilling = mission.inBase && (mission.o2 < 99.5f || mission.power < 99.5f);
+                    world.shield = mission.stormActive ? 1f : 0f;
                     rig.Tick(dt, astro, world.land);
                     var nearPoi = world.NearestUnfound(astro.transform.position);
                     bip.lookTarget = nearPoi != null ? nearPoi.root : null;
@@ -233,10 +235,42 @@ namespace AstroScout
         }
 
         // ---------------------------------------------------------------- overlays
+        // A find: hit-stop, camera kick, burst, rising chime, "DISCOVERY 3/6" pop, then the card flies out of the site.
         public void OpenCard(Poi p)
         {
+            if (mode == Mode.World && mission != null && !card.IsOpen) StartCoroutine(DiscoveryRoutine(p));
+            else ShowCard(p);
+        }
+
+        bool discovering;
+
+        IEnumerator DiscoveryRoutine(Poi p)
+        {
+            while (discovering || card.IsOpen) yield return null;   // two finds at once: one after the other
+            if (mode != Mode.World || mission == null || mission.over) yield break;
+            discovering = true; var m = mission;
+            mission.locked = true; astro.frozen = true;
+            int found = world.FoundCount();
+            Time.timeScale = 0.05f;
+            rig.Punch(0.6f);
+            Burst.At(p.pos + Vector3.up * 0.8f, world.def.accent, world.def.gravity);
+            Sfx.Found(1f + 0.08f * (found - 1));
+            hud.FoundPop(found, world.pois.Count, mission.combo);
+            yield return new WaitForSecondsRealtime(0.14f);
+            if (!paused) Time.timeScale = 1f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            while (paused) yield return null;
+            discovering = false;
+            if (mode != Mode.World || mission != m || m.over) yield break;
+            mission.locked = false; astro.frozen = false;
+            ShowCard(p);
+        }
+
+        void ShowCard(Poi p)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(p.pos + Vector3.up);
             paused = true; Time.timeScale = 0f;
-            card.Show(world.def, p.def, p.index, p.firstTime, () =>
+            card.Show(world.def, p.def, p.index, p.firstTime, sp.z > 0f ? (Vector2)sp : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), () =>
             {
                 paused = false; Time.timeScale = 1f;
                 mission.AfterCard(p);
@@ -262,6 +296,9 @@ namespace AstroScout
         public void ShowSummary(string reason)
         {
             if (mode != Mode.World) return;
+            mission.Finish(reason != null);
+            prevBest = Save.Best(world.def.id);
+            Save.SetBest(world.def.id, mission.score);
             var st = Mission.Stars(world.FoundCount(), world.pois.Count, mission.rescues, mission.dose, mission.powerOuts, world.def.starDose);
             if (reason != null) { st[1] = false; st[2] = false; }   // a failed mission keeps only "found them all": no "clean run" stars
             int stars = 0; foreach (var b in st) if (b) stars++;
@@ -270,6 +307,8 @@ namespace AstroScout
             mode = Mode.Summary;
             screens.ShowQuizThenSummary(world, mission, st, reason);
         }
+
+        public int prevBest;   // best score before this run, for "NEW BEST!" on the summary
 
         public void ReplayWorld() { EnterWorld(world.def.id); }
 

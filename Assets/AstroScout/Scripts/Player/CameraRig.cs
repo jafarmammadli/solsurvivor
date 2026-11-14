@@ -10,6 +10,9 @@ namespace AstroScout
         float idleTimer, curDist = 7.5f;   // curDist glides toward dist (scroll / pinch sets dist)
         Vector3 focus, focusVel;
         public bool cinematic;
+        float punch, punchShown;   // FOV kick on a discovery, added on top of whatever FOV the camera has
+
+        public void Punch(float k) { punch = Mathf.Max(punch, k); }
 
         public CameraRig(Camera c) { cam = c; }
 
@@ -57,6 +60,10 @@ namespace AstroScout
             }
             cam.transform.position = pos;
             cam.transform.rotation = Quaternion.LookRotation(focus - pos);
+            // the kick decays on real time: it plays during the hit-stop
+            punch = Mathf.MoveTowards(punch, 0f, Time.unscaledDeltaTime * 1.4f);
+            float off = -punch * punch * 14f;
+            cam.fieldOfView += off - punchShown; punchShown = off;
         }
     }
 }

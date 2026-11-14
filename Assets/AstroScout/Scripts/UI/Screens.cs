@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,6 +24,7 @@ namespace AstroScout
         Text pTitle; Button pResume, pMap, pTitleBtn, pSound, pReal;
         // summary
         Text sTitle, sWorld, sMsg, sDose, sRescue, sLesson; Image sMsgImg; Text[] sRows; Image[] sIcons;
+        Text sScore, sBestTxt; Image sBest; readonly Image[] sGoalIcons = new Image[3]; readonly Text[] sGoalTxt = new Text[3]; RectTransform sConfetti; Coroutine sAnim;
         readonly Image[] sStars = new Image[3], sMini = new Image[3]; readonly Text[] sStarTxt = new Text[3]; Button sMap, sAgain;
         // journal
         Text jTitle; Button jClose; RectTransform jGrid;
@@ -309,6 +311,21 @@ namespace AstroScout
             sLesson = UI.TxtOn(UI.Fill(lb.transform, "T", 70, 10, 20, 10), "", 24, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
             sLesson.resizeTextForBestFit = true; sLesson.resizeTextMinSize = 18; sLesson.resizeTextMaxSize = 24;
 
+            // score (counts up), NEW BEST / "beat N", bonus goals: bottom-left under the discoveries
+            UI.Label(pt, "Score label", Loc.T("sum_score").ToUpperInvariant(), TextStyle.Tag, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(pad + 150, -650), new Vector2(300, 30));
+            sScore = UI.Label(pt, "Score", "0", TextStyle.H1, Theme.Primary, TextAnchor.MiddleLeft, TL, new Vector2(pad + 150, -696), new Vector2(300, 64));
+            UI.Shade(sScore, 0.6f, 4f);
+            sBest = UI.Pill(pt, "Best", "", Theme.Primary, Theme.Ink, TL, new Vector2(0, 0.5f), new Vector2(pad + 250, -696), 48, 0, out sBestTxt, 22);
+            sBest.gameObject.AddComponent<PopIn>().from = 1.8f;
+            for (int i = 0; i < 3; i++)
+            {
+                float y = -748 - i * 38;
+                sGoalIcons[i] = UI.Icon(pt, "dot", Theme.TextOff, TL, new Vector2(pad + 16, y), 28);
+                sGoalTxt[i] = UI.Label(pt, "Goal", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(pad + 44 + 270, y), new Vector2(540, 36));
+                sGoalTxt[i].fontSize = 22;
+            }
+            sConfetti = UI.Fill(summary, "Confetti");
+
             sMap = UI.Btn(pt, "Map", "", BtnStyle.Primary, BR, new Vector2(-pad - 220, 76), new Vector2(440, 100), () => g.GoMap(), "map", 34);
             sAgain = UI.Btn(pt, "Again", "", BtnStyle.Secondary, BR, new Vector2(-pad - 440 - Theme.S3 - 180, 76), new Vector2(360, 100), () => g.ReplayWorld(), "refresh", 32);
         }
@@ -342,11 +359,63 @@ namespace AstroScout
                 sStarTxt[i].text = texts[i];
                 sStarTxt[i].color = got[i] ? Theme.Text : Theme.TextDim;
             }
-            sDose.text = Loc.F("sum_dose", Mathf.RoundToInt(m.dose));
+            sDose.text = Loc.F("sum_dose", Mathf.RoundToInt(m.dose)) + (m.doseSaved >= 0.5f ? "  ·  " + Loc.F("sum_saved", Mathf.RoundToInt(m.doseSaved)) : "");
+            for (int i = 0; i < 3; i++)
+            {
+                bool has = w.def.goals != null && i < w.def.goals.Length;
+                sGoalIcons[i].gameObject.SetActive(has); sGoalTxt[i].gameObject.SetActive(has);
+                if (!has) continue;
+                bool done = m.goalDone[i];
+                sGoalIcons[i].sprite = Icons.Get(done ? "check" : "dot"); sGoalIcons[i].color = done ? Theme.Good : Theme.TextOff;
+                sGoalTxt[i].text = Loc.T("goal_" + w.def.goals[i]); sGoalTxt[i].color = done ? Theme.Text : Theme.TextDim;
+            }
+            if (sAnim != null) g.StopCoroutine(sAnim);
+            sAnim = g.StartCoroutine(SummaryAnim(w, m, got));
             sRescue.text = Loc.F("sum_rescues", m.rescues);
             sLesson.text = w.def.lesson;
             UI.SetLabel(sMap, Loc.T("to_map")); UI.SetLabel(sAgain, Loc.T("again"));
             UI.Focus(sMap);
+        }
+
+        // Stars stamp in with a chime each, the score counts up, then NEW BEST (with confetti) or "beat N".
+        IEnumerator SummaryAnim(WorldScene w, Mission m, bool[] got)
+        {
+            int best = g.prevBest, score = m.score;
+            bool newBest = score > best && score > 0;
+            sScore.text = "0"; sBest.gameObject.SetActive(false);
+            for (int i = sConfetti.childCount - 1; i >= 0; i--) Object.Destroy(sConfetti.GetChild(i).gameObject);
+            float t0 = Time.unscaledTime;
+            for (int i = 0; i < 3; i++)
+            {
+                while (Time.unscaledTime - t0 < 0.3f + i * 0.18f) yield return null;
+                if (got[i]) Sfx.Perfect();
+            }
+            yield return new WaitForSecondsRealtime(0.3f);
+            float dur = Mathf.Clamp(score / 1500f, 0.4f, 1.4f), t = 0f, tick = 0f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime; tick -= Time.unscaledDeltaTime;
+                sScore.text = Mathf.RoundToInt(score * A2.E(t / dur, Ease.Out)).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+                if (tick <= 0f) { tick = 0.07f; Sfx.Tick(); }
+                yield return null;
+            }
+            sScore.text = score.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            sBestTxt.text = newBest ? Loc.T("new_best") : Loc.F("sum_beat", best.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+            sBest.color = newBest ? Theme.Primary : Theme.PanelHi; sBestTxt.color = newBest ? Theme.Ink : Theme.Text;
+            UI.FitPill(sBest, sBestTxt);
+            sBest.rectTransform.anchoredPosition = new Vector2(56 + UI.TextWidth(sScore) + 24, -696);
+            sBest.gameObject.SetActive(score > 0 || best > 0);
+            int stars = 0; foreach (var b in got) if (b) stars++;
+            if (newBest || stars == 3)
+            {
+                Sfx.Found();
+                Color[] cols = { Theme.Primary, Theme.Brand, Theme.Good, Theme.Danger, UI.Pink, UI.Purple };
+                for (int i = 0; i < 90; i++)
+                {
+                    var c = UI.Img(sConfetti, "Bit", i % 3 == 0 ? UI.Circle : UI.WhiteSprite, cols[i % cols.Length], new Vector2(0.5f, 1f), new Vector2(Random.Range(-900f, 900f), Random.Range(0f, 260f)), new Vector2(Random.Range(10f, 22f), Random.Range(14f, 30f)));
+                    var f = c.gameObject.AddComponent<Confetti>(); f.vel = new Vector2(Random.Range(-160f, 160f), Random.Range(-60f, 120f)); f.spin = Random.Range(-400f, 400f);
+                }
+            }
         }
 
         // ================================================================ quiz
@@ -544,6 +613,22 @@ namespace AstroScout
             if (rotate.gameObject.activeSelf != portrait) { rotate.gameObject.SetActive(portrait); rotate.SetAsLastSibling(); }
             // the canvas is only ~500 units wide in portrait: wrap the text inside it
             if (portrait) rotTxt.rectTransform.sizeDelta = new Vector2(Mathf.Min(900f, UI.Size.x - 60f), 300f);
+        }
+    }
+
+    // One bit of summary confetti: falls, sways and spins, then removes itself.
+    public class Confetti : MonoBehaviour
+    {
+        public Vector2 vel; public float spin;
+        float t;
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime; t += dt;
+            vel.y -= 520f * dt; vel.x += Mathf.Sin(t * 5f + spin) * 40f * dt;
+            var r = (RectTransform)transform;
+            r.anchoredPosition += vel * dt;
+            r.localRotation = Quaternion.Euler(0, 0, spin * t);
+            if (t > 4f) Destroy(gameObject);
         }
     }
 }

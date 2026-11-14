@@ -62,15 +62,18 @@ namespace AstroScout
                 A2.Label(w.gravityTxt, new Vector2(180, -312), 28, UI.Muted);
                 var k1 = A2.Kid(new Vector2(-180, -180), 1f, Suit);
                 var k2 = A2.Kid(new Vector2(180, -180), 1f, Suit);
-                yield return A2.Wait(0.5f);
+                A2.Step(0);
+                yield return A2.WaitTap(new Vector2(0, 120));
                 float hE = 34f, hW = Mathf.Min(hE * ratio, 360f);
                 float tE = 0.55f, tW = tE * Mathf.Pow(ratio, 0.55f);
+                A2.Step(1); Sfx.Jump();
                 Go(Jump(k1, -180f, hE, tE));
                 yield return Jump(k2, -180f, hW, tW);
                 var m1 = A2.Line(new Vector2(-300, -124 + hE), new Vector2(-60, -124 + hE), 4, UI.Yellow);
                 var m2 = A2.Line(new Vector2(60, -124 + hW), new Vector2(300, -124 + hW), 4, UI.Yellow);
                 var big = A2.Label(rtxt, new Vector2(180, -100 + hW * 0.5f), 72, UI.Yellow);
                 big.transform.localScale = Vector3.zero;
+                A2.Step(2);
                 yield return A2.Scale(big.transform, 1f, 0.4f, Ease.Back);
                 yield return A2.Wait(2.2f);
             }
@@ -96,7 +99,10 @@ namespace AstroScout
                 for (int i = 0; i < 70; i++) A2.Circle(new Vector2(rnd.R(-350, 350), rnd.R(-260, 330)), rnd.R(6, 12), new Color(1f, 0.85f, 0.6f, 0.25f));
                 A2.Rect(new Vector2(0, -320), new Vector2(720, 80), w.ground);
                 A2.Label(Loc.T("x_air_4_times_denser_than_ea"), new Vector2(0, 300), 30, Color.white, 680);
+                A2.Step(0);
+                yield return A2.Wait(0.5f);
                 A2.Label(Loc.T("x_gravity_1_7_of_earth"), new Vector2(0, 255), 30, UI.Yellow, 680);
+                A2.Step(1);
                 var kid = A2.Kid(new Vector2(-300, -220), 0.9f, Suit);
                 var wl = A2.Box(new Vector2(-55, 10), new Vector2(110, 14), Gfx.Hex("#ffe1b3"), 0.3f, kid);
                 var wr = A2.Box(new Vector2(55, 10), new Vector2(110, 14), Gfx.Hex("#ffe1b3"), 0.3f, kid);
@@ -111,6 +117,7 @@ namespace AstroScout
                     wl.rectTransform.localRotation = Quaternion.Euler(0, 0, flap);
                     wr.rectTransform.localRotation = Quaternion.Euler(0, 0, -flap);
                 }, Ease.Linear);
+                A2.Step(2);
                 // drone
                 var drone = A2.Group(new Vector2(-260, 120));
                 A2.Box(Vector2.zero, new Vector2(90, 26), Color.white, 0.4f, drone);
@@ -139,8 +146,11 @@ namespace AstroScout
                 A2.Label(w.distance, new Vector2(0, 150), 30, UI.Muted, 600);
                 var clock = A2.Label(seconds ? "0.0 s" : "0 min", new Vector2(0, -230), 72, Color.white, 600);
                 var lbl = A2.Label(Loc.T("x_message_on_its_way"), new Vector2(0, -300), 30, UI.Muted, 640);
+                A2.Step(0);
+                yield return A2.WaitTap(new Vector2(0, -140));
                 var pulse = A2.Glow(from, 70, UI.Yellow);
                 float dur = seconds ? 1.28f : 3.2f;
+                A2.Step(1); Go(A2.Trail(pulse, dur));
                 yield return A2.Tween(dur, k =>
                 {
                     pulse.rectTransform.anchoredPosition = Vector2.Lerp(from, to, k);
@@ -152,6 +162,7 @@ namespace AstroScout
                 lbl.text = Loc.T(seconds ? "x_almost_a_live_chat" : "x_the_delay_changes_as_the_p");
                 clock.color = UI.Yellow;
                 var back = A2.Glow(to, 70, UI.Green);
+                A2.Step(2); Go(A2.Trail(back, seconds ? 1.28f : 1.6f));
                 yield return A2.Tween(seconds ? 1.28f : 1.6f, k => back.rectTransform.anchoredPosition = Vector2.Lerp(to, from, k), Ease.Linear);
                 yield return A2.Wait(2.4f);
             }
@@ -168,6 +179,8 @@ namespace AstroScout
                 A2.Rect(new Vector2(0, 160), new Vector2(720, 400), Sky);
                 var sun = A2.Glow(new Vector2(-330, -40), 160, UI.Yellow); A2.Circle(new Vector2(-330, -40), 54, Color.white);
                 A2.Label(Loc.T("x_sun_on_the_horizon"), new Vector2(-200, 40), 26, UI.Yellow, 300);
+                A2.Step(0);
+                yield return A2.WaitTap(new Vector2(-200, 140));
                 var rays = new Image[6];
                 for (int i = 0; i < rays.Length; i++)
                 {
@@ -179,8 +192,10 @@ namespace AstroScout
                 }
                 A2.Rect(new Vector2(60, -210), new Vector2(330, 120), Gfx.A(Color.black, 0.35f));
                 A2.Label(Loc.T("x_eternal_shadow"), new Vector2(60, -150), 28, UI.Muted, 300);
+                A2.Step(1);
                 yield return A2.Wait(1.2f);
                 var crystals = new Image[7];
+                A2.Step(2);
                 for (int i = 0; i < crystals.Length; i++)
                 {
                     crystals[i] = A2.Icon("star", new Vector2(-40 + i * 34, -235 + (i % 2) * 14), 30, UI.Cyan);
@@ -241,9 +256,11 @@ namespace AstroScout
                 // radiation arrows that stop at the rock
                 var arrows = new Image[5];
                 for (int i = 0; i < arrows.Length; i++) arrows[i] = A2.Line(new Vector2(-300 + i * 150, 330), new Vector2(-300 + i * 150, 330), 5, Gfx.A(UI.Red, 0.8f));
+                A2.Step(0);
                 for (int cycle = 0; cycle < 2; cycle++)
                 {
                     bool night = cycle == 1;
+                    if (night) A2.Step(1);
                     yield return A2.Tween(0.8f, k =>
                     {
                         skyImg.color = Color.Lerp(night ? Gfx.Hex("#0c1838") : Gfx.Hex("#020308"), night ? Gfx.Hex("#020308") : Gfx.Hex("#0c1838"), k);
@@ -257,6 +274,7 @@ namespace AstroScout
                     }
                     yield return A2.Wait(1.6f);
                 }
+                A2.Step(2);
                 A2.Label(Loc.T("x_rock_blocks_radiation"), new Vector2(0, 230), 30, Color.white, 600);
                 yield return A2.Wait(2f);
             }
@@ -278,6 +296,8 @@ namespace AstroScout
                 A2.Label(Loc.T("x_moon_dust"), new Vector2(180, 300), 32, w.accent);
                 A2.Circle(new Vector2(-180, 60), 320, Gfx.Hex("#3a2f1c")); A2.Ring(new Vector2(-180, 60), 330, UI.Muted);
                 A2.Circle(new Vector2(180, 60), 320, Gfx.Hex("#2a2b30")); A2.Ring(new Vector2(180, 60), 330, UI.Muted);
+                A2.Step(0);
+                yield return A2.Wait(0.6f);
                 var r = new Rand(5);
                 for (int i = 0; i < 16; i++)
                 {
@@ -290,12 +310,15 @@ namespace AstroScout
                     var s = A2.Icon("star", new Vector2(180, 60) + p, r.R(36, 56), Gfx.Hex("#b9bbc0"));
                     s.rectTransform.localRotation = Quaternion.Euler(0, 0, r.R(0, 360));
                 }
+                A2.Step(1);
+                yield return A2.Wait(0.8f);
                 A2.Icon("drop", new Vector2(-240, -180), 56, UI.Cyan); A2.Label(Loc.T("x_water"), new Vector2(-240, -235), 24, UI.Muted, 160);
                 A2.Icon("wing", new Vector2(-120, -180), 60, UI.Muted); A2.Label(Loc.T("x_wind"), new Vector2(-120, -235), 24, UI.Muted, 160);
                 A2.Label(Loc.T("x_smooth_it"), new Vector2(-180, -280), 26, UI.Green, 300);
                 A2.Icon("drop", new Vector2(120, -180), 56, Gfx.A(UI.Cyan, 0.3f)); A2.Icon("close", new Vector2(120, -180), 60, UI.Red);
                 A2.Icon("wing", new Vector2(240, -180), 60, Gfx.A(UI.Muted, 0.3f)); A2.Icon("close", new Vector2(240, -180), 60, UI.Red);
                 A2.Label(Loc.T("x_stays_sharp"), new Vector2(180, -280), 26, UI.Red, 300);
+                A2.Step(2);
                 yield return A2.Wait(1.2f);
                 for (int k = 0; k < 3; k++)
                 {
@@ -316,12 +339,15 @@ namespace AstroScout
                 A2.Rect(new Vector2(-180, 60), new Vector2(340, 300), Gfx.A(EarthBlue, 0.3f));
                 A2.Rect(new Vector2(-180, -180), new Vector2(340, 180), EarthGreen);
                 A2.Rect(new Vector2(180, -180), new Vector2(340, 180), w.ground);
+                A2.Step(0);
                 var m1 = A2.Glow(new Vector2(-300, 300), 50, UI.Orange); var m2 = A2.Glow(new Vector2(60, 300), 50, UI.Orange);
                 Go(A2.Move(m1.transform, new Vector2(-120, -10), 1.2f, Ease.In));
                 Go(A2.Tween(1.2f, k => A2.Alpha(m1, k < 0.5f ? 1f : 1f - (k - 0.5f) * 2f), Ease.Linear));
+                Go(A2.Trail(m2, 1.2f));
                 yield return A2.Move(m2.transform, new Vector2(220, -90), 1.2f, Ease.In);
                 Object.Destroy(m2.gameObject);
                 var flash = A2.Glow(new Vector2(220, -90), 200, Color.white);
+                A2.Step(1); Sfx.Land(0.7f);
                 Go(A2.Fade(flash, 0f, 0.5f));
                 A2.Box(new Vector2(220, -98), new Vector2(120, 30), w.groundDark, 1f);
                 A2.Label(Loc.T("x_shooting_star"), new Vector2(-180, -40), 26, UI.Yellow, 300);
@@ -335,6 +361,7 @@ namespace AstroScout
                     yield return A2.Wait(0.18f);
                 }
                 for (int i = 0; i < 6; i++) A2.Box(new Vector2(40 + i * 46, -280 + (i % 2) * 14), new Vector2(18, 30), Gfx.A(Color.black, 0.5f), 1f);
+                A2.Step(2);
                 A2.Label(Loc.T("x_prints_last_millions_of_ye"), new Vector2(0, -330), 28, Color.white, 680);
                 yield return A2.Wait(2.6f);
             }
@@ -358,12 +385,15 @@ namespace AstroScout
                     ox[i] = A2.Circle(new Vector2(120 + i * 46, 260), 34, UI.Cyan);
                     A2.Label("O", Vector2.zero, 20, UI.Ink, 60, TextAnchor.MiddleCenter, ox[i].transform);
                 }
+                A2.Step(0);
                 A2.Label(Loc.T("x_iron"), new Vector2(-170, 220), 26, UI.Muted, 200);
                 A2.Label(Loc.T("x_oxygen"), new Vector2(210, 310), 26, UI.Muted, 200);
                 yield return A2.Wait(0.8f);
+                A2.Step(1);
                 for (int i = 0; i < 5; i++) Go(A2.Move(ox[i].transform, fe[i].rectTransform.anchoredPosition + new Vector2(18, 18), 0.9f, Ease.InOut));
                 yield return A2.Wait(1.0f);
                 yield return A2.Tween(0.6f, k => { foreach (var f in fe) f.color = Color.Lerp(Gfx.Hex("#9aa3b0"), Gfx.Hex("#b5532e"), k); }, Ease.Linear);
+                A2.Step(2);
                 A2.Label(Loc.T("x_rust"), new Vector2(160, 160), 48, UI.Orange, 300);
                 var planet = A2.Circle(new Vector2(0, -160), 260, Gfx.Hex("#9aa3b0"));
                 A2.Glow(new Vector2(0, -160), 340, Gfx.A(UI.Orange, 0.2f)).transform.SetSiblingIndex(planet.transform.GetSiblingIndex());
@@ -381,11 +411,13 @@ namespace AstroScout
                 A2.Clear();
                 A2.Circle(new Vector2(40, -20), 560, Gfx.Hex("#7a4630"));
                 A2.Circle(new Vector2(40, -20), 500, Gfx.Hex("#a85e3a"));
+                A2.Step(0);
                 var river = A2.Line(new Vector2(-360, 220), new Vector2(-360, 220), 26, UI.Cyan);
                 yield return A2.Tween(1.0f, k => A2.SetLine(river, new Vector2(-360, 220), Vector2.Lerp(new Vector2(-360, 220), new Vector2(-170, 120), k)), Ease.Out);
                 var lake = A2.Circle(new Vector2(40, -20), 10, Gfx.A(UI.Cyan, 0.85f));
                 yield return A2.Tween(1.4f, k => lake.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(10f, 470f, k), Ease.Out);
                 A2.Label(Loc.T("x_lake_35_km_wide"), new Vector2(40, -20), 34, Color.white, 420);
+                A2.Step(1);
                 var fan = A2.Group(new Vector2(-150, 100));
                 for (int i = 0; i < 5; i++)
                 {
@@ -398,6 +430,7 @@ namespace AstroScout
                 yield return A2.Wait(1.0f);
                 A2.Label(Loc.T("x_billions_of_years_later"), new Vector2(0, 300), 30, UI.Muted, 600);
                 yield return A2.Tween(1.6f, k => { A2.Alpha(lake, 0.85f * (1f - k)); A2.Alpha(river, 1f - k); }, Ease.InOut);
+                A2.Step(2);
                 A2.Label(Loc.T("x_the_layers_remain_like_a_h"), new Vector2(0, -320), 28, Color.white, 680);
                 yield return A2.Wait(2.6f);
             }
@@ -418,12 +451,15 @@ namespace AstroScout
                 float total = 0f;
                 for (int n = 0; n < 6; n++)
                 {
+                    if (n == 0) A2.Step(0);
                     var mol = A2.Group(new Vector2(-360, 40 + Random.Range(-60f, 60f)));
                     A2.Circle(Vector2.zero, 34, Gfx.Hex("#3a3f4a"), mol);
                     A2.Circle(new Vector2(-30, 0), 28, UI.Red, mol); A2.Circle(new Vector2(30, 0), 28, UI.Red, mol);
                     yield return A2.Move(mol, new Vector2(-60, 40), 0.6f, Ease.InOut);
                     Object.Destroy(mol.gameObject);
+                    if (n == 0) A2.Step(1);
                     var o2 = A2.Group(new Vector2(60, 40));
+                    if (n == 2) A2.Step(2);
                     A2.Circle(new Vector2(-14, 0), 30, UI.Cyan, o2); A2.Circle(new Vector2(14, 0), 30, UI.Cyan, o2);
                     Go(A2.Move(o2, new Vector2(330, 40 + Random.Range(-80f, 80f)), 0.8f, Ease.Out));
                     total += 122f / 6f;
@@ -450,12 +486,15 @@ namespace AstroScout
                 for (int i = 0; i < 60; i++) A2.Circle(new Vector2(-210 + r.R(-105, 105), 200 + r.R(-55, 55)), 10, Gfx.A(UI.Cyan, 0.8f));
                 A2.Circle(new Vector2(200, 200), 10, Gfx.A(UI.Cyan, 0.8f));
                 A2.Label(Loc.T("x_100_times_thinner"), new Vector2(200, 110), 24, UI.Yellow, 300);
+                A2.Step(0);
+                yield return A2.Wait(0.6f);
                 var heli = A2.Group(new Vector2(-280, -225));
                 A2.Box(Vector2.zero, new Vector2(46, 40), Gfx.Hex("#e8b94a"), 0.4f, heli);
                 A2.Rect(new Vector2(0, 40), new Vector2(6, 40), UI.Muted, heli);
                 var ra = A2.Box(new Vector2(0, 48), new Vector2(180, 8), Color.white, 0.2f, heli);
                 var rb = A2.Box(new Vector2(0, 62), new Vector2(180, 8), Color.white, 0.2f, heli);
                 A2.Line(new Vector2(-14, -18), new Vector2(-34, -40), 4, UI.Muted, heli); A2.Line(new Vector2(14, -18), new Vector2(34, -40), 4, UI.Muted, heli);
+                A2.Step(1);
                 var count = A2.Label(Loc.F("x_flight", 0), new Vector2(0, 30), 46, Color.white, 600);
                 var hr = (RectTransform)heli;
                 for (int f = 1; f <= 6; f++)
@@ -470,6 +509,7 @@ namespace AstroScout
                     int shown = f == 6 ? 72 : f * 12;
                     count.text = Loc.F("x_flight", shown);
                 }
+                A2.Step(2);
                 A2.Label(Loc.T("x_17_km_24_m_high_128_min"), new Vector2(0, -40), 28, UI.Yellow, 700);
                 yield return A2.Wait(2.6f);
             }
@@ -485,7 +525,9 @@ namespace AstroScout
                 var shell = A2.Circle(c, 10, Gfx.Hex("#eef2f6"));
                 var ocean = A2.Circle(c, 10, Gfx.Hex("#2a6fd0"));
                 var core = A2.Circle(c, 10, Gfx.Hex("#7a5a44"));
+                A2.Step(0);
                 yield return A2.Tween(0.8f, k => shell.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(10, 520, k), Ease.Out);
+                A2.Step(1);
                 yield return A2.Tween(0.8f, k => ocean.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(10, 470, k), Ease.Out);
                 yield return A2.Tween(0.8f, k => core.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(10, 330, k), Ease.Out);
                 A2.Line(c + new Vector2(0, 252), new Vector2(200, 270), 3, Color.white);
@@ -495,6 +537,7 @@ namespace AstroScout
                 A2.Line(c + new Vector2(80, 0), new Vector2(200, 40), 3, UI.Muted);
                 A2.Label(Loc.T("x_rock"), new Vector2(270, 40), 28, UI.Muted, 260, TextAnchor.MiddleLeft);
                 yield return A2.Wait(1.0f);
+                A2.Step(2);
                 var e = A2.Icon("drop", new Vector2(160, -200), 70, EarthBlue);
                 A2.Label(Loc.T("x_earth_s_oceans"), new Vector2(160, -260), 22, UI.Muted, 220);
                 var eu = A2.Icon("drop", new Vector2(300, -200), 10, UI.Cyan);
@@ -513,6 +556,7 @@ namespace AstroScout
                 A2.Rect(new Vector2(0, 40), new Vector2(720, 380), Gfx.Hex("#eae6dc"));
                 A2.Rect(new Vector2(0, -250), new Vector2(720, 200), Gfx.Hex("#2a6fd0"));
                 A2.Label(Loc.T("x_ocean"), new Vector2(0, -300), 28, Color.white, 300);
+                A2.Step(0);
                 var lines = new Image[3];
                 Vector2[] a = { new Vector2(-340, 120), new Vector2(-200, 230), new Vector2(60, 230) };
                 Vector2[] b = { new Vector2(340, -20), new Vector2(140, -140), new Vector2(-40, -140) };
@@ -523,9 +567,11 @@ namespace AstroScout
                     yield return A2.Tween(0.6f, k => A2.SetLine(lines[ii], a[ii], Vector2.Lerp(a[ii], b[ii], k)), Ease.Out);
                 }
                 yield return A2.Tween(1.0f, k => { foreach (var l in lines) l.rectTransform.sizeDelta = new Vector2(l.rectTransform.sizeDelta.x, Mathf.Lerp(6f, 22f, k)); }, Ease.InOut);
+                A2.Step(1);
                 var up = A2.Glow(new Vector2(-40, -140), 80, UI.Cyan);
                 yield return A2.Move(up.transform, new Vector2(0, 40), 1.2f, Ease.InOut);
                 yield return A2.Tween(0.6f, k => { foreach (var l in lines) l.color = Color.Lerp(Gfx.Hex("#6a3a24"), Gfx.Hex("#9a5a38"), k); }, Ease.Linear);
+                A2.Step(2);
                 A2.Label(Loc.T("x_1_2_km_wide"), new Vector2(-180, 300), 30, Color.white, 320);
                 A2.Label(Loc.T("x_40_90_million_years_old"), new Vector2(180, 300), 30, UI.Yellow, 340);
                 yield return A2.Wait(2.6f);
@@ -549,15 +595,19 @@ namespace AstroScout
                 for (int n = 0; n < 7; n++)
                 {
                     var p = A2.Glow(new Vector2(-180, 160), 40, UI.Purple);
+                    if (n == 0) A2.Step(0);
+                    Go(A2.Trail(p, 0.45f));
                     var target = new Vector2(Random.Range(-60f, 320f), -160f);
                     yield return A2.Move(p.transform, target, 0.45f, Ease.In);
                     Object.Destroy(p.gameObject);
                     var o2 = A2.Group(target);
+                    if (n == 0) A2.Step(1);
                     A2.Circle(new Vector2(-12, 0), 26, UI.Cyan, o2); A2.Circle(new Vector2(12, 0), 26, UI.Cyan, o2);
                     Go(A2.Move(o2, target + new Vector2(Random.Range(-40f, 40f), 160f), 1.2f, Ease.Out));
                     tons += 1000f / 7f; count.text = Mathf.RoundToInt(tons) + " t";
                 }
                 count.text = "≈1000 t";
+                A2.Step(2);
                 A2.Label(Loc.T("x_breath_for_1_million_peopl"), new Vector2(160, 120), 26, UI.Yellow, 520);
                 yield return A2.Wait(2.6f);
             }
@@ -574,6 +624,7 @@ namespace AstroScout
                 A2.Label(Loc.T("x_jupiter_from_europa"), new Vector2(90, 300), 24, UI.Muted, 300);
                 var jup = A2.Circle(new Vector2(90, 120), 14, Gfx.Hex("#d9b48a"));
                 yield return A2.Tween(1.0f, k => jup.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(14f, 300f, k), Ease.Out);
+                A2.Step(0);
                 A2.Label("× 24", new Vector2(300, 140), 52, UI.Yellow, 200);
                 yield return A2.Wait(0.8f);
                 var vault = A2.Box(new Vector2(-170, -180), new Vector2(200, 160), Gfx.Hex("#aab4c2"), 0.3f);
@@ -581,13 +632,16 @@ namespace AstroScout
                 A2.Rect(new Vector2(-170, -180), new Vector2(90, 50), UI.Green);
                 A2.Label(Loc.T("x_1_cm_aluminum"), new Vector2(-170, -290), 24, UI.Muted, 300);
                 A2.Label(Loc.T("x_magnetic_field_nearth_20_0"), new Vector2(170, -180), 32, Color.white, 360);
+                A2.Step(1);
                 for (int n = 0; n < 8; n++)
                 {
                     var p = A2.Glow(new Vector2(Random.Range(-320f, -20f), 320f), 34, UI.Red);
+                    Go(A2.Trail(p, 0.35f));
                     Vector2 hit = new Vector2(Random.Range(-250f, -90f), -100f);
                     yield return A2.Move(p.transform, hit, 0.35f, Ease.In);
                     Go(A2.Move(p.transform, hit + new Vector2(Random.Range(-160f, 160f), 140f), 0.4f, Ease.Out));
                     Go(A2.Fade(p, 0f, 0.4f));
+                    if (n == 3) A2.Step(2);
                 }
                 yield return A2.Wait(2f);
             }
@@ -609,10 +663,14 @@ namespace AstroScout
                 A2.Box(new Vector2(-30, -100), new Vector2(200, 170), Gfx.Hex("#3a2412"), 1f, kr);
                 A2.Box(new Vector2(50, -20), new Vector2(120, 120), Gfx.Hex("#3a2412"), 1f, kr);
                 cas.localScale = Vector3.zero; kr.localScale = Vector3.zero;
+                A2.Step(0);
                 yield return A2.Scale(cas, 1f, 0.7f, Ease.Back);
                 A2.Label(Loc.T("x_371_000_km"), new Vector2(-190, -230), 30, UI.Cyan, 320);
+                yield return A2.WaitTap(new Vector2(170, 30));
+                A2.Step(1);
                 yield return A2.Scale(kr, 1f, 0.7f, Ease.Back);
                 A2.Label(Loc.T("x_400_000_km"), new Vector2(170, -230), 30, UI.Orange, 340);
+                A2.Step(2);
                 A2.Label(Loc.T("x_not_water_liquid_methane_a"), new Vector2(0, -310), 28, UI.Yellow, 700);
                 yield return A2.Wait(3f);
             }
@@ -633,8 +691,11 @@ namespace AstroScout
                 // speeds sit under the titles so the falling drops never cover them
                 var s1 = A2.Label("9 m/s", new Vector2(-190, 250), 34, UI.Cyan, 300);
                 var s2 = A2.Label("1.6 m/s", new Vector2(190, 250), 34, UI.Orange, 300);
+                A2.Step(0); Go(A2.Trail(d1, 0.55f, 0.04f));
                 Go(A2.Move(d1.transform, new Vector2(-190, -270), 0.55f, Ease.In));
+                A2.Step(1); Go(A2.Trail(d2, 3.1f, 0.1f));
                 yield return A2.Move(d2.transform, new Vector2(190, -270), 3.1f, Ease.Linear);
+                A2.Step(2);
                 A2.Label(Loc.T("x_6_times_slower"), new Vector2(0, 30), 52, UI.Yellow, 600);
                 yield return A2.Wait(2.2f);
             }
@@ -653,7 +714,9 @@ namespace AstroScout
                 A2.Circle(t, 220, Gfx.Hex("#c47a2c"));
                 A2.Label(Loc.T("x_titan"), t + new Vector2(0, -190), 26, w.accent, 200);
                 yield return A2.Tween(1.0f, k => atm.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(230f, 420f, k), Ease.Out);
+                A2.Step(0);
                 A2.Label(Loc.T("x_air_10_times_higher"), t + new Vector2(0, 230), 26, UI.Yellow, 360);
+                A2.Step(1);
                 var n2 = Img(new Vector2(-220, -200), 170, UI.Cyan, 0.95f);
                 var ch4 = Img(new Vector2(-220, -200), 170, UI.Orange, 0.05f);
                 ch4.fillClockwise = false;
@@ -662,6 +725,7 @@ namespace AstroScout
                 for (int i = 0; i < 12; i++)
                 {
                     var p = A2.Glow(t + new Vector2(Random.Range(-180f, 180f), Random.Range(-60f, 200f)), 30, Gfx.A(UI.Orange, 0.9f));
+                    if (i == 0) A2.Step(2);
                     Go(A2.Move(p.transform, ((RectTransform)p.transform).anchoredPosition + new Vector2(Random.Range(-40f, 40f), -60f), 2f, Ease.Linear));
                     yield return A2.Wait(0.12f);
                 }
@@ -682,7 +746,9 @@ namespace AstroScout
                 A2.Box(new Vector2(0, 80), new Vector2(200, 70), new Color(1, 1, 1, 0.85f), 1f, probe);
                 A2.Line(new Vector2(-90, 50), new Vector2(-30, 0), 3, Color.white, probe); A2.Line(new Vector2(90, 50), new Vector2(30, 0), 3, Color.white, probe);
                 A2.Box(new Vector2(0, -10), new Vector2(110, 40), Gfx.Hex("#e8b94a"), 0.8f, probe);
+                A2.Step(0);
                 yield return A2.Move(probe, new Vector2(0, -130), 2.4f, Ease.Out);
+                A2.Step(1); Sfx.Land(0.6f);
                 A2.Label(Loc.T("x_14_january_2005"), new Vector2(0, 220), 40, Color.white, 600);
                 var r = new Rand(13);
                 for (int i = 0; i < 9; i++)
@@ -691,6 +757,7 @@ namespace AstroScout
                     pb.transform.localScale = Vector3.zero; Go(A2.Scale(pb.transform, 1f, 0.3f, Ease.Back));
                     yield return A2.Wait(0.12f);
                 }
+                A2.Step(2);
                 A2.Label(Loc.T("x_ice_pebbles_smoothed_by_li"), new Vector2(0, 150), 28, UI.Yellow, 700);
                 A2.Label(Loc.T("x_first_landing_in_the_outer"), new Vector2(0, 90), 26, UI.Muted, 700);
                 yield return A2.Wait(2.8f);

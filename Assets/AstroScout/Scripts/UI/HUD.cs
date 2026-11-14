@@ -24,6 +24,16 @@ namespace AstroScout
         RectTransform banner; Text bannerText; Image bannerImg;
         RectTransform flare; Text flareText, flareTag; Image flareTagImg; bool flareDirty = true, saidFlare;
         public Image fade;
+        // score pill, discovery pop, points floaters, bonus goals
+        Text scoreText; Image scoreImg; float scoreShown; int scoreInt = -1; float scoreBump;
+        RectTransform pop; Text popText; Image comboImg; Text comboText; float popT = 99f;
+        readonly List<Text> floaters = new List<Text>(); readonly List<float> floatT = new List<float>(); int floatNext;
+        RectTransform goalsCard; readonly Image[] goalIcons = new Image[3]; readonly Text[] goalTexts = new Text[3];
+        Image scanZone; Text scanNow;
+        float pingT, pingPulse;
+        // shelter: side panel while inside, tags over the base and the cave outside
+        RectTransform shelter; Image shHead; Text shTitle, shFact; readonly Text[] shRows = new Text[4]; float shelterK; string shKey;
+        Image baseTag, caveTag; Text baseTagT, caveTagT;
         Rect safe;
         WorldScene world;
         // last values shown, so text is only rebuilt when it changes (no per-frame garbage)
@@ -71,6 +81,56 @@ namespace AstroScout
             }
             UI.Btn(root, "Pause", null, BtnStyle.Secondary, new Vector2(1, 1), new Vector2(-M - 236 - Theme.S2 - 46, -M - 46), new Vector2(92, 92), onPause, "pause");
 
+            // ---- score pill under the Found card, bonus goals under it
+            scoreImg = UI.Surface(root, "Score", PanelStyle.Card, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-M, -M - 96 - 12), new Vector2(236, 60), null, 30f);
+            UI.Icon(scoreImg.transform, "star", Theme.Primary, new Vector2(0, 0.5f), new Vector2(34, 0), 34);
+            scoreText = UI.Txt(scoreImg.transform, "Value", "0", 34, Theme.Primary, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-84, 0), new Vector2(150, 50), UI.Black);
+            var gc = UI.Surface(root, "Goals", PanelStyle.Card, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-M, -M - 96 - 12 - 60 - 12), new Vector2(400, 168), null, Theme.RadiusSm);
+            goalsCard = (RectTransform)gc.transform;
+            UI.Txt(goalsCard, "Title", Loc.T("goals").ToUpperInvariant(), 18, Theme.TextDim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(200, -20), new Vector2(360, 26), UI.Black);
+            for (int i = 0; i < 3; i++)
+            {
+                float y = -56 - i * 40;
+                goalIcons[i] = UI.Icon(goalsCard, "dot", Theme.TextOff, new Vector2(0, 1), new Vector2(34, y), 26);
+                goalTexts[i] = UI.Txt(goalsCard, "Goal", "", 21, Theme.TextDim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(56 + 166, y), new Vector2(332, 36), UI.Bold);
+                goalTexts[i].resizeTextForBestFit = true; goalTexts[i].resizeTextMinSize = 15; goalTexts[i].resizeTextMaxSize = 21;
+                goalTexts[i].gameObject.AddComponent<PopIn>().from = 1.25f;
+            }
+
+            // ---- discovery pop (centre) and the points floaters (under the score pill)
+            pop = UI.Box(root, "Discovery pop", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1000, 220));
+            popText = UI.Txt(pop, "Text", "", 92, Theme.Primary, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(1000, 120), UI.Black);
+            UI.Chunk(popText, 7f, 0f, 9f);
+            comboImg = UI.Pill(pop, "Combo", "", Theme.Danger, Theme.Ink, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -62), 58, 0, out comboText, 32);
+            pop.gameObject.AddComponent<PopIn>().from = 0.2f;
+            pop.gameObject.SetActive(false);
+            for (int i = 0; i < 4; i++)
+            {
+                var ft = UI.Txt(root, "Points", "", 30, Theme.Primary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(-M - 300, -200), new Vector2(600, 44), UI.Black);
+                ft.horizontalOverflow = HorizontalWrapMode.Overflow;
+                ft.rectTransform.pivot = new Vector2(1f, 0.5f);   // grows to the left when it pops, never off screen
+                UI.Shade(ft, 0.6f, 3f);
+                ft.gameObject.SetActive(false);
+                floaters.Add(ft); floatT.Add(99f);
+            }
+
+            // ---- shelter panel (left, under the meters) and the tags over the base / cave
+            var sh = UI.Surface(root, "Shelter", PanelStyle.Card, new Vector2(0, 1), new Vector2(0, 1), new Vector2(M, -238), new Vector2(520, 360), null, Theme.RadiusSm);
+            shelter = (RectTransform)sh.transform;
+            shHead = UI.Pill(shelter, "Head", "", Theme.Good, Theme.Ink, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(20, -36), 46, 0, out shTitle, 24);
+            for (int i = 0; i < shRows.Length; i++)
+            {
+                shRows[i] = UI.Txt(shelter, "Row", "", 25, Theme.Text, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(260, -88 - i * 38), new Vector2(480, 36), UI.Bold);
+                shRows[i].resizeTextForBestFit = true; shRows[i].resizeTextMinSize = 16; shRows[i].resizeTextMaxSize = 25;
+            }
+            var fb = UI.Surface(shelter, "Fact", PanelStyle.Paper, new Vector2(0, 0), new Vector2(0, 0), new Vector2(16, 16), new Vector2(488, 108), null, Theme.RadiusSm);
+            shFact = UI.TxtOn(UI.Fill(fb.transform, "T", 16, 8, 16, 8), "", 20, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
+            shFact.resizeTextForBestFit = true; shFact.resizeTextMinSize = 14; shFact.resizeTextMaxSize = 20;
+            shelter.gameObject.SetActive(false);
+            baseTag = UI.Pill(root, "Base tag", "", Theme.Panel, Theme.Text, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, 42, 0, out baseTagT, 20);
+            caveTag = UI.Pill(root, "Cave tag", "", Theme.Panel, Theme.Text, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, 42, 0, out caveTagT, 20);
+            baseTag.gameObject.SetActive(false); caveTag.gameObject.SetActive(false);
+
             // ---- alert slot under the compass: storm banner, then the real NASA flare strip
             bannerImg = UI.Surface(root, "Banner", PanelStyle.Card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(AlertW, 68), Theme.Danger);
             banner = (RectTransform)bannerImg.transform;
@@ -91,6 +151,14 @@ namespace AstroScout
             scanRing = UI.Img(root, "Scan ring", UI.RingSprite, Theme.Brand, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(170, 170));
             scanRing.type = Image.Type.Filled; scanRing.fillMethod = Image.FillMethod.Radial360; scanRing.fillOrigin = 2; scanRing.fillAmount = 0f;
             UI.Chunk(scanRing, Theme.OutlineSm, 0f, 0f);
+            // timing scan: press again while the ring is inside the green zone
+            scanZone = UI.Img(scanRing.transform, "Zone", UI.RingSprite, Gfx.A(Theme.Good, 0.55f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(210, 210));
+            scanZone.type = Image.Type.Filled; scanZone.fillMethod = Image.FillMethod.Radial360; scanZone.fillOrigin = 2;
+            scanZone.fillAmount = Mission.PerfectB - Mission.PerfectA;
+            scanZone.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mission.PerfectA * 360f);
+            scanZone.transform.SetAsFirstSibling();
+            scanNow = UI.Txt(scanRing.transform, "Now", Loc.T("perfect_now"), 40, Theme.Good, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200, 60), UI.Black);
+            UI.Shade(scanNow, 0.6f, 3f);
             scanRing.gameObject.SetActive(false);
 
             // ---- bottom-centre: Bip's dialogue (a paper card, Bip's face sits on its left edge)
@@ -209,6 +277,19 @@ namespace AstroScout
             for (int i = 0; i < shown.Length; i++) shown[i] = -1;
             shownFound = -1; shownDist = -1; shownNear = null; shownScan = null; shownMode = -1;
             tut = Save.TutorialSeen ? 4 : 0; tutMove = 0f; saidReturn = false;
+            scoreShown = 0f; scoreInt = -1; popT = 99f; pop.gameObject.SetActive(false);
+            for (int i = 0; i < floaters.Count; i++) { floaters[i].gameObject.SetActive(false); floatT[i] = 99f; }
+            for (int i = 0; i < 3; i++)
+            {
+                bool has = w.def.goals != null && i < w.def.goals.Length;
+                goalIcons[i].gameObject.SetActive(has); goalTexts[i].gameObject.SetActive(has);
+                if (!has) continue;
+                goalTexts[i].text = Loc.T("goal_" + w.def.goals[i]); goalTexts[i].color = Theme.TextDim;
+                goalIcons[i].sprite = Icons.Get("dot"); goalIcons[i].color = Theme.TextOff;
+            }
+            goalsCard.gameObject.SetActive(w.def.goals != null);
+            shelterK = 0f; shKey = null; shelter.gameObject.SetActive(false);
+            caveTagT.text = Loc.T("shelter_cave"); UI.FitPill(caveTag, caveTagT);
             Relabel();
         }
 
@@ -227,6 +308,34 @@ namespace AstroScout
             // urgent lines jump the queue and cut the current one short; the rest still get said
             if (urgent) { queue.Insert(0, text); bubbleUntil = 0; }
             else queue.Add(text);
+        }
+
+        // "DISCOVERY 3/6" in the middle of the screen, with the combo chip when finds come quickly
+        public void FoundPop(int found, int total, int combo)
+        {
+            popText.text = Loc.F("discovery_pop", found, total);
+            comboImg.gameObject.SetActive(combo > 1);
+            if (combo > 1) { comboText.text = Loc.F("combo_chip", combo); UI.FitPill(comboImg, comboText); }
+            pop.gameObject.SetActive(false); pop.gameObject.SetActive(true);   // restarts PopIn
+            popT = 0f;
+            for (int i = 0; i < dots.Count; i++) if (i < found) dots[i].transform.localScale = Vector3.one * 1.6f;
+        }
+
+        // "+150  Perfect scan" rising under the score pill
+        public void Points(int pts, string label)
+        {
+            int i = floatNext; floatNext = (floatNext + 1) % floaters.Count;
+            floaters[i].text = "+" + pts + "  " + label;
+            floaters[i].gameObject.SetActive(true); floatT[i] = 0f;
+            scoreBump = 1f;
+        }
+
+        public void GoalTick(int i)
+        {
+            if (i < 0 || i >= 3) return;
+            goalIcons[i].sprite = Icons.Get("check"); goalIcons[i].color = Theme.Good;
+            goalTexts[i].color = Theme.Good;
+            goalTexts[i].gameObject.SetActive(false); goalTexts[i].gameObject.SetActive(true);   // pop
         }
 
         public void SetBanner(string text, Color c)
@@ -300,6 +409,20 @@ namespace AstroScout
                 for (int i = 0; i < dots.Count; i++) dots[i].color = i < found ? Theme.Primary : Theme.PanelLo;
             }
 
+            Juice(m, dt);
+            Shelter(m, a);
+
+            // hot/cold radar: pings faster as you get close to the next site
+            pingPulse = Mathf.MoveTowards(pingPulse, 0f, dt * 4f);
+            if (!homeMode && near != null && dist < 60 && m.candidate == null && !m.locked && !m.over)
+            {
+                pingT -= dt;
+                if (pingT <= 0f) { pingT = Mathf.Lerp(0.3f, 1.6f, dist / 60f); pingPulse = 1f; Sfx.Ping(Mathf.Lerp(0.45f, 0.15f, dist / 60f)); }
+            }
+            else pingT = 0.4f;
+            int ni = world.pois.IndexOf(near);
+            if (ni >= 0 && markers[ni] != null && !homeMode) markers[ni].transform.localScale = Vector3.one * (1.35f + pingPulse * 0.6f);
+
             // scanning UI
             bool touch = GameInput.TouchMode;
             touchGroup.gameObject.SetActive(touch && (!m.locked || m.scanning));   // stick stays usable to cancel a scan
@@ -307,7 +430,7 @@ namespace AstroScout
             // full strength while learning, quieter once the tutorial is done
             keysGroup.alpha = Mathf.MoveTowards(keysGroup.alpha, tut < 4 ? 1f : 0.7f, dt);
             bool canScan = m.candidate != null && !m.scanning;
-            scanBtnGo.SetActive(canScan && touch);
+            scanBtnGo.SetActive((canScan || m.scanning) && touch);
             scanPrompt.gameObject.SetActive(canScan && !touch);
             if (canScan && (m.candidate != shownScan || GameInput.UsingPad != shownPad))
             {
@@ -319,6 +442,13 @@ namespace AstroScout
             if (!canScan) shownScan = null;
             scanRing.gameObject.SetActive(m.scanning);
             scanRing.fillAmount = m.scanProgress;
+            if (m.scanning)
+            {
+                bool zone = m.PerfectZone;
+                scanNow.gameObject.SetActive(zone);
+                scanZone.color = Gfx.A(Theme.Good, zone ? 0.95f : 0.45f);
+                scanRing.color = zone ? Theme.Good : Theme.Brand;
+            }
 
             vestBtn.gameObject.SetActive(m.atVest && !m.locked);
             if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : Loc.T("key_e")));
@@ -406,6 +536,106 @@ namespace AstroScout
             float x = Mathf.Clamp(delta / 100f, -1f, 1f) * 330f;
             r.anchoredPosition = new Vector2(x, 0);
             var c = img.color; c.a = Mathf.Abs(delta) > 100f ? 0.45f : 1f; img.color = c;
+        }
+
+        void Juice(Mission m, float dt)
+        {
+            // score counts up toward the real value
+            scoreShown = Mathf.MoveTowards(scoreShown, m.score, Mathf.Max(60f, (m.score - scoreShown) * 4f) * dt);
+            int si = Mathf.RoundToInt(scoreShown);
+            if (si != scoreInt) { scoreInt = si; scoreText.text = si.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
+            scoreBump = Mathf.MoveTowards(scoreBump, 0f, dt * 3f);
+            scoreImg.transform.localScale = Vector3.one * (1f + scoreBump * 0.15f);
+            // discovery pop: hold, then rise and fade
+            if (popT < 99f)
+            {
+                popT += dt;
+                float k = Mathf.Clamp01((popT - 1.0f) / 0.5f);
+                pop.anchoredPosition = new Vector2(0, 170 + k * 60f);
+                popText.color = Gfx.A(Theme.Primary, 1f - k);
+                comboImg.color = Gfx.A(Theme.Danger, 1f - k); comboText.color = Gfx.A(Theme.Ink, 1f - k);
+                if (popT > 1.5f) { popT = 99f; pop.gameObject.SetActive(false); }
+            }
+            for (int i = 0; i < dots.Count; i++) dots[i].transform.localScale = Vector3.one * Mathf.MoveTowards(dots[i].transform.localScale.x, 1f, dt * 2f);
+            for (int i = 0; i < floaters.Count; i++)
+            {
+                if (floatT[i] >= 99f) continue;
+                floatT[i] += dt;
+                float k = floatT[i] / 1.6f;
+                // each floater has its own lane, so two awards at once don't overlap
+                floaters[i].rectTransform.anchoredPosition = new Vector2(-M - 8, -M - 96 - 12 - 60 - 12 - 190 - i * 44f - k * 40f);
+                floaters[i].color = Gfx.A(Theme.Primary, Mathf.Clamp01(2f - k * 2f));
+                floaters[i].transform.localScale = Vector3.one * (1f + Mathf.Max(0f, 0.3f - floatT[i]) * 1.5f);
+                if (k >= 1f) { floatT[i] = 99f; floaters[i].gameObject.SetActive(false); }
+            }
+        }
+
+        static string Clock(float s) { int t = Mathf.Max(0, Mathf.CeilToInt(s)); return (t / 60) + ":" + (t % 60).ToString("00"); }
+
+        // Shelter panel: what the base / cave is doing for you right now, with one real fact.
+        void Shelter(Mission m, Astronaut a)
+        {
+            bool cave = !m.inBase && m.sheltered;
+            bool on = (m.inBase || m.sheltered) && !m.locked;
+            shelterK = Mathf.MoveTowards(shelterK, on ? 1f : 0f, Time.unscaledDeltaTime * 5f);
+            shelter.gameObject.SetActive(shelterK > 0.001f);
+            if (shelterK > 0.001f)
+            {
+                float e = A2.E(shelterK, Ease.Out);
+                shelter.anchoredPosition = new Vector2(Mathf.Lerp(-560f, M, e), -238f);
+                bool storm = m.stormActive;
+                float eta = m.HazardEta;
+                string key = (cave ? "c" : "b") + (storm ? "s" : "") + Mathf.RoundToInt(m.O2Refill) + "|" + Mathf.RoundToInt(m.PowRefill) + "|" + (eta >= 0f ? Mathf.CeilToInt(eta) : -1) + "|" + Mathf.RoundToInt(m.doseSaved * 10f);
+                if (key != shKey)
+                {
+                    shKey = key;
+                    shTitle.text = (cave ? Loc.T("shelter_cave") : Loc.T("shelter_base")) + "  ·  " + Loc.T("storm_safe");
+                    shHead.color = storm ? Theme.Warn : Theme.Good;
+                    UI.FitPill(shHead, shTitle);
+                    if (cave) { shRows[0].text = Loc.T("sh_cave"); }
+                    else
+                    {
+                        shRows[0].text = m.O2Refill > 0f ? Loc.F("sh_o2", Mathf.RoundToInt(m.O2Refill)) : Loc.T("sh_o2_full");
+                        shRows[1].text = m.PowRefill > 0f ? Loc.F("sh_pow", Mathf.RoundToInt(m.PowRefill)) : Loc.T("sh_pow_full");
+                    }
+                    shRows[0].color = cave ? Theme.TextDim : Theme.Brand; shRows[1].color = Theme.Primary;
+                    shRows[2].text = Loc.T("sh_rad"); shRows[2].color = Theme.Good;
+                    if (storm) { shRows[3].text = Loc.F("sh_saved", Loc.Num(m.doseSaved, 1)); shRows[3].color = Theme.Warn; }
+                    else if (eta >= 0f) { shRows[3].text = Loc.F(world.def.hazard == Hazard.DustStorm ? "sh_eta_dust" : "sh_eta", Clock(eta)); shRows[3].color = m.hazardPhase == 1 ? Theme.Warn : Theme.Text; }
+                    else if (m.doseSaved > 0.05f) { shRows[3].text = Loc.F("sh_saved", Loc.Num(m.doseSaved, 1)); shRows[3].color = Theme.Text; }
+                    else { shRows[3].text = Loc.T("sh_calm"); shRows[3].color = Theme.TextDim; }
+                    shFact.text = cave && !string.IsNullOrEmpty(world.def.caveFact) ? world.def.caveFact : world.def.shelterFact;
+                    if (cave)   // no power row in the cave: move the rest up one
+                    {
+                        for (int r = 1; r < shRows.Length - 1; r++) { shRows[r].text = shRows[r + 1].text; shRows[r].color = shRows[r + 1].color; }
+                        shRows[shRows.Length - 1].text = "";
+                    }
+                }
+            }
+
+            // tags over the base and the cave: always within 70 m, orange when a storm is coming or on
+            bool alarm = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2;
+            Tag(baseTag, baseTagT, world.Ground(world.padCenter.x, world.padCenter.y) + Vector3.up * 3.2f, a, alarm, m.inBase, alarm ? Loc.T("shelter").ToUpperInvariant() : Loc.T("shelter_base"));
+            if (world.pit != null) Tag(caveTag, caveTagT, world.Ground(world.pit.c.x, world.pit.c.y) + Vector3.up * (world.pit.depth + 2f), a, alarm, cave, null);
+            else caveTag.gameObject.SetActive(false);
+        }
+
+        void Tag(Image tag, Text t, Vector3 wpos, Astronaut a, bool alarm, bool inside, string text)
+        {
+            var cam = Camera.main;
+            float d = Vector3.Distance(wpos, a.transform.position);
+            Vector3 sp = cam != null ? cam.WorldToScreenPoint(wpos) : Vector3.back;
+            bool show = !inside && sp.z > 0f && d < 70f && d > 6f;
+            tag.gameObject.SetActive(show);
+            if (!show) return;
+            if (text != null && t.text != text) { t.text = text; UI.FitPill(tag, t); }
+            Vector2 lp;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, sp, null, out lp);
+            tag.rectTransform.anchoredPosition = lp;
+            float pulse = alarm ? 1f + Mathf.PingPong(Time.unscaledTime * 2f, 1f) * 0.15f : 1f;
+            tag.transform.localScale = Vector3.one * pulse * Mathf.Lerp(1f, 0.75f, d / 70f);
+            tag.color = alarm ? Theme.Warn : Theme.Panel;
+            t.color = alarm ? Theme.Ink : Theme.Text;
         }
 
         void Bar(int i, Image chip, Image fill, Text val, float v, Color c, bool low)
