@@ -7,12 +7,6 @@ namespace AstroScout
     {
         const string P = "astroscout_";
 
-        public static string Lang
-        {
-            get { return PlayerPrefs.GetString(P + "lang", "az"); }
-            set { PlayerPrefs.SetString(P + "lang", value); PlayerPrefs.Save(); }
-        }
-
         public static int Suit
         {
             get { return PlayerPrefs.GetInt(P + "suit", 0); }
