@@ -10,7 +10,7 @@ namespace AstroScout
             Gfx.Hex("#ff8c42"), Gfx.Hex("#4cc9f0"), Gfx.Hex("#ff6b9a"), Gfx.Hex("#5ddc8a"), Gfx.Hex("#a78bfa"), Gfx.Hex("#ffd166")
         };
 
-        Transform body, legL, legR, armL, armR, head, pack, wingL, wingR, flameL, flameR, torso;
+        Transform body, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, head, pack, wingL, wingR, flameL, flameR, torso;
         Light lamp;
         Material accentMat, chestMat;
         public Transform Head { get { return head; } }
@@ -21,6 +21,7 @@ namespace AstroScout
         public float yaw, airTime, glideTime, gravity = 1.62f;
         public bool vest, lampOn, canJet = true, titanWings, dusty;
         float walkPhase, lastStepPhase, flapCooldown, landSquash;
+        float hSpeed, gaitAmp, runBlend, airBlend;   // animation blend weights (smoothed, so poses never snap)
         public float speed01;
         public int flaps;
 
@@ -28,7 +29,10 @@ namespace AstroScout
         public System.Action<float> OnLand;
         public System.Action<Vector3> OnStep;
 
-        const float WalkSpeed = 3.0f, RunSpeed = 5.2f, JumpSpeed = 3.2f;
+        const float WalkSpeed = 3.0f, RunSpeed = 7.0f, JumpSpeed = 3.2f;
+        // speed01 (O2 drain, camera follow) is measured against the old run speed, so the
+        // balance pass stays valid: walking costs the same, running is simply faster.
+        const float DrainRefSpeed = 5.2f;
 
         public void Build(int suit)
         {
@@ -40,14 +44,9 @@ namespace AstroScout
 
             body = Gfx.Obj("Body", transform, Vector3.zero).transform;
 
-            // legs (pivot at hip)
-            legL = Limb("Leg L", new Vector3(-0.12f, 0.66f, 0), 0.6f, 0.21f, white);
-            legR = Limb("Leg R", new Vector3(0.12f, 0.66f, 0), 0.6f, 0.21f, white);
-            foreach (var leg in new[] { legL, legR })
-            {
-                Gfx.Prim(PrimitiveType.Sphere, grey, leg, new Vector3(0, -0.6f, 0.05f), new Vector3(0.24f, 0.17f, 0.34f));
-                Gfx.Prim(PrimitiveType.Cylinder, accentMat, leg, new Vector3(0, -0.36f, 0), new Vector3(0.225f, 0.03f, 0.225f));
-            }
+            // legs: thigh pivots at the hip, shin pivots at the knee (so steps read as steps, not hops)
+            legL = Leg("Leg L", -0.12f, white, grey, out kneeL);
+            legR = Leg("Leg R", 0.12f, white, grey, out kneeR);
 
             torso = Gfx.Obj("Torso", body, new Vector3(0, 0.95f, 0)).transform;
             Gfx.Prim(PrimitiveType.Capsule, white, torso, Vector3.zero, new Vector3(0.5f, 0.33f, 0.38f));
@@ -75,14 +74,9 @@ namespace AstroScout
             Gfx.Prim(PrimitiveType.Cube, accentMat, wingR, new Vector3(1.45f, 0, 0), new Vector3(0.14f, 0.09f, 0.74f), true);
             wingL.localScale = wingR.localScale = new Vector3(0.001f, 1, 1);
 
-            // arms (pivot at shoulder)
-            armL = Limb("Arm L", new Vector3(-0.3f, 1.18f, 0), 0.5f, 0.16f, white);
-            armR = Limb("Arm R", new Vector3(0.3f, 1.18f, 0), 0.5f, 0.16f, white);
-            foreach (var arm in new[] { armL, armR })
-            {
-                Gfx.Prim(PrimitiveType.Sphere, accentMat, arm, new Vector3(0, -0.52f, 0), Vector3.one * 0.17f);
-                Gfx.Prim(PrimitiveType.Cylinder, accentMat, arm, new Vector3(0, -0.2f, 0), new Vector3(0.17f, 0.025f, 0.17f));
-            }
+            // arms: upper arm pivots at the shoulder, forearm at the elbow
+            armL = Arm("Arm L", -0.3f, white, grey, out elbowL);
+            armR = Arm("Arm R", 0.3f, white, grey, out elbowR);
 
             // helmet
             head = Gfx.Obj("Head", body, new Vector3(0, 1.3f, 0)).transform;
@@ -108,11 +102,28 @@ namespace AstroScout
             lampGo.transform.localRotation = Quaternion.Euler(12f, 0, 0);
         }
 
-        Transform Limb(string name, Vector3 pivot, float len, float thick, Material m)
+        Transform Leg(string name, float x, Material suit, Material grey, out Transform knee)
         {
-            var t = Gfx.Obj(name, body, pivot).transform;
-            Gfx.Prim(PrimitiveType.Capsule, m, t, new Vector3(0, -len * 0.5f, 0), new Vector3(thick, len * 0.5f, thick));
-            return t;
+            var hip = Gfx.Obj(name, body, new Vector3(x, 0.66f, 0)).transform;
+            Gfx.Prim(PrimitiveType.Capsule, suit, hip, new Vector3(0, -0.16f, 0), new Vector3(0.22f, 0.18f, 0.22f));
+            knee = Gfx.Obj(name + " Knee", hip, new Vector3(0, -0.32f, 0)).transform;
+            Gfx.Prim(PrimitiveType.Sphere, grey, knee, new Vector3(0, 0, 0.02f), Vector3.one * 0.2f, false);
+            Gfx.Prim(PrimitiveType.Capsule, suit, knee, new Vector3(0, -0.14f, 0), new Vector3(0.2f, 0.15f, 0.2f));
+            Gfx.Prim(PrimitiveType.Cylinder, accentMat, knee, new Vector3(0, -0.19f, 0), new Vector3(0.215f, 0.03f, 0.215f));
+            Gfx.Prim(PrimitiveType.Sphere, grey, knee, new Vector3(0, -0.28f, 0.05f), new Vector3(0.24f, 0.17f, 0.34f));
+            return hip;
+        }
+
+        Transform Arm(string name, float x, Material suit, Material grey, out Transform elbow)
+        {
+            var shoulder = Gfx.Obj(name, body, new Vector3(x, 1.18f, 0)).transform;
+            Gfx.Prim(PrimitiveType.Sphere, suit, shoulder, new Vector3(0, -0.02f, 0), Vector3.one * 0.19f, false);
+            Gfx.Prim(PrimitiveType.Capsule, suit, shoulder, new Vector3(0, -0.13f, 0), new Vector3(0.16f, 0.14f, 0.16f));
+            elbow = Gfx.Obj(name + " Elbow", shoulder, new Vector3(0, -0.26f, 0)).transform;
+            Gfx.Prim(PrimitiveType.Capsule, suit, elbow, new Vector3(0, -0.11f, 0), new Vector3(0.15f, 0.12f, 0.15f));
+            Gfx.Prim(PrimitiveType.Cylinder, accentMat, elbow, new Vector3(0, -0.17f, 0), new Vector3(0.165f, 0.025f, 0.165f));
+            Gfx.Prim(PrimitiveType.Sphere, accentMat, elbow, new Vector3(0, -0.26f, 0.01f), Vector3.one * 0.17f);
+            return shoulder;
         }
 
         public void SetSuit(int suit)
@@ -152,7 +163,7 @@ namespace AstroScout
             Vector3 target = wish * topSpeed;
             if (gliding && mag < 0.1f) target = transform.forward * 4.5f;
             float lowG = Mathf.Clamp01((gravity - 1.2f) / 3f);
-            float accel = grounded ? Mathf.Lerp(7f, 13f, lowG) : (gliding ? 4f : 2.6f);
+            float accel = grounded ? Mathf.Lerp(7f, 13f, lowG) * (run ? 1.35f : 1f) : (gliding ? 4f : 2.6f);
             hv = Vector3.MoveTowards(hv, target, accel * dt);
 
             // jumping / jetpack / glide
@@ -227,7 +238,8 @@ namespace AstroScout
                 yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, 540f * dt);
             }
             transform.rotation = Quaternion.Euler(0, yaw, 0);
-            speed01 = Mathf.Clamp01(face.magnitude / RunSpeed);
+            hSpeed = frozen ? 0f : face.magnitude;
+            speed01 = Mathf.Clamp01(hSpeed / DrainRefSpeed);
 
             Animate(dt, wasGliding);
         }
@@ -236,31 +248,45 @@ namespace AstroScout
         void Animate(float dt, bool wasGliding)
         {
             float t = Time.time;
-            float sp = speed01;
             bool lowG = gravity < 2.5f;
-            float bob = 0f, legA = 0f, legB = 0f, armA = 0f, armB = 0f, armOut = 8f, lean = 0f;
-            if (grounded)
+            bool moving = grounded && hSpeed > 0.25f;
+
+            // Blend weights move smoothly, so idle <-> walk <-> run <-> air never snap.
+            gaitAmp = Mathf.MoveTowards(gaitAmp, moving ? Mathf.Clamp01(hSpeed / WalkSpeed) : 0f, dt * 4f);
+            runBlend = Mathf.MoveTowards(runBlend, Mathf.InverseLerp(WalkSpeed, RunSpeed, hSpeed), dt * 3f);
+            airBlend = Mathf.MoveTowards(airBlend, grounded ? 0f : 1f, dt * (grounded ? 9f : 5f));
+
+            // ---- ground pose: alternating legs on every world
+            float gBob = 0f, gLegA = 0f, gLegB = 0f, gKneeA = 4f, gKneeB = 4f, gArmA = 0f, gArmB = 0f, gElbow = 12f, gArmOut = 8f, gLean = 0f;
+            if (gaitAmp > 0.001f)
             {
-                if (sp > 0.05f)
+                // Stride = metres per step. One walkPhase unit is one step, driven by real ground
+                // speed, so the feet keep pace with the ground instead of sliding.
+                // Low gravity: longer, floatier lope.
+                float stride = lowG ? Mathf.Lerp(0.95f, 1.6f, runBlend) : Mathf.Lerp(0.75f, 1.2f, runBlend);
+                walkPhase += dt * Mathf.Max(hSpeed, 0.6f) / stride;
+                float s = Mathf.Sin(walkPhase * Mathf.PI), c = Mathf.Cos(walkPhase * Mathf.PI);
+
+                float amp = Mathf.Lerp(lowG ? 30f : 28f, 48f, runBlend) * gaitAmp;
+                gLegA = s * amp; gLegB = -gLegA;
+                // the swinging (forward-moving) leg bends its knee; the planted leg stays straight
+                float knee = Mathf.Lerp(lowG ? 38f : 30f, 75f, runBlend) * gaitAmp;
+                gKneeA += Mathf.Max(0f, -c) * knee; gKneeB += Mathf.Max(0f, c) * knee;
+
+                // arms counter-swing; bigger and bent when running
+                float armAmp = Mathf.Lerp(0.7f, 1.25f, runBlend);
+                gArmA = -gLegA * armAmp - 10f * runBlend; gArmB = -gLegB * armAmp - 10f * runBlend;
+                gElbow = Mathf.Lerp(18f, 80f, runBlend);
+                gArmOut = lowG ? 14f : 9f;
+
+                // body is highest as the legs pass each other; low gravity lingers at the top
+                float up = 1f - Mathf.Abs(s);
+                float h = lowG ? Mathf.Lerp(0.05f, 0.11f, runBlend) : Mathf.Lerp(0.035f, 0.065f, runBlend);
+                gBob = Mathf.Pow(up, lowG ? 0.6f : 1f) * h * gaitAmp;
+                gLean = Mathf.Lerp(5f, 16f, runBlend) * gaitAmp;
+
+                if (moving)
                 {
-                    if (lowG)
-                    {
-                        walkPhase += dt * (3.2f + sp * 2.2f);
-                        float s = Mathf.Sin(walkPhase * Mathf.PI);
-                        bob = Mathf.Abs(s) * 0.16f * Mathf.Clamp01(sp * 2f);
-                        legA = legB = -Mathf.Abs(s) * 18f;
-                        armA = armB = -10f; armOut = 26f;
-                        lean = 8f * sp;
-                    }
-                    else
-                    {
-                        walkPhase += dt * (1.6f + sp * 2.6f);
-                        float s = Mathf.Sin(walkPhase * Mathf.PI);
-                        bob = Mathf.Abs(s) * 0.05f;
-                        legA = s * 32f * Mathf.Clamp01(sp * 1.8f); legB = -legA;
-                        armA = -legA * 0.8f; armB = -legB * 0.8f;
-                        lean = 6f * sp;
-                    }
                     float stepPhase = Mathf.Floor(walkPhase);
                     if (stepPhase != lastStepPhase)
                     {
@@ -268,27 +294,33 @@ namespace AstroScout
                         if (OnStep != null) OnStep(transform.position + transform.right * (((int)stepPhase % 2 == 0) ? -0.12f : 0.12f));
                     }
                 }
-                else
-                {
-                    bob = Mathf.Sin(t * 2f) * 0.008f;
-                    armA = armB = Mathf.Sin(t * 1.3f) * 3f;
-                }
             }
-            else
-            {
-                legA = -28f; legB = 12f;
-                armA = armB = -40f; armOut = 30f;
-                if (jetting) { armA = armB = -20f; armOut = 18f; legA = -8f; legB = 6f; }
-                if (gliding) { armA = armB = -85f; armOut = 85f; legA = 10f; legB = 10f; lean = 12f; }
-            }
+            // idle breathing fades in as the gait fades out
+            float idle = 1f - gaitAmp;
+            gBob += Mathf.Sin(t * 2f) * 0.008f * idle;
+            gArmA += Mathf.Sin(t * 1.3f) * 3f * idle; gArmB += Mathf.Sin(t * 1.3f) * 3f * idle;
+
+            // ---- air pose
+            float aLegA = -28f, aLegB = 12f, aKneeA = 45f, aKneeB = 18f, aArmA = -40f, aArmB = -40f, aElbow = 25f, aArmOut = 30f, aLean = 0f;
+            if (jetting) { aArmA = aArmB = -20f; aArmOut = 18f; aLegA = -8f; aLegB = 6f; aKneeA = 15f; aKneeB = 10f; aElbow = 15f; }
+            if (gliding) { aArmA = aArmB = -85f; aArmOut = 85f; aLegA = 10f; aLegB = 10f; aKneeA = aKneeB = 8f; aElbow = 0f; aLean = 12f; }
+
+            float k = airBlend;
+            float bob = Mathf.Lerp(gBob, 0f, k), lean = Mathf.Lerp(gLean, aLean, k);
+            float armOut = Mathf.Lerp(gArmOut, aArmOut, k), elbow = Mathf.Lerp(gElbow, aElbow, k);
+
             landSquash = Mathf.MoveTowards(landSquash, 0f, dt * 3f);
             body.localPosition = new Vector3(0, bob - landSquash * 0.12f, 0);
             body.localRotation = Quaternion.Euler(lean, 0, 0);
-            legL.localRotation = Quaternion.Euler(legA, 0, 0);
-            legR.localRotation = Quaternion.Euler(legB, 0, 0);
-            armL.localRotation = Quaternion.Euler(armA, 0, -armOut);
-            armR.localRotation = Quaternion.Euler(armB, 0, armOut);
-            head.localRotation = Quaternion.Euler(grounded && sp < 0.05f ? Mathf.Sin(t * 0.5f) * 4f : -lean * 0.5f, grounded && sp < 0.05f ? Mathf.Sin(t * 0.35f) * 20f : 0f, 0);
+            legL.localRotation = Quaternion.Euler(Mathf.Lerp(gLegA, aLegA, k) - landSquash * 20f, 0, 0);
+            legR.localRotation = Quaternion.Euler(Mathf.Lerp(gLegB, aLegB, k) - landSquash * 20f, 0, 0);
+            kneeL.localRotation = Quaternion.Euler(Mathf.Lerp(gKneeA, aKneeA, k) + landSquash * 40f, 0, 0);
+            kneeR.localRotation = Quaternion.Euler(Mathf.Lerp(gKneeB, aKneeB, k) + landSquash * 40f, 0, 0);
+            armL.localRotation = Quaternion.Euler(Mathf.Lerp(gArmA, aArmA, k), 0, -armOut);
+            armR.localRotation = Quaternion.Euler(Mathf.Lerp(gArmB, aArmB, k), 0, armOut);
+            elbowL.localRotation = elbowR.localRotation = Quaternion.Euler(-elbow, 0, 0);
+            float still = idle * (1f - k);
+            head.localRotation = Quaternion.Euler(Mathf.Lerp(-lean * 0.5f, Mathf.Sin(t * 0.5f) * 4f, still), Mathf.Sin(t * 0.35f) * 20f * still, 0);
 
             float fl = jetting ? 1f + Mathf.Sin(t * 60f) * 0.2f : 0f;
             flameL.localScale = flameR.localScale = new Vector3(fl, fl * (1.2f + Mathf.Sin(t * 47f) * 0.3f), fl);
