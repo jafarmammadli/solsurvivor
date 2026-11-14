@@ -4,24 +4,27 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 
 > **UI restyle done while you were off (15 Nov):** every screen now follows the "Chunky Toy" profile in `UI_STYLE.md` (tokens and the `Chunky` effect in `Scripts/UI/Theme.cs`, components in `UIKit.cs`). `game_name` is now SOLSURVIVOR and fits the title. `README.md` and `PITCH.md` still need the rename.
 
-## Final 12 hours (added 14 Nov — do this list, the steps below are reference)
+## Final hours (rewritten 15 Nov after the review of `main` — do this list, the steps below are reference)
 
-Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor, then ask questions. The pitch is now the main job. Feature freeze is 6 hours before the deadline.
+Judges will not play: they see a video, slides and a live demo run from the Editor, then ask questions. Feature freeze is 6 hours before the deadline. Every teammate branch is merged; nothing is waiting for me to merge.
 
-Done: real-flare line in the HUD, text moved into `Loc`, music, touch fixes, judges' `README.md`, pitch drafts in `PITCH.md`.
+Done: all merges (Seymur's visuals, launch, star map and perf; Huseyn's QA pass, UI restyle and juice pass), real-flare line in the HUD, text in `Loc`, music, touch fixes from code review, judges' `README.md`, pitch drafts. The title screen says SOLSURVIVOR (Huseyn changed `game_name`).
 
-- [ ] **Merge now:** `jafar/pitch`, then `seymur/europa-titan` (contains all of Seymur's visual work, merges cleanly). Press Play once after each.
-- [ ] **Name is SolSurvivor:** `game_name` in `Loc.cs` says ASTRO SCOUT; change it to SOLSURVIVOR and check it fits the title screen. Fix the first line of `README.md` and open question 2 in `PITCH.md`.
-- [ ] **Q&A sheet** (add to `PITCH.md`): which NASA data and what is live, what happens offline, how AI was used, who it is for, what is real science and what is game, what existed before the hackathon, what comes next. Huseyn sends five bullets on DONKI.
-- [ ] **Live demo script, 2 minutes, from the Editor** (add to `PITCH.md`): title → map → Moon → scan one discovery, show the card and source → `flare X5.0` + `storm` → shelter at base → summary. Rehearse twice. The video is the backup.
+- [ ] **Play, then push.** Local `main` has the `huseyn/juice` merge (`49a1460`) that is not on GitHub. Press Play, one Moon loop (title → map → launch → scan → card → `storm` → cave → base → quiz → report), zero Console errors, then `git push`.
+- [ ] **Listen once with headphones.** Nobody has heard the music. Check: the loop has no click at 16 s, it gets quieter under a card, the sound toggle stops it. Also the find chime: it may play twice at once (Huseyn has the fix).
+- [ ] **Rename in the docs.** `README.md` line 1 still says "in-game title: ASTRO SCOUT". `PITCH.md`: open question 2, "Project name" and the "[Game name]" spots. Same in `README_AZ.md` line 1.
+- [ ] **Bring `README.md` and `PITCH.md` up to date with tonight's code.** New and worth one line each: science points with combo and three bonus goals per world, the timing scan ("perfect scan"), the shelter panel with "dose avoided", the Real Sun option (storms follow the real timing of last month's flares), the Artemis I launch, the real NASA star map. Add the star map and Artemis I to "Space agency data used" (Seymur sends the credit lines).
+- [ ] **Live demo script, 2 minutes, from the Editor** (add to `PITCH.md`): title → map → Moon (press Skip on the launch if short of time) → scan one discovery, show the card and its source → `storm` → run to the cave during the countdown (about 21 s for today's M3.5; send `storm` a second time to skip the wait) → point at the real-flare line and the shelter panel → base → quiz → report. **Do not use `flare X5.0`**: the HUD would print a made-up flare as "Real flare … (NASA DONKI)". Plain `storm` uses the real event. Keep Real Sun off for the demo so the flare matches the slide. Rehearse twice. The video is the backup.
+- [ ] **Q&A sheet** (add to `PITCH.md`): which NASA data and what is live, what happens offline, how AI was used, who it is for, what is real science and what is game, what existed before the hackathon, what comes next. Huseyn's five DONKI bullets are in `huseynplan.md` §0; copy them in.
 - [ ] **Real slides** from the `PITCH.md` draft, with Seymur's screenshots.
-- [ ] **Video, 30 s, by T−3 h**, from Seymur's clips (due T−5 h), following the script in `PITCH.md`.
-- [ ] **Touch:** one 15-minute Device Simulator check (Step 5 was a code review only). Fix only what is broken.
+- [ ] **Video, 30 s, by T−3 h**, from Seymur's clips, following the script in `PITCH.md`.
+- [ ] **Touch:** one 15-minute Device Simulator check. The whole HUD was restyled after my Step 5 review, so look at the new parts: score, goals list, shelter panel and the points pop-ups must not sit under the joystick, jump or SCAN buttons. Fix only what is broken.
+- [ ] **Small HUD fix, only if there is time:** `HUD.cs:371` and `HUD.cs:459` test `hazardPhase >= 1`, which now includes the new "All clear" phase (3). For 2.5 s the compass still says Shelter and the flare strip stays up under an "All clear!" banner. Use phases 1–2, like `HUD.cs:617` does.
 - [ ] **Merge duty:** announce the freeze at T−6 h. Tag `submission` after the last fix.
 - [ ] **Submit by T−2 h:** video, slides, repo link, AI-use note.
 
 Only I can do these (not Claude):
-- [ ] Ask the organisers today, in writing, about the "started on 14 November" rule.
+- [ ] Ask the organisers, in writing, about the "started on 14 November" rule.
 - [ ] Pick the Space Apps challenge we enter (open question 3 in `PITCH.md`).
 - [ ] Make the repo public before submitting; make a new NASA API key after the event (the key is in the repo).
 - [ ] Confirm the exact deadline time with the team.
@@ -36,9 +39,9 @@ Only I can do these (not Claude):
 - Loop: title → solar system map → rocket travel → world (Moon, Mars, Europa, Titan) → walk, jetpack and scan → discovery card with an explainer animation → return to base → mission report.
 - Mission pressure: oxygen, power, radiation dose, solar and dust storms, shelters, and Bip the robot rescuing you.
 - The game is **English only** (team decision, 14 Nov). UI text is in `Loc.cs`, card and Bip text in `Data.cs`. A sound toggle is on the title and pause screens.
-- Sound is procedural SFX plus world ambience (`Sfx.cs`). **There is no music.**
-- **There is no first-time tutorial.** The only help is a keyboard hint line and a few HUD bubbles.
-- Cards have sources (35 `source` entries in `Data.cs`), but some are vague ("NASA", "NASA Science").
+- Sound is procedural: SFX, world ambience and one music loop (`Sfx.cs`).
+- The first mission has a four-step tutorial.
+- Every card names a specific source.
 
 **Important:** my local `Desktop\SolSurvivor copy` (the astro-scout repo) is **newer** than this repo. 18 `.cs` files differ and `Core/SelfCheck.cs` exists only there. The newer code adds:
 - a quick quiz after each card
@@ -87,7 +90,7 @@ Only I can do these (not Claude):
 
 ## Step 5: Touch controls (`UI/Controls.cs`)
 
-- [ ] Test in the Device Simulator on a landscape phone: joystick size and dead zone, how easy the jump and SCAN buttons are to reach, and the "turn your phone" prompt.
+- [ ] (now in the final list above) Test in the Device Simulator on a landscape phone: joystick size and dead zone, how easy the jump and SCAN buttons are to reach, and the "turn your phone" prompt.
 - [ ] Check that the camera drag and pinch zoom don't fight the joystick.
 
 ## Step 5b: Real solar storms from NASA DONKI (team task: Huseyn + Jafar)

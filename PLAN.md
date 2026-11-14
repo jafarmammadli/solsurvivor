@@ -2,7 +2,7 @@
 
 Three people, three parts, one playable game. Each of us works with our own Claude Code. **Stay inside your own files** so we never fight over merge conflicts.
 
-**Status (14 Nov): under 12 hours left.** This plan is cut down to what we can finish. Anything in a "Cut" list is not to be done.
+**Status (15 Nov, early morning): every branch is merged into `main`.** Nothing of Huseyn's or Seymur's is waiting. What is left is the pitch, the clips, one honest offline test and bug fixes. Anything in a "Cut" list is not to be done.
 
 | Person | Part | Owns these files (under `Assets/AstroScout/` unless a full path is given) |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Judges will **not play the game**. They see:
 3. A **live demo run from the Unity Editor** on one laptop. It must be the Editor, because the `storm` and `flare` dev commands only exist there. The video is the backup.
 4. One **Windows build** as a second backup.
 
-The name is **SolSurvivor** everywhere: title screen, README, slides, form.
+The name is **SolSurvivor** everywhere. The title screen is done (`game_name` = SOLSURVIVOR); `README.md` line 1 and `PITCH.md` still say ASTRO SCOUT.
 
 No Android APK. Touch controls are checked in the Device Simulator only.
 
@@ -59,52 +59,51 @@ Start every session with:
 
 ## Part 1: Huseyn: Core gameplay & player
 
-**Goal:** the loop is fair, finishes cleanly and has no bugs in the demo. Details: `huseynplan.md`.
+**Goal:** the demo path has no bugs and the offline story is true. Details: `huseynplan.md`.
+
+Done and in `main`: win/lose flow, hazards with an "All clear" phase, balance pass, `hud off`, photo mode, the `bot`, DONKI notes for the Q&A, fact cross-check, the UI restyle (`UI_STYLE.md`), the juice pass (score, combo, bonus goals, timing scan, shelter panel, card and explainer polish) and the "Real Sun" option.
 
 Must do, in order:
-- [ ] Test `SpaceWeather` with the network off: the Moon storm plays the same from saved data, no errors, no stall.
-- [ ] Bug bash the full loop on all 4 worlds, both fail endings and Try Again.
-- [ ] Balance: one timed run per world, 3–5 minutes for a careful player. Change numbers only.
-- [ ] Add a `hud off` / `hud on` dev command for clean clips; check `storm` and `flare` work mid-mission.
-- [ ] Five bullets for Jafar on how the DONKI data works (slides and Q&A).
-- [ ] If time: cross-check gravity, temperature and day length against NASA fact sheets.
+- [ ] Full loop on all 4 worlds on today's `main` (the juice pass, the restyle and Seymur's new launch only met each other at 01:13): zero Console errors, Self Check passes.
+- [ ] One real Wi-Fi-off run (adapter off, not the `offline` command): Moon storm shows "saved data", no errors, no stall.
+- [ ] Bug: the dev `flare` command with a made-up class still prints "Real flare … (NASA DONKI)". See `huseynplan.md`.
+- [ ] Bug: the find chime plays twice.
+- [ ] Be ready to answer the DONKI questions in the Q&A.
 
-Cut: performance pass, gamepad testing, "all clear" delay after hazards, world-unlock API, new mechanics.
+Cut: every P2 item of the juice list (rare event, ranks, sticker album, shelter upgrades), the card mini-question, performance pass, gamepad testing, new mechanics.
 
 ## Part 2: Seymur: Worlds, visuals & build
 
-**Goal:** four worlds that look different on video, and a storm that shows the real flare. Details: `seymurplan.md`.
+**Goal:** the clips and the backup build show the game as it is in `main` now. Details: `seymurplan.md`.
 
-Done, waiting for the merge (`seymur/europa-titan` holds all of it): real Moon and Mars skies, storm visuals scaled by the real flare, Mars dust storm, Europa and Titan looks.
+Done and in `main`: real Moon and Mars skies, NASA star map on the airless worlds, storm visuals scaled by the real flare, Mars dust storm, Europa and Titan looks, Titan haze and rain, Artemis I launch, map guidance, faster world load, pole fix, first Windows build, beacon visibility check.
 
 Must do, in order:
-- [ ] Get `seymur/europa-titan` merged into `main` now (Jafar merges).
-- [ ] Set the Titan haze in `Data.cs` himself (look lines are his now; he was waiting on Huseyn).
-- [ ] First Windows build right away: no pink materials, fog works, sky reflections work, fonts show, the real flare loads.
-- [ ] Clips and screenshots to Jafar by T−5 h.
-- [ ] Check every discovery beacon is still visible after the new fog and haze.
+- [ ] Clips and screenshots to Jafar. This blocks the video and the slides.
+- [ ] Rebuild Windows from today's `main` and look at it: Mars and Titan fog, Europa and Titan sky, star map, title says SOLSURVIVOR, the real flare loads.
+- [ ] Give Jafar the credit lines for the NASA star map and the Artemis I reference (for the form's data list).
 - [ ] Rebuild Windows once after the feature freeze.
 
-Cut: ParticleSystem rewrite of effects, radiation shimmer on Europa, indexed terrain mesh, post-processing, map polish, parent planets in the travel scene, phone frame-rate and memory targets, baseline profiling.
+Cut: ParticleSystem rewrite of effects, radiation shimmer on Europa, indexed terrain mesh, post-processing, more map polish, phone frame-rate targets.
 
 ## Part 3: Jafar: UI, content, pitch & merging
 
 **Goal:** the pitch is clear and honest, and the live demo cannot fail. Details: `jafarplan.md`.
 
-Done: real-flare line in the HUD, text in `Loc`, music, touch fixes, judges' `README.md`, pitch drafts in `PITCH.md`.
+Done: every branch merged, real-flare line in the HUD, text in `Loc`, music, touch fixes, judges' `README.md`, pitch drafts in `PITCH.md`.
 
 Must do, in order:
-- [ ] Merge `jafar/pitch` and `seymur/europa-titan` into `main`.
-- [ ] Title screen says SOLSURVIVOR (`game_name` in `Loc.cs`); same name in `README.md` and `PITCH.md`.
-- [ ] Q&A sheet and a 2-minute live demo script in `PITCH.md`; rehearse the demo twice.
-- [ ] Real slides from the `PITCH.md` draft.
-- [ ] 30-second video by T−3 h.
-- [ ] One 15-minute touch check in the Device Simulator.
+- [ ] Press Play on local `main` (the `huseyn/juice` merge is not pushed yet), one Moon loop, then push.
+- [ ] Listen to the game with headphones: music, find chime, storm warning. Nobody has.
+- [ ] `README.md` and `PITCH.md`: name is SolSurvivor; add what landed tonight (score and goals, timing scan, shelter panel, Real Sun option, Artemis I launch, NASA star map).
+- [ ] Live demo script and Q&A sheet in `PITCH.md`; rehearse twice. Use `storm` only, never a made-up `flare` class.
+- [ ] Real slides, then the 30-second video by T−3 h.
+- [ ] One 15-minute touch check in the Device Simulator (the whole HUD was restyled after the last touch review).
 - [ ] Announce the freeze at T−6 h; tag `submission` after the last fix.
 - [ ] Submit by T−2 h.
 
 Jafar himself (not Claude):
-- [ ] Ask the organisers **today**, in writing, if a prototype started before 14 November is allowed. Say it honestly in the form.
+- [ ] Ask the organisers, in writing, if a prototype started before 14 November is allowed. Say it honestly in the form.
 - [ ] Pick the Space Apps challenge we enter.
 - [ ] Make the GitHub repo public before submitting. This also publishes our NASA API key, so make a new key after the event.
 - [ ] Confirm the exact deadline time with the team.
@@ -117,7 +116,7 @@ Cut: new UI screens, new features, full `README_AZ.md` rewrite.
 
 | When | Milestone |
 | --- | --- |
-| Now | Merge `jafar/pitch` and `seymur/europa-titan`. Seymur makes the first Windows build. |
+| Now | Everything is merged. Jafar plays `main` once and pushes. Seymur sends clips. Huseyn does the Wi-Fi-off run. |
 | T−6 h | **Feature freeze.** Only bug fixes after this. Seymur rebuilds Windows. |
 | T−5 h | Seymur's clips and screenshots are with Jafar. |
 | T−3 h | Video and slides done. Rehearse the live demo twice. |

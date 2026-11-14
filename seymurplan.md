@@ -1,6 +1,6 @@
 # Seymur's Plan: Worlds & Visuals (Part 2)
 
-**Owner:** Seymur · **Branch:** `seymur/<topic>` (current: `seymur/europa-titan`) · **Base plan:** [PLAN.md](PLAN.md) · **Teammates:** [huseynplan.md](huseynplan.md) (core/gameplay), [jafarplan.md](jafarplan.md) (UI/content/pitch)
+**Owner:** Seymur · **Branch:** `seymur/<topic>` (all merged; start any fix on a fresh branch off `main`) · **Base plan:** [PLAN.md](PLAN.md) · **Teammates:** [huseynplan.md](huseynplan.md) (core/gameplay), [jafarplan.md](jafarplan.md) (UI/content/pitch)
 
 **Goal:** every world looks different, readable and pretty, and runs at 60 fps on a phone.
 
@@ -16,20 +16,22 @@
 
 ---
 
-## 0. Final 12 hours (added 14 Nov by Jafar — do this list, the phases below are reference)
+## 0. Final hours (rewritten 15 Nov by Jafar after reviewing `main` — do this list, the phases below are reference)
 
-Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor on a laptop. What the camera sees in the clips matters most. Phone performance no longer matters. Feature freeze is 6 hours before the deadline.
+Judges will not play: they see a video, slides and a live demo run from the Editor on a laptop. What the camera sees in the clips matters most. Feature freeze is 6 hours before the deadline.
 
-Done and pushed, waiting for the merge: storm visual scaled by the real flare, Mars dust storm, Europa and Titan looks, real Moon and Mars skies. All of it is in `seymur/europa-titan`, which merges cleanly into `main`.
+Done and in `main` (nothing of yours is waiting for a merge): real Moon and Mars skies, NASA star map on the airless worlds, storm visual scaled by the real flare, Mars dust storm, Europa and Titan looks, Titan haze and rain, the Artemis I launch, map guidance and step-back, hand-written quiz, faster world load, Mobile URP tuning, pole fix, Bip facing the camera, first Windows build (pink materials fixed with `Lit.mat`), beacon line-of-sight check.
 
-- [ ] **Tell Jafar to merge `seymur/rocket-rain` now** (contains `europa-titan` + rocket launch, Titan rain, build fix; merges cleanly into `main` as of 14 Nov) (it contains `real-skies`, `solar-storm` and `dust-storm`). After that, new work goes on a fresh branch off the updated `main`.
-- [x] **Titan haze: set it yourself.** (Done `2cb7c43`: haze band on; base view and the 50 m beacon still readable.) New team rule: the look lines of `WorldDef` in `Data.cs` are yours. Put `hazeColor = #e8a866, haze = 0.6` on Titan, check that discoveries are still readable.
-- [x] **First Windows build, right away.** (Done 14 Nov, output in `Desktop/SolSurvivorBuild`. First build had every Lit object pink: fixed by shipping `AstroMats/Lit.mat`. Title verified; NASA flare loads in the build. Still to eyeball in the build: Mars/Titan fog, Europa/Titan sky.) No build has ever been made and shaders load from `Resources`. Check: no pink materials, sky and hologram shaders work, the new sky reflection cubemaps work, linear fog on Mars and Titan, fonts show, the real flare loads from NASA. Fix in `AssetSetup.cs`. This build is the backup for the live demo.
-- [ ] **Capture for Jafar by T−5 h:** 1080p screenshots + a 5–10 s clip of each: Moon low Sun + Earth, Moon storm at X strength with the flare banner, Mars dust devil and dust storm, Europa plume + Jupiter, Titan rain + sea + Saturn, map, rocket launch. Use `tp`, `cam`, `shot`, `timescale`, `flare X9.0`, `storm`; Huseyn is adding `hud off`.
-- [x] **Check every discovery beacon is visible from the base direction** (Terrain line-of-sight script: all 24 beacons visible from the base; Moon crater + cave show from 8 m up the beam.) on all 4 worlds after the new fog and haze.
+- [ ] **Capture for Jafar, now.** This blocks the video and the slides. 1080p screenshots + a 5–10 s clip of each: title orbit, map and the Artemis launch, landing on the Moon, a Moon jump plus a scan with the new discovery burst, one card flying in (the Moon pit or ice card), the Moon storm from warning to shelter, Mars dust devil and dust storm, Europa plume + Jupiter, Titan rain + sea + Saturn, a three-star report. Tools: `tp`, `cam`, `shot`, `timescale`, `storm`, `hud off|on` (camera keeps following), `photo on|off` + `fly x y z yaw pitch` (free camera, mission frozen).
+- [ ] **The storm clip must be honest.** Record it with the HUD on (not in photo mode, which hides the banner and freezes the storm) and with the real flare: plain `storm`, or `flare X9.0` for the strong look (that is the real built-in event of 3 Oct 2024). Do not use any other `flare` class in a clip: the HUD prints it as "Real flare … (NASA DONKI)".
+- [ ] **Rebuild Windows from today's `main`** (it now has the UI restyle, the juice pass and your launch) and look at it, not only the log: Mars and Titan fog, Europa and Titan sky, the star map shows (it loads from `Resources/Sky`), the title says SOLSURVIVOR, the real flare loads. This build is the backup for the live demo.
+- [ ] **Credit lines for Jafar:** the exact source of `starmap_2020.jpg` and the Artemis I material the launch is modelled on, one line each, for "Space agency data used" in the form and `README.md`.
+- [ ] **Tell Jafar how long the launch runs** and confirm Skip works at every point of it; the live demo is 2 minutes in total.
 - [ ] **Rebuild Windows once after the feature freeze.**
 
-**Cut, do not do:** effects to `ParticleSystem`, indexed terrain mesh, post-processing Volume, radiation shimmer on Europa, map polish (Phase 4), parent planets in travel (Phase 5), phone fps and memory targets, baseline profiling (Phase 0).
+**Cut, do not do:** effects to `ParticleSystem`, indexed terrain mesh, post-processing Volume, radiation shimmer on Europa, more map polish, parent planets in travel, phone fps and memory targets.
+
+Note on shared files: `seymur/playtest-fixes` edited `Screens.cs`, `Loc.cs` (Jafar's) and `Game.cs` (Huseyn's). It is merged and fine, but from here ask the owner instead; a late conflict costs more than the wait.
 
 Before every merge: menu `Astro Scout > Self Check` passes, one full loop, zero Console errors.
 

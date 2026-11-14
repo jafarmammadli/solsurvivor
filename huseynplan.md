@@ -8,7 +8,22 @@ Also mine since 14 Nov: `Core/SpaceWeather.cs`, `Core/SelfCheck.cs`. In `Data.cs
 
 ---
 
-## 00. Make it addictive and eye-catching (added 15 Nov — TOP PRIORITY, comes before everything below)
+## Now (added 15 Nov by Jafar after reviewing `main` — do this first, in order)
+
+Everything of yours is merged: the QA pass, the UI restyle and `huseyn/juice`. From here it is bug fixes and tests only. No new features: every unticked P2 item in §00 and the card mini-question are **cut**.
+
+- [ ] **Full loop on today's `main`, all 4 worlds.** The juice pass, the restyle and Seymur's Artemis launch, star map and quiz only met each other in `main` at 01:13. Run `bot careful` on each world plus one Moon run by hand through the real buttons. Zero Console errors, Self Check passes. Tell Jafar the result.
+- [ ] **One real Wi-Fi-off run.** Turn the adapter off (not the `offline` command, not `donki_test.txt`). Press Play, Moon, `storm`: the tag says "saved data", no Console errors, no stall at start. Then once more after `reset` so there is no saved result: it must show the built-in X9.0 of 3 Oct 2024. The pitch says "offline it says so on screen"; nobody has seen that happen for real.
+- [ ] **Bug: a made-up flare is still printed as real.** `DevHooks.cs:90`: `flare X5.0` sets `IsTest`, so the tag says "saved data", but the line still reads "Real flare: X5.0 on <today> (NASA DONKI)" (`HUD.cs:463` prints `flare_real` for any event). Easiest fix in your file: make the dev command log a warning and keep it out of anything recorded; or ask Jafar for a "TEST" text when `SpaceWeather.IsTest`. Until then the rule is: demo and video use plain `storm` or `flare X9.0` (the real built-in event) only.
+- [ ] **Bug: the find chime plays twice.** `Mission.cs:90` calls `Sfx.Found()` and `Game.cs:257` calls `Sfx.Found(pitch)` for the same find, a moment apart. Keep the pitched one.
+- [ ] **Check the "fast" goal and the storm on the Moon by hand.** "Back at base under 3:00" with half the finds, while the first storm comes at 90–110 s and lasts about 45 s with its warning. Make sure both can happen in one human run; change only numbers.
+- [ ] **Q&A:** you answer the DONKI questions. The five bullets below (§0) go into Jafar's Q&A sheet as they are. Add one line on the Real Sun option (what "replay" means, one real day = how many seconds).
+
+Known and left alone (no action): `Data.AllClear` is a banner text that lives in `Data.cs`, not `Loc.cs`. The game is English only, so it stays.
+
+---
+
+## 00. Make it addictive and eye-catching (15 Nov — done and merged; the unticked P2 items are cut)
 
 The judges told us the game would have a better chance if it were **more addictive and more eye-catching**. Three areas: **missions**, **discovery explainer animations**, **the shelter**. Every change must show up in a 30-second video clip and in the live demo. Polish beats new systems.
 
@@ -24,8 +39,8 @@ Right now a scan is "hold E for 1.5 s, a card opens". There is no score, no feed
 - [x] **P1 Timing scan.** Replace the plain 1.5 s hold with a ring and a sweeping needle; pressing E in the green zone = "PERFECT SCAN" (+points, faster). Missing it still completes, just slower. One skill input that feels good every time.
 - [x] **P1 Hot/cold radar.** The compass pings faster and Bip's antenna glows as you get close to an undiscovered site. You feel you are getting close, not just following a needle.
 - [x] **P1 Animated summary.** Stars stamp in one by one with sound, the score counts up, objectives tick, then "NEW BEST" / "NEXT WORLD UNLOCKED" with confetti, and a "one more run" hook: "Beat 1 840 to get gold".
-- [ ] **P2 Rare event.** Once per run, a 30-second "meteorite just landed" (Moon/Mars) or "fresh plume" (Europa) marker: a timed rare sample worth double points. Adds urgency mid-run.
-- [ ] **P2 Ranks.** Total science points → astronaut rank (Cadet → Scout → Pilot → Commander) shown on title and map. Cheap meta-progression.
+- [ ] (cut) **P2 Rare event.** Once per run, a 30-second "meteorite just landed" (Moon/Mars) or "fresh plume" (Europa) marker: a timed rare sample worth double points. Adds urgency mid-run.
+- [ ] (cut) **P2 Ranks.** Total science points → astronaut rank (Cadet → Scout → Pilot → Commander) shown on title and map. Cheap meta-progression.
 
 ### B. Discovery explainer animations: from looping cartoon to "wow" moment (`Explainers.cs`, `CardUI.cs`)
 
@@ -35,8 +50,8 @@ The 19 explainers loop simple 2D shapes (circles, rects, a dot moving between th
 - [x] **P0 Motion polish pass on all 19.** Shared helpers in A2: squash & stretch on jumps and landings, overshoot easing (`Ease.Back`) on every appear, a twinkling starfield / parallax background on the stage, particle trails on moving dots (radio pulse, rain drops, plume spray), a small sound on each beat. One helper set, applied everywhere: this gives the most impact per hour.
 - [x] **P0 Step captions.** Each explainer tells its idea in 2–3 numbered beats ("1. Same jump  2. Less gravity  3. Six times higher") that appear in sync with the animation, instead of one static paragraph to read.
 - [x] **P1 One tap of interaction per explainer.** The player does one thing on the stage: tap to jump (Earth vs world height), tap to send the radio message and watch the delay clock, drag the Sun across the crater to show the shadow never leaves, tap to drop a pebble in Titan's air. Doing beats watching. Start with gravity, antenna, ice, sea (the 4 the demo shows).
-- [ ] **P1 Instant mini-question on the card.** One tap answer ("Higher or lower than Earth?"), green burst + points when right. Feeds the end quiz.
-- [ ] **P2 Journal as a sticker album.** Found cards appear as shiny stickers with a flip animation; empty slots show a silhouette and a hint ("Look in the dark…"). Completion % per world. Collection is a strong replay driver.
+- [ ] (cut) **P1 Instant mini-question on the card.** One tap answer ("Higher or lower than Earth?"), green burst + points when right. Feeds the end quiz.
+- [ ] (cut) **P2 Journal as a sticker album.** Found cards appear as shiny stickers with a flip animation; empty slots show a silhouette and a hint ("Look in the dark…"). Completion % per world. Collection is a strong replay driver.
 
 ### C. Shelter: tell the player what it does and why (`Mission.cs` data, HUD panel, WorldScene/Models for 3D)
 
@@ -46,7 +61,7 @@ Today the base refills O2/power and the base and cave block the storm, but the p
 - [x] **P0 "Dose avoided" counter.** While sheltered during a storm, count up the dose you *would* have taken outside ("Shield saved you +34"), and show it again on the summary. It turns hiding into a reward and teaches shielding.
 - [x] **P0 Real NASA fact per shelter**, one line on the panel, with a source: Moon cave = lava-tube pits seen by LRO (Mare Tranquillitatis pit), Moon/Mars base = Artemis Base Camp / regolith shielding, Europa = Juno's radiation vault, Titan = insulation against −179 °C. Lines go in `Data.cs`.
 - [x] **P1 Shelter in 3D (Seymur).** A glowing hologram label over the dome and the cave entrance ("SHELTER · storm safe"), the pad ring pulsing faster while refilling, and a shield bubble over the dome that lights up when storm particles hit it. The storm then shows on screen *why* the shelter matters.
-- [ ] **P2 Shelter upgrades.** Spend science points between runs: bigger O2 tank, faster scanner, earlier storm warning. Only if A and B are done.
+- [ ] (cut) **P2 Shelter upgrades.** Spend science points between runs: bigger O2 tank, faster scanner, earlier storm warning. Only if A and B are done.
 
 **Done 15 Nov on `huseyn/juice`** (all P0 + P1 except the card mini-question). Notes:
 - Points: find 100 (+50 first time ever) × combo (finds < 25 s apart, up to ×4); perfect scan +150; storm ridden out in shelter (≥ 60% of it) +300; goal +250; finish with O2 > 30% +200. Best per world in `Save.Best`.
@@ -85,7 +100,7 @@ Under 12 hours are left. Judges will not play: they see a video, slides and a li
 4. The flare class sets the Moon storm: C = weak, M = medium, X = strong. Stronger flare → more radiation during the storm (5× to 10× normal; the current M3.5 ≈ 7.6×) and a longer warning (18–24 s) so it stays fair.
 5. Why not only the flare endpoint: DONKI's FLR endpoint returns 404 right now (CME works with the same key). CME reports link to their source flare and name its class in the note ("M3.5 class flare"), so we read it from there. The code still asks FLR first, so it uses it again as soon as NASA fixes it.
 
-Heads-up: `seymur/europa-titan` is about to land in `main` and it edits the look lines of `Data.cs`. Merge `origin/main` into your branch before you touch `Data.cs`, and change only the gameplay numbers.
+All of Seymur's branches are in `main` now. Merge `origin/main` into your branch before you touch `Data.cs`.
 
 **Cut, do not do:** §10 performance pass, gamepad test (§8), the "all clear" delay (§3), any unlock API (§7), new mechanics. Touch input is Jafar's 15-minute Device Simulator check; fix `GameInput.cs` only if he reports a bug.
 
@@ -283,7 +298,7 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 
 - [x] Readable hazard state for visuals: `hazardPhase`, `stormActive`, `dustActive` are public via `Game.I.mission` (confirmed by Seymur, no change needed).
 - [x] New `WorldDef` look fields: Seymur now edits the look lines of `Data.cs` himself (team rule, 14 Nov). I keep the gameplay lines.
-- [ ] Photo mode: `tp`, `cam`, `shot`, `timescale` already exist. Only `hud off` / `hud on` is missing (see §0).
+- [x] Photo mode: `tp`, `cam`, `shot`, `timescale`, `hud off|on`, `photo on|off`, `fly` all exist.
 - [ ] ~~Share Profiler captures~~ (cut with §10).
 
 ---
