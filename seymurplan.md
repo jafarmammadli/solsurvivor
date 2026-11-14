@@ -68,7 +68,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [ ] Butterscotch daytime sky with a **blue glow around the Sun** (real Mars sunset effect).
 - [ ] Delta layers clearly banded; dune ripples visible in the texture.
 - [ ] Horizon dust haze; dust devils more opaque near the ground, fading upward.
-- [ ] Dust storm visual (fog closes in, sky tints, streaks) synced with the Mission hazard. Huseyn is adding a warning phase + movement drag on `mission.dustActive` (his §3): visuals start subtly in the warning phase (≥5 s) and peak when drag starts, then a 2–3 s "all clear" fade (matches his hazard rules).
+- [x] Dust storm visual (fog closes in, sky tints, streaks) synced with the Mission hazard. (Done on `seymur/dust-storm`: wind-blown streaks + sky tint creep in during the warning, 2.5 s fade; player and beacons verified readable at peak.) Huseyn is adding a warning phase + movement drag on `mission.dustActive` (his §3): visuals start subtly in the warning phase (≥5 s) and peak when drag starts, then a 2–3 s "all clear" fade (matches his hazard rules).
 
 **Europa**
 - [ ] Bright, slightly blue ice with a little specular; reddish-brown lineae ridges and chaos terrain.
