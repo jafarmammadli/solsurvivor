@@ -26,6 +26,9 @@ namespace AstroScout
         // look
         public Color skyTop, skyHorizon, skyBottom, skyGlow;
         public float glowStrength, skyExp;
+        public float glowExp = 5f, glowMix;         // sun glow falloff; 0 = adds light, 1 = tints the sky (Mars blue aureole)
+        public Color hazeColor; public float haze;  // horizon haze band (0 = none)
+        public float sunDeg = 0.53f;                // real angular size of the Sun from this world, degrees
         public Color sunColor; public float sunIntensity, sunElev, sunAz;
         public Color ambSky, ambEquator, ambGround;
         public bool fog; public Color fogColor; public float fogStart, fogEnd;
@@ -78,10 +81,13 @@ namespace AstroScout
                           "Welcome to the Moon's south pole! The Sun always stays low here, so shadows are very long. Let's find 6 discoveries! Watch your oxygen and power — we refill at the base."),
                 gravity = 1.62f, gravityTxt = "1,6 m/s²",
                 o2Drain = 1.1f, heater = 0.12f, radRate = 0.12f, hazard = Hazard.SolarStorm,
-                skyTop = new Color(0.005f, 0.006f, 0.012f), skyHorizon = new Color(0.02f, 0.022f, 0.035f), skyBottom = new Color(0.01f, 0.01f, 0.015f),
-                skyGlow = new Color(0.9f, 0.88f, 0.8f), glowStrength = 0.25f, skyExp = 0.5f,
-                sunColor = Gfx.Hex("#fff4e6"), sunIntensity = 2.1f, sunElev = 9f, sunAz = 135f,
-                ambSky = new Color(0.10f, 0.11f, 0.15f), ambEquator = new Color(0.09f, 0.09f, 0.1f), ambGround = new Color(0.05f, 0.05f, 0.055f),
+                // No air: black sky even in daylight, no glow around the Sun (NASA LRO/Apollo imagery).
+                skyTop = new Color(0.002f, 0.002f, 0.003f), skyHorizon = new Color(0.004f, 0.004f, 0.005f), skyBottom = new Color(0.002f, 0.002f, 0.003f),
+                skyGlow = new Color(0.9f, 0.88f, 0.8f), glowStrength = 0f, skyExp = 0.5f,
+                // South pole: the Sun never rises more than ~1.5° + distance from the pole (Artemis sites 84-89°S -> <= ~7°).
+                sunColor = Gfx.Hex("#fffaf2"), sunIntensity = 2.1f, sunElev = 7f, sunAz = 160f, sunDeg = 0.53f,   // az 160: clear of the big hill at (100,-80), which hid the 7° Sun from the base
+                // No sky light: shadows are lit only by sunlit regolith around them (ground bounce), plus faint earthshine.
+                ambSky = new Color(0.05f, 0.055f, 0.07f), ambEquator = new Color(0.08f, 0.08f, 0.085f), ambGround = new Color(0.07f, 0.068f, 0.065f),
                 fog = false, stars = true,
                 ground = Gfx.Hex("#8b8d93"), groundDark = Gfx.Hex("#4d4f56"), groundLight = Gfx.Hex("#b9bbc0"), rock = Gfx.Hex("#77797f"), groundSmooth = 0.05f,
                 temp = l("Gündüz +127 °C, gecə −173 °C", "Day +127 °C, night −173 °C"),
@@ -148,8 +154,11 @@ namespace AstroScout
                 gravity = 3.71f, gravityTxt = "3,7 m/s²",
                 o2Drain = 1f, heater = 0.1f, radRate = 0.06f, hazard = Hazard.DustStorm,
                 skyTop = Gfx.Hex("#b07850"), skyHorizon = Gfx.Hex("#e0b48a"), skyBottom = Gfx.Hex("#9a6a4a"),
-                skyGlow = Gfx.Hex("#9fc4e8"), glowStrength = 0.9f, skyExp = 0.7f,
-                sunColor = Gfx.Hex("#ffe6cc"), sunIntensity = 1.45f, sunElev = 32f, sunAz = 120f,
+                // Daytime sky is butterscotch from suspended dust, but blue-grey around the Sun (dust scatters blue forward).
+                skyGlow = Gfx.Hex("#a9bfd8"), glowStrength = 0.85f, skyExp = 0.7f, glowExp = 22f, glowMix = 0.8f,
+                hazeColor = Gfx.Hex("#e9c7a2"), haze = 0.5f,
+                // Mars is 1.52 AU out: the Sun looks ~2/3 as wide (0.35°) and whiter through the dust.
+                sunColor = Gfx.Hex("#fff0e0"), sunIntensity = 1.45f, sunElev = 32f, sunAz = 120f, sunDeg = 0.35f,
                 ambSky = Gfx.Hex("#a67c5c"), ambEquator = Gfx.Hex("#8a5c40"), ambGround = Gfx.Hex("#4a3022"),
                 fog = true, fogColor = Gfx.Hex("#d6a57c"), fogStart = 60f, fogEnd = 320f, stars = false,
                 ground = Gfx.Hex("#b0643c"), groundDark = Gfx.Hex("#6e3a22"), groundLight = Gfx.Hex("#d39a6a"), rock = Gfx.Hex("#7a4630"), groundSmooth = 0.08f,
