@@ -175,9 +175,9 @@ namespace AstroScout
 
         // --------------------------------------------------------- painting
         // Painter colors as constants: Gfx.Hex parses a string, and the painters run per pixel.
+        static readonly Color SunCoreHdr = new Color(4f, 4f, 4f, 1f);                // brighter than white: stays pure white after tonemapping
         static readonly Color MoonShadowFloor = new Color(0.075f, 0.090f, 0.130f);   // cold blue-black
-        static readonly Color EarthGlow = new Color(0.40f, 0.65f, 1.00f, 0.28f);       // thin blue atmosphere halo
-        static readonly Color MarsSunHalo = new Color(0.45f, 0.65f, 1.00f, 0.6f);      // blue glow around the Mars sun
+        static readonly Color EarthGlow = new Color(0.40f, 0.65f, 1.00f, 0.35f);       // thin blue atmosphere halo
         static readonly Color MarsDeltaDark = new Color(0.541f, 0.290f, 0.173f);   // #8a4a2c
         static readonly Color MarsDeltaLight = new Color(0.851f, 0.627f, 0.439f);   // #d9a070
         static readonly Color EuropaRidge = new Color(0.604f, 0.376f, 0.251f);   // #9a6040
@@ -491,26 +491,31 @@ namespace AstroScout
                 Gfx.MeshObj("Stars", MeshKit.Stars(1400, 1500f, def.seed, 2.2f), sm, skyRoot, Vector3.zero, Vector3.one, false, false);
             }
             // sun: disc + glow
-            float sunSize = def.id == "mars" ? 26f : def.id == "europa" ? 10f : def.id == "titan" ? 40f : 30f;
-            var glowMat = Gfx.Unlit(Gfx.A(def.sunColor, def.id == "titan" ? 0.35f : 0.9f), Blend.Add, Gfx.SoftDot(), 0, false, -40);
+            // Moon/Mars use the Sun's real angular size (the soft dot reads ~60% of its quad as the disc).
+            bool realSun = def.id == "moon" || def.id == "mars";
+            float sunSize = realSun ? 2f * 1450f * Mathf.Tan(def.sunDeg * 0.5f * Mathf.Deg2Rad) / 0.9f
+                          : def.id == "europa" ? 10f : def.id == "titan" ? 40f : 30f;
+            // Glow: Moon has no air, so only a small camera glare; Mars' aureole is drawn by the sky shader.
+            float glowA = def.id == "titan" ? 0.35f : def.id == "moon" ? 0.25f : def.id == "mars" ? 0.45f : 0.9f;
+            float glowK = def.id == "moon" ? 3f : def.id == "mars" ? 4f : 7f;
+            var glowMat = Gfx.Unlit(Gfx.A(def.sunColor, glowA), Blend.Add, Gfx.SoftDot(), 0, false, -40);
             var q = MeshKit.Quad();
             sunDisc = Gfx.Obj("Sun", skyRoot, sunDir * 1450f).transform;
-            var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : Color.white, Blend.Add, Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
-            Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * 7f, false, false);
-            if (def.id == "mars")   // real Mars sky: butterscotch by day, but blue right around the Sun (fine dust scatters blue forward)
-                Gfx.MeshObj("Blue halo", q, Gfx.Unlit(MarsSunHalo, Blend.Add, Gfx.SoftDot(), 0, false, -38), sunDisc, Vector3.zero, Vector3.one * sunSize * 2.8f, false, false);
+            var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : realSun ? SunCoreHdr : Color.white, Blend.Add, realSun ? SunDiscTex() : Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
+            Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * glowK, false, false);
             bb.items.Add(sunDisc);
 
             if (def.id == "moon")
             {
                 var em = Gfx.LitTex(PlanetTex.Get("earth", 256), Color.white, 0.3f);
-                // Earth is the hero of the Moon sky: bigger, with a soft blue halo behind it
-                const float earthSize = 140f;
+                // Earth from the Moon: 1.9° wide (~4x the Moon seen from Earth), low on the south-pole horizon.
+                // Its phase comes out right by itself: the sphere is lit by the same Sun light.
+                float earthSize = 2f * 1400f * Mathf.Tan(0.95f * Mathf.Deg2Rad);
                 Vector3 earthPos = Dir(35f, 6f) * 1400f;
                 var e = Gfx.MeshObj("Earth", MeshKit.Sphere(32, 48), em, skyRoot, earthPos, Vector3.one * earthSize, false, false);
                 e.transform.rotation = Quaternion.Euler(10f, 40f, 15f);
-                var halo = Gfx.MeshObj("Earth glow", MeshKit.Quad(), Gfx.Unlit(EarthGlow, Blend.Add, Gfx.SoftDot(), 0, false, -38), skyRoot, earthPos, Vector3.one * earthSize * 2.4f, false, false);
-                bb.items.Add(halo.transform);   // always faces the camera; the opaque Earth hides its middle
+                var halo = Gfx.MeshObj("Earth glow", MeshKit.Quad(), Gfx.Unlit(EarthGlow, Blend.Add, Gfx.SoftDot(), 0, false, -38), skyRoot, earthPos, Vector3.one * earthSize * 1.35f, false, false);
+                bb.items.Add(halo.transform);   // thin atmosphere rim; the opaque Earth hides the middle
             }
             if (def.id == "europa")
             {
@@ -526,6 +531,21 @@ namespace AstroScout
                 var ph = Gfx.MeshObj("Phobos", MeshKit.Rock(5, 0.35f), pm, skyRoot, Dir(250f, 38f) * 1400f, new Vector3(16f, 12f, 13f), false, false);
                 ph.transform.rotation = Quaternion.Euler(30f, 10f, 0);
             }
+        }
+
+        // Hard-edged disc (solid to 90% radius): at the Sun's real size it is only ~10 px wide,
+        // and a soft dot would blur to grey instead of a blinding white disc.
+        static Texture2D sunDiscTex;
+        static Texture2D SunDiscTex()
+        {
+            if (sunDiscTex == null)
+                sunDiscTex = Gfx.Tex(32, 32, (x, y) =>
+                {
+                    float dx = (x + 0.5f) / 16f - 1f, dy = (y + 0.5f) / 16f - 1f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    return new Color(1, 1, 1, 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.9f, 1f, d)));
+                }, false);
+            return sunDiscTex;
         }
 
         static Vector3 Dir(float az, float el)
@@ -548,7 +568,15 @@ namespace AstroScout
             RenderSettings.fog = def.fog;
             RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = def.fogColor;
             RenderSettings.fogStartDistance = def.fogStart; RenderSettings.fogEndDistance = def.fogEnd;
-            if (skyMat == null) skyMat = Gfx.Sky(def.skyTop, def.skyHorizon, def.skyBottom, sd, def.skyGlow, def.glowStrength, def.skyExp);
+            if (skyMat == null)
+            {
+                skyMat = Gfx.Sky(def.skyTop, def.skyHorizon, def.skyBottom, sd, def.skyGlow, def.glowStrength, def.skyExp);
+                if (skyMat != null)
+                {
+                    skyMat.SetFloat("_GlowExp", def.glowExp); skyMat.SetFloat("_GlowMix", def.glowMix);
+                    skyMat.SetColor("_HazeColor", def.hazeColor); skyMat.SetFloat("_Haze", def.haze);
+                }
+            }
             if (skyMat != null) { RenderSettings.skybox = skyMat; cam.clearFlags = CameraClearFlags.Skybox; }
             else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = def.skyHorizon; }
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
