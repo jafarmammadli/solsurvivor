@@ -2,6 +2,8 @@
 
 This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Core/Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`, `README.md`, `PLAN.md`, and the demo and submission. I also merge everyone's branches into `main`. If I need a change in Huseyn's files (`Game.cs`, `Data.cs`, `Mission.cs`, `Save.cs`, `Player/*`) or Seymur's (`World/*`, `Gfx.cs`, `Shaders/*`), I ask them instead of editing.
 
+> **UI restyle done while you were off (15 Nov):** every screen now follows the "Chunky Toy" profile in `UI_STYLE.md` (tokens and the `Chunky` effect in `Scripts/UI/Theme.cs`, components in `UIKit.cs`). `game_name` is now SOLSURVIVOR and fits the title. `README.md` and `PITCH.md` still need the rename.
+
 ## Final 12 hours (added 14 Nov — do this list, the steps below are reference)
 
 Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor, then ask questions. The pitch is now the main job. Feature freeze is 6 hours before the deadline.

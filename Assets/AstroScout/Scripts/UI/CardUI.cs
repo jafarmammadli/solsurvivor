@@ -175,40 +175,46 @@ namespace AstroScout
         WorldDef wdef; DiscoveryDef ddef; int index; bool isNew;
         public bool IsOpen { get { return root != null && root.gameObject.activeSelf; } }
 
+        // Layout grid (panel 1660 x 880): stage on the left, content column on the right with 48 px padding.
+        const float PW = 1660f, PH = 880f, X0 = 872f, Pad = 48f, ColW = PW - X0 - Pad;
+
         public void Build()
         {
             root = UI.Fill(UI.Root, "Card");
-            UI.Backdrop(root, new Color(0.02f, 0.03f, 0.08f, 0.78f), true);
-            var p = UI.Panel(root, "Panel", UI.PanelCol, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1660, 880), 1.4f, true);
+            UI.Scrim(root);
+            var p = UI.Surface(root, "Panel", PanelStyle.Card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PW, PH), null, Theme.Radius, true);
             panel = (RectTransform)p.transform;
 
-            var st = UI.Panel(panel, "Stage", Gfx.Hex("#081028"), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 0), new Vector2(800, 812), 1.2f, false);
+            var st = UI.Surface(panel, "Stage", PanelStyle.Inset, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 0), new Vector2(800, 812), Theme.Stage, Theme.RadiusSm);
             stage = (RectTransform)st.transform;
             stage.gameObject.AddComponent<RectMask2D>();
             stageContent = UI.Box(stage, "Content", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720, 720));
             host = stage.gameObject.AddComponent<AnimHost>();
 
-            float x0 = 870f, w = 1660f - x0 - 50f;
-            tagImg = UI.Panel(panel, "Tag", UI.Cyan, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0, -44), new Vector2(330, 56), 1.1f, false);
-            tag = UI.TxtOn(UI.Fill(tagImg.transform, "T", 12, 0, 12, 0), "", 26, UI.Ink, TextAnchor.MiddleCenter, UI.Black);
-            badgeImg = UI.Panel(panel, "Badge", UI.Yellow, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 + 345, -44), new Vector2(150, 56), 1.1f, false);
-            badge = UI.TxtOn(UI.Fill(badgeImg.transform, "T", 6, 0, 6, 0), "", 26, UI.Ink, TextAnchor.MiddleCenter, UI.Black);
+            var tl = new Vector2(0, 1);
+            tagImg = UI.Pill(panel, "Tag", "", Theme.Brand, Theme.Ink, tl, new Vector2(0, 0.5f), new Vector2(X0, -64), 48, 0, out tag, 22);
+            badgeImg = UI.Pill(panel, "Badge", "", Theme.Primary, Theme.Ink, tl, new Vector2(0, 0.5f), new Vector2(X0 + 300, -64), 48, 0, out badge, 22);
 
-            var tr = UI.Box(panel, "Title", new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0, -120), new Vector2(w, 130));
-            title = UI.TxtOn(tr, "", 54, Color.white, TextAnchor.UpperLeft, UI.Black);
-            var br = UI.Box(panel, "Body", new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0, -262), new Vector2(w, 300));
-            bodyBox = br; bodyX = x0;
-            body = UI.TxtOn(br, "", 31, new Color(0.88f, 0.91f, 1f), TextAnchor.UpperLeft, UI.Bold);
+            var tr = UI.Box(panel, "Title", tl, tl, new Vector2(X0, -112), new Vector2(ColW, 136));
+            title = UI.TxtOn(tr, "", 54, Theme.Text, TextAnchor.UpperLeft, UI.Black);
+            title.lineSpacing = 0.95f;
+            var br = UI.Box(panel, "Body", tl, tl, new Vector2(X0, -200), new Vector2(ColW, 270));
+            bodyBox = br; bodyX = X0;
+            body = UI.TxtOn(br, "", Theme.Size(TextStyle.Body), Theme.Text, TextAnchor.UpperLeft, UI.Bold);
             body.lineSpacing = 1.12f;
 
-            dataImg = UI.Panel(panel, "Data", new Color(1, 1, 1, 0.08f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(x0, 170), new Vector2(w, 124), 1.1f, false);
-            dataLbl = UI.TxtOn(UI.Box(dataImg.transform, "L", new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -12), new Vector2(w - 48, 34)), "", 24, UI.Muted, TextAnchor.MiddleLeft, UI.Bold);
-            dataVal = UI.TxtOn(UI.Box(dataImg.transform, "V", new Vector2(0, 0), new Vector2(0, 0), new Vector2(24, 10), new Vector2(w - 48, 62)), "", 38, Color.white, TextAnchor.MiddleLeft, UI.Black);
-            dataVal.resizeTextForBestFit = true; dataVal.resizeTextMinSize = 22; dataVal.resizeTextMaxSize = 38; dataVal.verticalOverflow = VerticalWrapMode.Truncate;
-            source = UI.TxtOn(UI.Box(panel, "Source", new Vector2(0, 0), new Vector2(0, 0), new Vector2(x0, 130), new Vector2(w, 34)), "", 22, UI.Muted, TextAnchor.MiddleLeft, UI.Semi);
+            // the real number: a paper card so it reads as "the fact"
+            var bl = new Vector2(0, 0);
+            dataImg = UI.Surface(panel, "Data", PanelStyle.Paper, bl, bl, new Vector2(X0, 196), new Vector2(ColW, 116), null, Theme.RadiusSm);
+            dataLbl = UI.TxtOn(UI.Box(dataImg.transform, "L", tl, tl, new Vector2(24, -10), new Vector2(ColW - 48, 32)), "", 22, Gfx.A(Theme.Ink, 0.6f), TextAnchor.MiddleLeft, UI.Black);
+            dataVal = UI.TxtOn(UI.Box(dataImg.transform, "V", bl, bl, new Vector2(24, 10), new Vector2(ColW - 48, 62)), "", Theme.Size(TextStyle.Number), Theme.Ink, TextAnchor.MiddleLeft, UI.Black);
+            dataVal.resizeTextForBestFit = true; dataVal.resizeTextMinSize = 22; dataVal.resizeTextMaxSize = Theme.Size(TextStyle.Number); dataVal.verticalOverflow = VerticalWrapMode.Truncate;
+            source = UI.TxtOn(UI.Box(panel, "Source", bl, bl, new Vector2(X0, 148), new Vector2(ColW, 30)), "", 20, Theme.TextDim, TextAnchor.MiddleLeft, UI.Semi);
 
-            cont = UI.Btn(panel, "Continue", "", UI.Cyan, UI.Ink, new Vector2(1, 0), new Vector2(-50 - 200, 74), new Vector2(400, 100), () => Close(), "next", 38);
-            replay = UI.Btn(panel, "Replay", "", new Color(1, 1, 1, 0.12f), Color.white, new Vector2(0, 0), new Vector2(x0 + 165, 74), new Vector2(330, 100), () => Replay(), "refresh", 28);
+            // one button row: Replay (secondary) | Continue (world colour), 16 px apart
+            const float bh = 96f, replayW = 290f, contW = ColW - replayW - Theme.S2;
+            replay = UI.Btn(panel, "Replay", "", BtnStyle.Secondary, bl, new Vector2(X0 + replayW * 0.5f, 74), new Vector2(replayW, bh), () => Replay(), "refresh", 28);
+            cont = UI.Btn(panel, "Continue", "", BtnStyle.Brand, bl, new Vector2(X0 + replayW + Theme.S2 + contW * 0.5f, 74), new Vector2(contW, bh), () => Close(), "next", 38);
             root.gameObject.SetActive(false);
         }
 
@@ -242,14 +248,17 @@ namespace AstroScout
             if (ddef == null) return;
             tag.text = wdef.name.ToString().ToUpperInvariant() + "  ·  " + (index + 1) + "/" + wdef.disc.Length;
             tagImg.color = wdef.accent;
+            UI.FitPill(tagImg, tag);
             badgeImg.gameObject.SetActive(isNew); badge.text = Loc.T("new");
+            UI.FitPill(badgeImg, badge);
+            badgeImg.rectTransform.anchoredPosition = new Vector2(X0 + tagImg.rectTransform.sizeDelta.x + Theme.S2, -64);
             title.text = ddef.title; body.text = ddef.text;
             // a two-line title pushes the body down so they don't touch
-            bodyBox.anchoredPosition = new Vector2(bodyX, title.preferredHeight > 80f ? -300f : -262f);
+            bodyBox.anchoredPosition = new Vector2(bodyX, title.preferredHeight > 80f ? -290f : -200f);
             dataLbl.text = Loc.T("real_data"); dataVal.text = ddef.data;
             source.text = Loc.T("source") + ": " + ddef.source;
             UI.SetLabel(cont, Loc.T("continue")); UI.SetLabel(replay, Loc.T("replay"));
-            ((Image)cont.targetGraphic).color = wdef.accent;
+            UI.SetBtnColor(cont, BtnStyle.Accent, wdef.accent);
         }
 
         void Replay()

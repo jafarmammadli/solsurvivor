@@ -13,6 +13,7 @@ Three people, three parts, one playable game. Each of us works with our own Clau
 - **`Data.cs` is split.** Seymur edits only the look of a world: sky, sun, ambient, fog, haze and ground colour lines, and the look fields of `WorldDef`. Everything else in `Data.cs` (oxygen, power, radiation, hazards, discoveries, facts, unlock rules) is Huseyn's.
 - **`Editor/DevBridge.cs`** is a shared test tool. Nobody edits it.
 - Each person edits their own plan file (`huseynplan.md`, `seymurplan.md`, `jafarplan.md`).
+- **UI profile:** all UI matches `UI_STYLE.md` (tokens in `Scripts/UI/Theme.cs`). No colour literals in `Scripts/UI`.
 
 ## What we deliver
 

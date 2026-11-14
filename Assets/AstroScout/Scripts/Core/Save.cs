@@ -19,6 +19,13 @@ namespace AstroScout
             set { PlayerPrefs.SetInt(P + "sound", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        // Moon solar storms follow real NASA flare timing (live if one is arriving now, else a replay of the last 30 days)
+        public static bool RealStorms
+        {
+            get { return PlayerPrefs.GetInt(P + "realstorms", 0) == 1; }
+            set { PlayerPrefs.SetInt(P + "realstorms", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
         public static bool TutorialSeen
         {
             get { return PlayerPrefs.GetInt(P + "tutorial", 0) == 1; }

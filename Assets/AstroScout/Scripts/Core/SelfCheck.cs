@@ -38,6 +38,12 @@ namespace AstroScout
             Check(SpaceWeather.FlareStrength("C1.0") < SpaceWeather.FlareStrength("M1.0") && SpaceWeather.FlareStrength("M9.9") < SpaceWeather.FlareStrength("X1.0"), "flare classes are ordered");
             Check(SpaceWeather.FlareStrength("X9.0") <= 1f && SpaceWeather.FlareStrength("Q2") < 0f && SpaceWeather.FlareStrength("") < 0f, "flare class parsing");
             Check(Mathf.Abs(Mathf.Lerp(5f, 10f, SpaceWeather.FlareStrength("M5.0")) - 8f) < 0.6f, "M-class storm stays near the balanced 8x");
+            // real-timing replay: in time order, never closer than one storm cycle
+            var plan = SpaceWeather.Replay(90f);
+            Check(plan.Count > 0 && Mathf.Approximately(plan[0].Key, 90f), "replay starts at the first storm time");
+            for (int i = 1; i < plan.Count; i++)
+                Check(plan[i].Key - plan[i - 1].Key >= SpaceWeather.MinStormGap - 0.01f && plan[i].Value.t >= plan[i - 1].Value.t, "replay storms are ordered and spaced");
+            Check(SpaceWeather.MinStormGap > 24f + 22f + Mission.ClearTime, "replay gap fits a whole storm");
             Debug.Log("[AstroScout] self check passed");
         }
 

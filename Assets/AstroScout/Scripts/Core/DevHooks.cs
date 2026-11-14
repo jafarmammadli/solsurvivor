@@ -74,7 +74,7 @@ namespace AstroScout
                         break;
                     }
                 case "cam": g.rig.yaw = F(a, 1, g.rig.yaw); g.rig.pitch = F(a, 2, g.rig.pitch); g.rig.dist = F(a, 3, g.rig.dist); break;
-                case "move": GameInput.DevStick = new Vector2(F(a, 1, 0), F(a, 2, 1)); GameInput.DevStickUntil = Time.unscaledTime + F(a, 3, 1); break;
+                case "move": GameInput.DevStick = new Vector2(F(a, 1, 0), F(a, 2, 1)); GameInput.DevStickUntil = Time.unscaledTime + F(a, 3, 1); GameInput.DevRun = a.Length > 4 && a[4] == "run"; break;   // move x y secs [run]
                 case "jump": GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + F(a, 1, 0.1f); break;
                 case "scan": GameInput.DevScanTap = true; break;
                 case "card": g.OpenCard(g.world.pois[(int)F(a, 1, 1)]); break;
@@ -86,8 +86,8 @@ namespace AstroScout
                     SpaceWeather.IsFlare = true; SpaceWeather.ClassType = a[1]; SpaceWeather.Strength = Mathf.Max(0f, SpaceWeather.FlareStrength(a[1]));
                     // Never show a forced class as live data: the HUD would claim "Real flare ... LIVE NASA DATA".
                     // X9.0 is the built-in real event (3 Oct 2024), so captures of it stay truthful.
-                    if (a[1] == "X9.0") SpaceWeather.PeakUtc = new System.DateTime(2024, 10, 3, 12, 18, 0, System.DateTimeKind.Utc);
-                    SpaceWeather.From = a[1] == "X9.0" ? SpaceWeather.Origin.BuiltIn : SpaceWeather.Origin.Saved;
+                    if (a[1] == "X9.0") { SpaceWeather.IsTest = false; SpaceWeather.PeakUtc = new System.DateTime(2024, 10, 3, 12, 18, 0, System.DateTimeKind.Utc); SpaceWeather.From = SpaceWeather.Origin.BuiltIn; }
+                    else { SpaceWeather.IsTest = true; SpaceWeather.PeakUtc = System.DateTime.UtcNow; SpaceWeather.From = SpaceWeather.Origin.Saved; }
                     if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
                     break;
                 case "click": // click Play / click Option 1 : presses the n-th visible UI button with that name, like a player would
@@ -103,6 +103,7 @@ namespace AstroScout
                         break;
                     }
                 case "selfcheck": SelfCheck.Run(); break;
+                case "hud": g.hud.Show(a.Length < 2 || a[1] != "off"); break;        // hud off|on: clean clips, the camera keeps following the player
                 case "photo": g.SetPhoto(a.Length < 2 || a[1] != "off"); break;     // photo on|off: free camera, HUD hidden (Seymur's screenshots)
                 case "fly": g.PhotoPlace(new Vector3(F(a, 1, 0), F(a, 2, 5), F(a, 3, 0)), F(a, 4, 0), F(a, 5, 10)); break;   // fly x y z yaw pitch (photo mode)
 #if ENABLE_INPUT_SYSTEM
@@ -114,10 +115,23 @@ namespace AstroScout
                     SpaceWeather.From = SpaceWeather.Origin.Saved;
                     if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
                     break;
+                case "realsun": Save.RealStorms = a.Length < 2 || a[1] != "off"; break;   // realsun on|off: real flare timing for Moon storms
+                case "arrive": // arrive M5.0 : pretend NASA logged this flare 1 h ago (tests the "arriving now" path)
+                    {
+                        var e = new SpaceWeather.Ev { flare = true, cls = a.Length > 1 ? a[1] : "M5.0", t = System.DateTime.UtcNow.AddHours(-1) };
+                        e.s = Mathf.Max(0f, SpaceWeather.FlareStrength(e.cls));
+                        SpaceWeather.Events.Add(e); SpaceWeather.Version++;
+                        break;
+                    }
+                case "replay": // log the replay plan for the current event list
+                    foreach (var kv in SpaceWeather.Replay(0f))
+                        Debug.Log("[AstroScout] replay +" + kv.Key.ToString("F0") + "s " + kv.Value.Label + " " + kv.Value.t.ToString("u") + " s=" + kv.Value.s.ToString("F2"));
+                    break;
                 case "weather":
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
-                              " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive +
-                              " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1"));
+                              " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive + " test=" + SpaceWeather.IsTest +
+                              " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1") +
+                              " events=" + SpaceWeather.Events.Count + " realSun=" + Save.RealStorms + " now=" + SpaceWeather.ArrivingNow);
                     break;
                 case "set":
                     if (a[1] == "o2") g.mission.o2 = F(a, 2, 100);
@@ -137,7 +151,7 @@ namespace AstroScout
                     {
                         var p = g.astro != null ? g.astro.transform.position : Vector3.zero;
                         Debug.Log("[AstroScout] mode=" + g.mode + " pos=" + p + " o2=" + g.mission.o2.ToString("F1") + " power=" + g.mission.power.ToString("F1") + " dose=" + g.mission.dose.ToString("F1") +
-                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
+                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " rescues=" + g.mission.rescues + " t=" + g.mission.elapsed.ToString("F0") + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
                         break;
                     }
                 case "wait": break;

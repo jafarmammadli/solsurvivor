@@ -29,6 +29,7 @@ namespace AstroScout
         public System.Action<float> OnLand;
         public System.Action<Vector3> OnStep;
 
+        const float JetCeiling = 25f;   // jetpack stops pushing this high above the ground (no endless climb)
         const float WalkSpeed = 3.0f, RunSpeed = 7.0f, JumpSpeed = 3.2f;
         // speed01 (O2 drain, camera follow) is measured against the old run speed, so the
         // balance pass stays valid: walking costs the same, running is simply faster.
@@ -188,7 +189,7 @@ namespace AstroScout
                     if (jumpDown && flapCooldown <= 0f && flaps < 4) { vel.y = Mathf.Min(vel.y + 2.4f, 4f); flaps++; flapCooldown = 0.35f; Sfx.Whoosh(); }
                     if (jumpHeld && airTime > 0.15f) { gliding = true; if (vel.y < -1.0f) vel.y = Mathf.MoveTowards(vel.y, -1.0f, 12f * dt); glideTime += dt; }
                 }
-                else if (canJet && jumpHeld && airTime > 0.22f && hasPower)
+                else if (canJet && jumpHeld && airTime > 0.22f && hasPower && transform.position.y < w.land.Height(transform.position.x, transform.position.z) + JetCeiling)
                 {
                     jetting = true;
                     vel.y += (gravity + 4.5f) * dt;
