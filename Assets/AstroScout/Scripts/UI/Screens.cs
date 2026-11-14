@@ -41,7 +41,7 @@ namespace AstroScout
         {
             title = UI.Fill(UI.Root, "Title");
             var shade = UI.Img(title, "Shade", UI.Soft, new Color(0.02f, 0.03f, 0.1f, 0.85f), new Vector2(0, 0.5f), new Vector2(200, 0), new Vector2(1700, 1700));
-            var t = UI.Txt(title, "Name", "ASTRO SCOUT", 132, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(120 + 600, -190), new Vector2(1200, 170), UI.Black);
+            var t = UI.Txt(title, "Name", Loc.T("game_name"), 132, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(120 + 600, -190), new Vector2(1200, 170), UI.Black);
             var sh = t.gameObject.AddComponent<Shadow>(); sh.effectColor = Gfx.A(UI.Cyan, 0.6f); sh.effectDistance = new Vector2(5, -5);
             tSub = UI.Txt(title, "Sub", "", 44, UI.Cyan, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(126 + 600, -305), new Vector2(1200, 60), UI.Bold);
             tPlay = UI.Btn(title, "Play", "", UI.Cyan, UI.Ink, new Vector2(0, 1), new Vector2(380, -455), new Vector2(520, 130), () => g.GoMap(), "play", 56);
@@ -154,7 +154,7 @@ namespace AstroScout
             HideAll();
             travelUi.gameObject.SetActive(true);
             var w = Data.Get(worldId);
-            trRoute.text = "Earth" + "  →  " + w.name;
+            trRoute.text = Loc.F("route", w.name);
             chipLbl[0].text = Loc.T("t_distance"); chipVal[0].text = w.distance;
             chipLbl[1].text = Loc.T("t_trip"); chipVal[1].text = w.trip;
             chipLbl[2].text = Loc.T("t_radio"); chipVal[2].text = w.radio;
@@ -384,7 +384,7 @@ namespace AstroScout
             tSub.text = Loc.T("subtitle");
             UI.SetLabel(tPlay, Loc.T("play")); UI.SetLabel(tJournal, Loc.T("journal"));
             UI.SetLabel(tSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
-            tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_ai") + "   ·   NASA Space Apps Challenge 2026";
+            tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_ai") + "   ·   " + Loc.T("credits_event");
             mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mScale.text = Loc.T("map_scale");
             if (selected != null) ShowPlanet(selected);
             pTitle.text = Loc.T("paused");
@@ -398,6 +398,8 @@ namespace AstroScout
         {
             bool portrait = Screen.height > Screen.width * 1.05f;
             if (rotate.gameObject.activeSelf != portrait) { rotate.gameObject.SetActive(portrait); rotate.SetAsLastSibling(); }
+            // the canvas is only ~500 units wide in portrait: wrap the text inside it
+            if (portrait) rotTxt.rectTransform.sizeDelta = new Vector2(Mathf.Min(900f, UI.Size.x - 60f), 300f);
         }
     }
 }
