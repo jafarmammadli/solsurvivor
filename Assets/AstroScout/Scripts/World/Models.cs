@@ -115,12 +115,19 @@ namespace AstroScout
         }
 
         // ---------------------------------------------------------- beacons
+        public const float BeamAlpha = 0.55f;
+        static Texture2D beamTex;   // shared by every beacon (same gradient)
+        static Mesh beamMesh;
+
         public static Transform Beacon(Transform parent, Color c, out Renderer beam, out Transform gem)
         {
             var root = Gfx.Obj("Beacon", parent, Vector3.zero).transform;
-            var tex = Gfx.Tex(4, 64, (x, y) => new Color(1, 1, 1, Mathf.Pow(1f - y / 63f, 1.6f)), false);
-            var bm = Gfx.Unlit(Gfx.A(c, 0.55f), Blend.Add, tex, 2, false, 5, UnityEngine.Rendering.CullMode.Off);
-            var b = Gfx.MeshObj("Beam", MeshKit.Cylinder(0.35f, 0.9f, 70f, 16, false, false), bm, root, Vector3.zero, Vector3.one, false, false);
+            if (beamTex == null) beamTex = Gfx.Tex(4, 64, (x, y) => new Color(1, 1, 1, Mathf.Pow(1f - y / 63f, 1.6f)), false);
+            if (beamMesh == null) beamMesh = MeshKit.Cylinder(0.35f, 0.9f, 70f, 16, false, false);
+            // own material per beacon so each one can pulse on its own phase (WorldScene.Tick)
+            var bm = Gfx.Unlit(Gfx.A(c, BeamAlpha), Blend.Add, beamTex, 2, false, 5, UnityEngine.Rendering.CullMode.Off);
+            bm.SetFloat("_FogKeep", 0.6f);   // stay visible through Titan haze / Mars dust
+            var b = Gfx.MeshObj("Beam", beamMesh, bm, root, Vector3.zero, Vector3.one, false, false);
             beam = b.GetComponent<Renderer>();
             var g = Gfx.MeshObj("Gem", MeshKit.Octahedron(0.45f), Gfx.Hologram(c, 1.8f, 30f), root, Vector3.up * 3.6f, Vector3.one, false, false);
             gem = g.transform;

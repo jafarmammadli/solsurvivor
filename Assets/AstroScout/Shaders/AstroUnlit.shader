@@ -8,6 +8,7 @@ Shader "AstroScout/Unlit"
         _BaseMap ("Texture", 2D) = "white" {}
         _VCol ("Use Vertex Color", Float) = 0
         _Fog ("Fog (0 off, 1 on, 2 fade to black)", Float) = 1
+        _FogKeep ("Min brightness kept in fog (mode 2)", Range(0,1)) = 0
         _SrcBlend ("Src Blend", Float) = 1
         _DstBlend ("Dst Blend", Float) = 0
         _ZWrite ("ZWrite", Float) = 1
@@ -37,6 +38,7 @@ Shader "AstroScout/Unlit"
                 half4 _BaseColor;
                 half _VCol;
                 half _Fog;
+                half _FogKeep;
                 half _SrcBlend;
                 half _DstBlend;
                 half _ZWrite;
@@ -72,7 +74,8 @@ Shader "AstroScout/Unlit"
             half4 frag (Varyings i) : SV_Target
             {
                 half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor * i.color;
-                if (_Fog > 1.5) c.rgb = MixFogColor(c.rgb, half3(0,0,0), i.fogFactor);
+                // fade to black (for additive): _FogKeep keeps beacons visible through thick fog
+                if (_Fog > 1.5) c.rgb *= max(MixFogColor(half3(1,1,1), half3(0,0,0), i.fogFactor).r, _FogKeep);   // MixFogColor returns 1 when fog is off
                 else if (_Fog > 0.5) c.rgb = MixFog(c.rgb, i.fogFactor);
                 return c;
             }
