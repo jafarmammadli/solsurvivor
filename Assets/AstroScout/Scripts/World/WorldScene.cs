@@ -177,6 +177,7 @@ namespace AstroScout
         // Painter colors as constants: Gfx.Hex parses a string, and the painters run per pixel.
         static readonly Color MoonShadowFloor = new Color(0.075f, 0.090f, 0.130f);   // cold blue-black
         static readonly Color EarthGlow = new Color(0.40f, 0.65f, 1.00f, 0.28f);       // thin blue atmosphere halo
+        static readonly Color MarsSunHalo = new Color(0.45f, 0.65f, 1.00f, 0.6f);      // blue glow around the Mars sun
         static readonly Color MarsDeltaDark = new Color(0.541f, 0.290f, 0.173f);   // #8a4a2c
         static readonly Color MarsDeltaLight = new Color(0.851f, 0.627f, 0.439f);   // #d9a070
         static readonly Color EuropaRidge = new Color(0.604f, 0.376f, 0.251f);   // #9a6040
@@ -216,20 +217,30 @@ namespace AstroScout
                             {
                                 // permanently shadowed crater: near-black floor with a cold blue tint, so it reads as "special"
                                 float pd = (new Vector2(x, z) - psr.c).magnitude / psr.r;
-                                float shade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.0f, pd));
-                                c = Color.Lerp(c, MoonShadowFloor, shade * 0.8f);
+                                // whole bowl stays dark (walls too: the low sun never reaches inside), only the rim stays lit
+                                float shade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1.02f, pd));
+                                c = Color.Lerp(c, MoonShadowFloor, shade * 0.85f);
                             }
                             break;
                         }
                     case "mars":
                         {
                             var f = land.fans[0]; Vector2 q = new Vector2(x, z) - f.c;
-                            if (q.magnitude < f.len && Vector2.Angle(f.dir, q) < 70f)
+                            float fanAng = Vector2.Angle(f.dir, q);
+                            if (q.magnitude < f.len && fanAng < 70f)
                             {
-                                float band = Mathf.Sin(h * 2.6f) * 0.5f + 0.5f;
-                                c = Color.Lerp(c, Color.Lerp(MarsDeltaDark, MarsDeltaLight, band), 0.65f);
+                                // sedimentary layers: alternating bands by height, thin dark line at each layer boundary
+                                float edge = (1f - Mathf.InverseLerp(50f, 70f, fanAng)) * (1f - Mathf.InverseLerp(0.8f * f.len, f.len, q.magnitude));
+                                float k = h / 0.6f; int layer = Mathf.FloorToInt(k); float t = k - layer;
+                                Color band = (layer & 1) == 0 ? MarsDeltaDark : MarsDeltaLight;
+                                if (t < 0.12f) band *= 0.75f;
+                                c = Color.Lerp(c, band, 0.8f * edge);
                             }
                             c = Color.Lerp(c, def.groundDark, Mathf.Clamp01(slope * 2.2f) * 0.4f);
+                            // wind ripples across the sand, perpendicular to the dune wind
+                            Vector2 wd = land.duneDir.normalized;
+                            float rip = Mathf.Sin((x * wd.x + z * wd.y) * (Mathf.PI * 2f / 2.4f) + fine * 6f);
+                            c *= 1f + rip * 0.06f * (1f - Mathf.Clamp01(slope * 3f));
                             break;
                         }
                     case "europa":
@@ -486,6 +497,8 @@ namespace AstroScout
             sunDisc = Gfx.Obj("Sun", skyRoot, sunDir * 1450f).transform;
             var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : Color.white, Blend.Add, Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
             Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * 7f, false, false);
+            if (def.id == "mars")   // real Mars sky: butterscotch by day, but blue right around the Sun (fine dust scatters blue forward)
+                Gfx.MeshObj("Blue halo", q, Gfx.Unlit(MarsSunHalo, Blend.Add, Gfx.SoftDot(), 0, false, -38), sunDisc, Vector3.zero, Vector3.one * sunSize * 2.8f, false, false);
             bb.items.Add(sunDisc);
 
             if (def.id == "moon")
@@ -545,7 +558,13 @@ namespace AstroScout
         }
 
         // --------------------------------------------------------- runtime
-        public void SetFog(float end) { RenderSettings.fogEndDistance = end; }
+        // Linear fog breaks when start > end (everything near the camera turns solid fog, far things clear),
+        // so pull the start in with the end. The dust storm sets end to 55 m while Mars' start is 60 m.
+        public void SetFog(float end)
+        {
+            RenderSettings.fogEndDistance = end;
+            RenderSettings.fogStartDistance = Mathf.Min(def.fogStart, end * 0.2f);
+        }
 
         public void Collide(ref Vector3 p, float radius)
         {
@@ -589,6 +608,21 @@ namespace AstroScout
             if (lakeMat != null) lakeMat.SetTextureOffset("_BaseMap", new Vector2(t * 0.004f, t * 0.002f));
             if (prints != null) prints.Tick();
             if (streaks != null) streaks.Tick(dt, playerPos, SunDir(), cam);
+            TintSkyForDust();
+        }
+
+        // Dust storm: Mission pulls the fog in (fogEnd -> 55 m); the sky follows it toward the dust color.
+        float skyDust = -1f;
+        void TintSkyForDust()
+        {
+            if (skyMat == null || def.hazard != Hazard.DustStorm || !def.fog) return;
+            float k = Mathf.Clamp01(Mathf.InverseLerp(def.fogEnd, 55f, RenderSettings.fogEndDistance));
+            if (Mathf.Abs(k - skyDust) < 0.003f) return;
+            skyDust = k;
+            float w = k * 0.85f;
+            skyMat.SetColor("_Top", Color.Lerp(def.skyTop, def.fogColor * 0.8f, w));
+            skyMat.SetColor("_Horizon", Color.Lerp(def.skyHorizon, def.fogColor, w));
+            skyMat.SetColor("_Bottom", Color.Lerp(def.skyBottom, def.fogColor, w));
         }
 
         public DustDevil DevilAt(Vector3 p)
