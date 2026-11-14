@@ -5,7 +5,7 @@ Drafts for the slides, the 30-second video and the Space Apps form. Things in [s
 ## Open questions before we submit
 
 1. **Start-date rule.** Space Apps projects are meant to be started during the hackathon (14 Nov). Our prototype is older. Ask the local organisers now, in writing, whether we can submit it and how to describe it. The form text below has a sentence for this under "Hackathon journey"; change it to match their answer. Do not submit before we have the answer.
-2. **Name.** The repo is SolSurvivor, the title screen says ASTRO SCOUT. Pick one for the form and the slides.
+2. **Name.** SolSurvivor everywhere (repo, title screen, form, slides). Decided.
 3. **Challenge.** [Which Space Apps challenge are we entering?] The summary's first line should use that challenge's own words.
 
 ## Slides (5 slides, about 3 minutes)
@@ -52,17 +52,17 @@ Clips come from Seymur. Record at 1920×1080, sound on, no editor UI. Times are 
 | 11–15 s | Walk, one long Moon jump, the compass dot, the scan ring filling | "Find 24 real discoveries." |
 | 15–20 s | Discovery card: animation playing, the real number and the source line | "Every card: a real number and its NASA or ESA source." |
 | 20–26 s | Moon storm: orange banner, the line "Real flare: M3.5 … (NASA DONKI)" with the LIVE NASA DATA tag, run into the cave, "You are sheltered" | "This storm is real. Today's solar flare, live from NASA DONKI." |
-| 26–30 s | Mission report with three stars, then the game name | "[Game name]. Explore. Learn. Get home." |
+| 26–30 s | Mission report with three stars, then the game name | "SolSurvivor. Explore. Learn. Get home." |
 
 Clips to ask Seymur for: title orbit, map and launch, travel and landing, a Moon jump plus a scan, one card (the Moon pit or ice card reads well), the storm from warning to shelter, a three-star report.
 
 ## Space Apps form text
 
-**Project name:** [SolSurvivor / Astro Scout]
+**Project name:** SolSurvivor
 
 **High-level summary (about 100 words)**
 
-[Game name] is a 3D exploration game that lets children feel real space science instead of reading it. A junior astronaut and the robot Bip walk on the Moon, Mars, Europa and Titan under each world's real gravity, and scan 24 discoveries. Each discovery opens a card with a short animation, one real number and its NASA or ESA source. Oxygen, power and radiation make the player plan every trip. The Moon's solar storm is driven by a real solar flare fetched live from NASA's DONKI space-weather database, so the danger in the game changes with the real Sun.
+SolSurvivor is a 3D exploration game that lets children feel real space science instead of reading it. A junior astronaut and the robot Bip walk on the Moon, Mars, Europa and Titan under each world's real gravity, and scan 24 discoveries. Each discovery opens a card with a short animation, one real number and its NASA or ESA source. Oxygen, power and radiation make the player plan every trip. The Moon's solar storm is driven by a real solar flare fetched live from NASA's DONKI space-weather database, so the danger in the game changes with the real Sun.
 
 **Detailed project description**
 

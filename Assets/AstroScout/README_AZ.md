@@ -1,4 +1,4 @@
-# SolSurvivor (oyundakı ad: ASTRO SCOUT) — kiçik astronavtın kəşfləri
+# SolSurvivor — kiçik astronavtın kəşfləri
 
 Uşaq astronavt və robot köməkçisi Bip Ayda, Marsda, Avropada və Titanda gəzir, 24 real kəşf tapır. Hər kəşfdən sonra qısa öyrədici animasiya çıxır. Oksigen, enerji və radiasiya oyunçunu seçim etməyə məcbur edir: uzağa getsən daha çox tapırsan, amma vaxtında bazaya qayıtmalısan.
 

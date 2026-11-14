@@ -1,4 +1,4 @@
-# SolSurvivor (in-game title: ASTRO SCOUT)
+# SolSurvivor
 
 Team: Yaxsi oglanlar qrupu · NASA Space Apps Challenge 2026
 
