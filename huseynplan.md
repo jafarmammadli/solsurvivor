@@ -1,0 +1,164 @@
+# Huseyn's Plan — SolSurvivor (NASA Space Apps)
+
+My part: **Core gameplay & player** — the game loop, physics, Bip the robot, input, save system, and all data.
+
+Files I own: `Assets/AstroScout/Scripts/Core/Game.cs`, `Mission.cs`, `Data.cs`, `Save.cs`, `GameInput.cs`, `DevHooks.cs`, `Scripts/Player/Astronaut.cs`, `Robot.cs`, `CameraRig.cs`
+
+---
+
+## 1. Quick Fixes (do these first — 15 min)
+
+- [ ] **Fix compiler warning: `Robot.mood`** (`Robot.cs`)
+  - Field declared but never assigned. Wire it: in `Mission.Tick()`, call `bip.SetMood(0/1/2)` based on o2/hazard state. Mood 0 = ok (green), 1 = warning (yellow), 2 = danger (red). This also makes Bip visually react to danger — free feedback for the player.
+
+- [ ] **Fix compiler warning: `Mission.saidCold`** (`Mission.cs`)
+  - Field declared but never used. `Data.BipRain` dialogue line exists. Wire it: in `Mission.Hazards()`, when cold/rain kicks in on Titan and `!saidCold`, call `bip.Talk()` and set `saidCold = true`. Resets in `Begin()`.
+
+- [ ] **Audit `DevHooks.cs` for any editor-only #if guards**
+  - Make sure no dev code runs in release builds. All the `DevHooks` file-watchers should be wrapped in `#if UNITY_EDITOR`.
+
+---
+
+## 2. Gameplay Balance — target 3–5 min per mission (`Data.cs`, `Mission.cs`)
+
+Each `WorldDef` in `Data.cs` has: `o2Drain`, `heater` (power drain for heating), `radRate`, `hazard`.
+
+Current world definitions to verify/tune:
+
+| World  | Gravity | o2Drain | heater | radRate | Hazard     |
+|--------|---------|---------|--------|---------|------------|
+| Moon   | 1.62    | check   | check  | check   | solar storm|
+| Mars   | 3.72    | check   | check  | check   | dust storm |
+| Europa | 1.31    | check   | check  | check   | radiation  |
+| Titan  | 1.35    | check   | check  | check   | cold/rain  |
+
+- [ ] **Test each world** — press Play, launch into each, time the mission. Adjust `o2Drain` so a careful player finishes in 3–5 min. A reckless player (ignoring storms, no vest) should fail in ~90 sec.
+- [ ] **Europa**: radiation (`radRate`) should be the primary pressure — push players to use the vest more than on other worlds.
+- [ ] **Titan**: `heater` drain should be significant — cold costs power, so players must balance exploration speed vs warmth.
+- [ ] **Moon**: solar storm is the main danger — without storm it should feel easy and tutorial-like (it's the first world).
+- [ ] **Confirm**: all 6 POIs per world are reachable in time with ~30% o2 to spare on a good run.
+
+---
+
+## 3. Hazard System — warnings and fair outcomes (`Mission.cs`)
+
+`Mission.Hazards(float dt)` manages solar storms, dust storms, cold/rain. `Mission.Tick()` drives warnings via HUD/Bip.
+
+- [ ] **Solar storm (Moon)**: player gets a warning banner before the storm hits. Confirm `hazardPhase` → banner → actual damage flow is at least 5 seconds of warning. Test with `DevHooks`: `storm` command.
+- [ ] **Dust storm (Mars)**: same — warning banner before visibility drops and movement slows. If movement isn't slowed during dust, add a drag multiplier in `Astronaut.Tick()` when `mission.dustActive`.
+- [ ] **Cold/Rain (Titan)**: `saidCold` Bip dialogue + HUD power drain indicator. When heater can't keep up (power = 0), o2 should drain faster — confirm this cascade is in `Mission.Tick()`.
+- [ ] **Radiation (Europa)**: vest toggle (`ToggleVest()`) should visibly reduce `radRate`. Confirm vest slows dose accumulation by ~70%. Bip should nag if near a radiation source without vest on.
+- [ ] **All hazards**: after the hazard ends, give the player 2–3 seconds of visual "all clear" before resetting drain rates. Avoids confusing sudden resource swings.
+
+---
+
+## 4. Win / Lose Flow — clarity (`Game.cs`, `Mission.cs`)
+
+- [ ] **Win (return to base)**: `FinishMission()` → `ShowSummary(false)`. Confirm the summary screen shows: discoveries found, stars earned (0–3), time taken, and a "you learned X" highlight. Coordinate with Jafar if summary UI needs new fields.
+- [ ] **Lose (o2 = 0)**: `Rescue()` in `Mission.cs` → `FadeRescue()` in `Game.cs` → respawn at base. Confirm that after 3 rescues (check `mission.rescues` count) the game shows a proper fail/game-over state rather than infinite rescues.
+- [ ] **Radiation death** (`OnDoseFull`): confirm `Game.cs` handles `OnDoseFull` event → `ShowSummary(true)` path → distinct "you got too much radiation" fail message. This is a different lose condition from o2.
+- [ ] **Retry button**: on the fail/summary screen, "Try Again" should call `Game.ReplayWorld()`. Confirm it resets `Mission` state fully (o2, power, dose, found count, rescues).
+
+---
+
+## 5. Movement Feel per World (`Astronaut.cs`, `Data.cs`)
+
+`Astronaut.gravity` is set when entering a world from `WorldDef.gravity`.
+
+- [ ] **Moon (1.62 m/s²)**: jumps feel floaty and high — good. Confirm jump arc reaches ~4m height. No jetpack, no glide. This is the tutorial world so movement should feel immediately fun.
+- [ ] **Mars (3.72 m/s²)**: noticeably heavier than Moon. Jetpack (`canJet = true`) should feel useful here. Confirm `Astronaut.Tick()` uses `hasPower` from mission correctly — no jetpack if power = 0.
+- [ ] **Europa (1.31 m/s²)**: slightly lower gravity than Moon. Jetpack on. Combined with low gravity, jetpack should let players cross large gaps — this is a fun design moment.
+- [ ] **Titan (1.35 m/s²)**: `titanWings = true`, `canJet = false`. 4 flap limit (`flaps` field). Confirm gliding works — after a jump, holding jump should extend air time noticeably. After 4 flaps, wings fold. Resets on landing.
+- [ ] **Vest penalty**: `Astronaut.cs` slows speed by 22% when `vest = true`. Check this feels fair — player should feel the tradeoff but not be punished too hard for being safe.
+- [ ] **Walk/run feel**: hold Shift = run. Confirm run speed (5.2) vs walk (3.0) gap is noticeable on all 4 worlds.
+
+---
+
+## 6. Bip the Robot — wire everything up (`Robot.cs`, `Mission.cs`)
+
+Bip is the main feedback channel for new players. Right now `mood` is unset and `saidCold` never fires.
+
+- [ ] **Wire `bip.SetMood()`** (from Quick Fixes §1): call it from `Mission.Tick()`:
+  - Mood 0 (green): o2 > 50 and no active hazard
+  - Mood 1 (yellow): o2 30–50 or hazard active
+  - Mood 2 (red): o2 < 30 or dose > 70
+- [ ] **Wire cold warning** (from Quick Fixes §1): Bip talks when Titan cold starts.
+- [ ] **Discovery proximity**: confirm `Robot.Tick()` updates `lookTarget` to point toward the nearest undiscovered POI within range. If this isn't wired: in `Mission.Tick()`, find nearest undiscovered `Poi`, set `bip.lookTarget = nearestPoi.transform`. This is Bip's "hint" mechanic.
+- [ ] **Low o2 nag**: `Data.BipO2Low` dialogue line exists. Confirm it fires when o2 < 20 and hasn't been said this minute. Use same pattern as `saidCold`.
+- [ ] **Vest nag**: `Data.BipVestOn` exists. When near a radiation source (`radRate` elevated) and vest is off, Bip should suggest it.
+
+---
+
+## 7. Progress & Save — world unlocking (`Save.cs`, `Game.cs`)
+
+Currently `Save.cs` persists: lang, suit, sound, found-mask per world, stars per world. **No world unlock tracking exists.** All 4 worlds are always selectable on the map.
+
+- [ ] **Decision**: for the hackathon, keep all worlds unlocked (simpler, judges can explore any world freely). OR lock Mars/Europa/Titan until Moon is completed (more gamey). **Recommended: keep all unlocked** — judges have limited time.
+- [ ] If unlocking is added later: add `Save.SetWorldUnlocked(string id)` and `Save.IsWorldUnlocked(string id)` to `Save.cs`, call `SetWorldUnlocked("mars")` when Moon summary is shown. Tell Seymur/Jafar to use this in `SolarMap.cs` for locked visual state.
+- [ ] **Stars persist correctly**: confirm `Save.SetStars()` only upgrades (never downgrades) — the code says `only if higher` so this should be fine. Test: get 2 stars, then get 1 star on retry — should still show 2.
+- [ ] **ResetAll()**: confirm the DevHooks `reset` command calls `Save.ResetAll()`. Useful for judges demoing on a device that was already played.
+
+---
+
+## 8. Input — keyboard and touch, both work (`GameInput.cs`)
+
+`GameInput.Update()` already merges keyboard, mouse, gamepad, touch, UI, and dev bridge.
+
+- [ ] **Keyboard test** (all worlds): WASD move, Space jump, E scan, F toggle vest, Esc pause, M map, P pause. Run through each action in each world.
+- [ ] **Touch test** (Unity Device Simulator): left joystick moves, right side jump button, camera drag, pinch zoom. Scan button appears when near a POI. Test on iPhone SE size (smallest common screen).
+- [ ] **Gamepad test** (optional): left stick move, A jump, X scan, Start pause. Nice to have for demo setup.
+- [ ] **Edge case**: if player switches between touch and keyboard mid-session, `TouchMode` flag should update cleanly. Tap the screen → `TouchMode = true` → touch controls appear. Press keyboard → `TouchMode = false` → touch controls fade.
+- [ ] **Camera feel**: CameraRig pitch range is -8 to 62 degrees. Confirm zoom range (3.5–16) feels right. Auto-yaw behind player triggers after 1.4s idle — confirm it doesn't snap jarringly.
+
+---
+
+## 9. Data Sources — every fact must have a NASA/ESA citation (`Data.cs`)
+
+Each `DiscoveryDef` has a `source` field. All 24 must be non-empty strings with a real URL or citation.
+
+- [ ] **Audit all 24 `source` fields** in `Data.cs` — grep for empty `source = ""` and fill them.
+- [ ] **Moon discoveries** (6): confirm sources cite NASA/JAXA/ESA lunar data.
+- [ ] **Mars discoveries** (6): Perseverance/Curiosity/MAVEN papers or nasa.gov pages.
+- [ ] **Europa discoveries** (6): Galileo mission + Hubble plume papers.
+- [ ] **Titan discoveries** (6): Cassini-Huygens mission data.
+- [ ] Work with Jafar — the source strings appear on discovery cards (Jafar's UI). The format is: `"NASA/ESA: short title — url"` or similar. Align on the display format.
+- [ ] **Cross-check gravity/temp/day values** in `WorldDef` and `PlanetInfo` against NASA fact sheets. These numbers appear in Travel and Map UI — judges may notice wrong values.
+
+---
+
+## 10. Performance — stable 60 fps on mobile (`Astronaut.cs`, `Robot.cs`, `CameraRig.cs`)
+
+DevBridge logs show 43–59 fps during testing. Target: steady 60 fps on a mid-range Android.
+
+- [ ] **Profile in Play mode**: use Unity Profiler while in a world with storm active + all 6 POIs visible. Find the heaviest `Update()` call.
+- [ ] **Astronaut.Animate()**: this runs every frame and rebuilds transform positions for body parts. If called in `Update()`, consider caching transform lookups — avoid `GetComponent` calls inside it.
+- [ ] **Land mesh**: terrain mesh is baked on world load. Confirm it's not being rebuilt every frame.
+- [ ] **Robot scanning beam**: `beamT` scale pulses every frame. Confirm it's a simple `Mathf.Sin` — this is fine.
+- [ ] **Camera clipping check**: `CameraRig.Apply(land)` calls a terrain height query every frame. Confirm it uses a cached result if the camera hasn't moved.
+- [ ] Ask Seymur to check mobile URP settings (`Assets/Settings/Mobile_*`) — rendering is his domain, but flag if Profiler shows the GPU bottleneck is in a draw call you can influence.
+
+---
+
+## Priority Order for the Hackathon
+
+| # | Task | Time est. | Why first |
+|---|------|-----------|-----------|
+| 1 | Fix 2 compiler warnings (§1) | 15 min | Zero-cost polish |
+| 2 | Test all 4 worlds end-to-end (§2, §4) | 1 h | Discover what's broken |
+| 3 | Wire Bip mood + cold warning (§6) | 30 min | Player feedback is crucial |
+| 4 | Tune balance per world (§2) | 1–2 h | Biggest gameplay impact |
+| 5 | Hazard warnings + outcomes (§3) | 1 h | Fairness for new players |
+| 6 | Win/lose flow (§4) | 30 min | Required for judges to finish a run |
+| 7 | Audit data sources (§9) | 1 h | Judges check these |
+| 8 | Input testing on touch (§8) | 30 min | Mobile demo |
+| 9 | Performance pass (§10) | 1 h | Only if below 55 fps consistently |
+| 10 | Save/progress (§7) | 20 min | Mostly already done |
+
+---
+
+## Shared / Cross-team notes
+
+- **`Data.cs` and `Game.cs` are mine** — if Seymur needs a new world field (e.g. fog density) or Jafar needs a new event (e.g. `OnJournalOpen`), tell me in chat. I'll add it and push quickly.
+- **Don't touch `SampleScene.unity`** — everything is built in code. No scene commits.
+- **Branch**: work on `huseyn/<topic>`, merge to `main` only after pressing Play with no console errors.
+- **Demo device**: before the final submit, test on a real Android or iPhone if possible. Device Simulator is not a substitute.
