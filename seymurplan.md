@@ -22,11 +22,11 @@ Under 12 hours are left. Judges will not play: they see a video, slides and a li
 
 Done and pushed, waiting for the merge: storm visual scaled by the real flare, Mars dust storm, Europa and Titan looks, real Moon and Mars skies. All of it is in `seymur/europa-titan`, which merges cleanly into `main`.
 
-- [ ] **Tell Jafar to merge `seymur/europa-titan` now** (it contains `real-skies`, `solar-storm` and `dust-storm`). After that, new work goes on a fresh branch off the updated `main`.
-- [ ] **Titan haze: set it yourself.** New team rule: the look lines of `WorldDef` in `Data.cs` are yours. Put `hazeColor = #e8a866, haze = 0.6` on Titan, check that discoveries are still readable.
-- [ ] **First Windows build, right away.** No build has ever been made and shaders load from `Resources`. Check: no pink materials, sky and hologram shaders work, the new sky reflection cubemaps work, linear fog on Mars and Titan, fonts show, the real flare loads from NASA. Fix in `AssetSetup.cs`. This build is the backup for the live demo.
+- [ ] **Tell Jafar to merge `seymur/rocket-rain` now** (contains `europa-titan` + rocket launch, Titan rain, build fix; merges cleanly into `main` as of 14 Nov) (it contains `real-skies`, `solar-storm` and `dust-storm`). After that, new work goes on a fresh branch off the updated `main`.
+- [x] **Titan haze: set it yourself.** (Done `2cb7c43`: haze band on; base view and the 50 m beacon still readable.) New team rule: the look lines of `WorldDef` in `Data.cs` are yours. Put `hazeColor = #e8a866, haze = 0.6` on Titan, check that discoveries are still readable.
+- [x] **First Windows build, right away.** (Done 14 Nov, output in `Desktop/SolSurvivorBuild`. First build had every Lit object pink: fixed by shipping `AstroMats/Lit.mat`. Title verified; NASA flare loads in the build. Still to eyeball in the build: Mars/Titan fog, Europa/Titan sky.) No build has ever been made and shaders load from `Resources`. Check: no pink materials, sky and hologram shaders work, the new sky reflection cubemaps work, linear fog on Mars and Titan, fonts show, the real flare loads from NASA. Fix in `AssetSetup.cs`. This build is the backup for the live demo.
 - [ ] **Capture for Jafar by T−5 h:** 1080p screenshots + a 5–10 s clip of each: Moon low Sun + Earth, Moon storm at X strength with the flare banner, Mars dust devil and dust storm, Europa plume + Jupiter, Titan rain + sea + Saturn, map, rocket launch. Use `tp`, `cam`, `shot`, `timescale`, `flare X9.0`, `storm`; Huseyn is adding `hud off`.
-- [ ] **Check every discovery beacon is visible from the base direction** on all 4 worlds after the new fog and haze.
+- [x] **Check every discovery beacon is visible from the base direction** (Terrain line-of-sight script: all 24 beacons visible from the base; Moon crater + cave show from 8 m up the beam.) on all 4 worlds after the new fog and haze.
 - [ ] **Rebuild Windows once after the feature freeze.**
 
 **Cut, do not do:** effects to `ParticleSystem`, indexed terrain mesh, post-processing Volume, radiation shimmer on Europa, map polish (Phase 4), parent planets in travel (Phase 5), phone fps and memory targets, baseline profiling (Phase 0).
@@ -66,7 +66,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 ## 3. Phase 1: Stability & performance (must-have, before +12 h)
 
 - [x] ~~**Free memory on world unload.**~~ Done by Jafar's port: worlds are built once and reused. Only verify in the Profiler that memory stays flat after 5+ world switches.
-- [ ] **Faster world load.** Measured: Moon 1042 ms total, 929 ms of it terrain paint (under the 1.5 s target). Done: painter colors as constants, crater-mask early-out, load time logged. Worlds are already built once per session (port). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
+- [x] **Faster world load.** Now ~160 ms (parallel terrain/planet paint, `2cb7c43`). Measured: Moon 1042 ms total, 929 ms of it terrain paint (under the 1.5 s target). Done: painter colors as constants, crater-mask early-out, load time logged. Worlds are already built once per session (port). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
 - [x] ~~**Batch rocks.**~~ Done by the port (`StaticBatchingUtility.Combine`).
 - [ ] **Cheaper effects.** Move rain, plumes and storm streaks to `ParticleSystem` (or one dynamic mesh each). (Footprint index already fixed by the port.)
 - [ ] **Mobile URP tuning** (`Mobile_RPAsset`): shadow distance ~60 m, 1–2 cascades, soft shadows off on low tier, render scale ~0.85, HDR off unless bloom is used.
