@@ -122,6 +122,12 @@ namespace AstroScout
             if (jetSrc.volume <= 0.001f && jetSrc.isPlaying) jetSrc.Stop();
         }
 
+        // Jet loop is only updated while the astronaut moves; call this whenever play stops (pause, card, menus).
+        public static void StopJet()
+        {
+            if (jetSrc != null && jetSrc.isPlaying) { jetSrc.volume = 0f; jetSrc.Stop(); }
+        }
+
         // ambient loop: "wind", "hum" or null
         public static void Ambient(string kind, float vol)
         {

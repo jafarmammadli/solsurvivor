@@ -20,11 +20,13 @@ namespace AstroScout
 
         // read by the game
         public static Vector2 Move;
-        public static bool Run, JumpHeld, JumpDown, ScanDown, PauseDown, MapDown, ConfirmDown;
+        public static bool Run, JumpHeld, JumpDown, ScanDown, PauseDown, MapDown;
+        public static int NavX;          // -1 / +1 on the frame left / right is pressed (menus, map)
+        public static bool UsingPad;     // last input came from a gamepad (for button prompts)
         public static Vector2 CamDelta;
         public static float Zoom;
         public static bool TouchMode;
-        static bool jumpWasHeld;
+        static bool jumpWasHeld; static int stickWasX;
 
         public static void Init()
         {
@@ -33,7 +35,7 @@ namespace AstroScout
 
         public static void Update()
         {
-            Vector2 move = Vector2.zero; bool run = false, jump = false, scan = false, pause = false, map = false, confirm = false;
+            Vector2 move = Vector2.zero; bool run = false, jump = false, scan = false, pause = false, map = false; int nav = 0;
             Vector2 cam = Vector2.zero; float zoom = 0f;
             float dt = Time.unscaledDeltaTime;
 #if ENABLE_INPUT_SYSTEM
@@ -49,7 +51,9 @@ namespace AstroScout
                 scan |= kb.eKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame;
                 pause |= kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame;
                 map |= kb.mKey.wasPressedThisFrame;
-                confirm |= kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+                if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) nav = -1;
+                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) nav = 1;
+                if (kb.anyKey.wasPressedThisFrame) UsingPad = false;
                 if (move.sqrMagnitude > 0 || kb.spaceKey.wasPressedThisFrame) TouchMode = false;
                 if (kb.qKey.isPressed) cam.x -= 90f * dt;
                 if (kb.rKey.isPressed) cam.x += 90f * dt;
@@ -65,14 +69,19 @@ namespace AstroScout
             if (gp != null)
             {
                 Vector2 ls = gp.leftStick.ReadValue();
-                if (ls.sqrMagnitude > 0.04f) { move += ls; TouchMode = false; }
+                if (ls.sqrMagnitude > 0.04f) { move += ls; TouchMode = false; UsingPad = true; }
+                int sx = ls.x > 0.6f ? 1 : ls.x < -0.6f ? -1 : 0;
+                if (sx != 0 && sx != stickWasX) nav = sx;
+                stickWasX = sx;
+                if (gp.dpad.left.wasPressedThisFrame) nav = -1;
+                if (gp.dpad.right.wasPressedThisFrame) nav = 1;
+                if (gp.buttonSouth.wasPressedThisFrame || gp.buttonWest.wasPressedThisFrame || gp.startButton.wasPressedThisFrame) UsingPad = true;
                 Vector2 rs = gp.rightStick.ReadValue();
                 if (rs.sqrMagnitude > 0.04f) cam += new Vector2(rs.x, -rs.y) * 160f * dt;
                 jump |= gp.buttonSouth.isPressed;
                 scan |= gp.buttonWest.wasPressedThisFrame;
                 run |= gp.leftStickButton.isPressed || gp.rightTrigger.ReadValue() > 0.5f;
                 pause |= gp.startButton.wasPressedThisFrame;
-                confirm |= gp.buttonSouth.wasPressedThisFrame;
                 zoom += (gp.leftShoulder.isPressed ? 1f : 0f) * dt - (gp.rightShoulder.isPressed ? 1f : 0f) * dt;
             }
             var ts = Touchscreen.current;
@@ -84,7 +93,8 @@ namespace AstroScout
             scan = Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.F);
             pause = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
             map = Input.GetKeyDown(KeyCode.M);
-            confirm = Input.GetKeyDown(KeyCode.Return);
+            if (Input.GetKeyDown(KeyCode.LeftArrow)) nav = -1;
+            if (Input.GetKeyDown(KeyCode.RightArrow)) nav = 1;
             zoom -= Input.mouseScrollDelta.y * 0.12f;
             if (Input.GetMouseButton(1)) cam += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 6f;
             if (Input.touchCount > 0) TouchMode = true;
@@ -111,7 +121,7 @@ namespace AstroScout
             JumpDown = (jump && !jumpWasHeld) || UIJumpTap || devJumpTap;
             JumpHeld = jump || devJumpTap;
             jumpWasHeld = jump;
-            ScanDown = scan; PauseDown = pause; MapDown = map; ConfirmDown = confirm;
+            ScanDown = scan; PauseDown = pause; MapDown = map; NavX = nav;
             CamDelta = cam; Zoom = zoom;
 
             UIJumpTap = false; UIScanTap = false; UICamDelta = Vector2.zero; UIZoom = 0f;

@@ -318,14 +318,17 @@ namespace AstroScout
             }
         }
 
+        public void Clear() { foreach (var t in prints) t.gameObject.SetActive(false); next = 0; }
+
         public void Add(Vector3 p, float yaw, Vector3 normal)
         {
+            int i = next;
             var t = prints[next]; next = (next + 1) % prints.Length;
             t.gameObject.SetActive(true);
             t.position = p + normal * 0.03f;
             t.rotation = Quaternion.LookRotation(-normal, Quaternion.Euler(0, yaw, 0) * Vector3.forward);
             t.localScale = new Vector3(0.18f, 0.34f, 1f);
-            born[System.Array.IndexOf(prints, t)] = Time.time;
+            born[i] = Time.time;
         }
 
         public void Tick()
