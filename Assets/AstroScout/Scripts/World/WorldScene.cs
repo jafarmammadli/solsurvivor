@@ -392,6 +392,7 @@ namespace AstroScout
             foreach (var p in pois) { p.found = false; p.firstTime = false; SetFoundLook(p); }
             if (prints != null) prints.Clear();
             if (streaks != null) streaks.Clear();
+            dustLvl = 0f;
             if (def.hazard == Hazard.SolarStorm) { stormLvl = 0f; stormFlash = 0f; stormWas = false; ApplySolarStorm(SpaceWeather.Strength, 0f); }
             if (rain != null && rain.raining) rain.SetRain(false);
         }
@@ -723,12 +724,29 @@ namespace AstroScout
             Gfx.SetBase(flashMat, Gfx.A(StormWhite, f * 0.9f));
         }
 
-        // Dust storm: Mission pulls the fog in (fogEnd -> 55 m); the sky follows it toward the dust color.
-        float skyDust = -1f;
+        // Dust storm: Mission pulls the fog in (fogEnd -> 55 m) and dims the Sun; the sky follows the fog toward
+        // the dust color, and wind-blown dust streaks hug the ground. Visual level creeps in during the warning,
+        // peaks while the storm drags the player, fades over 2.5 s after. Fog start stays near the camera
+        // (SetFog), so the player and the beacons (fog-proof) stay readable.
+        float skyDust = -1f, dustLvl;
+        static readonly Color DustStreak = new Color(1.00f, 0.80f, 0.60f);
         void TintSkyForDust()
         {
             if (skyMat == null || def.hazard != Hazard.DustStorm || !def.fog) return;
-            float k = Mathf.Clamp01(Mathf.InverseLerp(def.fogEnd, 55f, RenderSettings.fogEndDistance));
+            var m = Game.I != null ? Game.I.mission : null;
+            bool mine = m != null && m.w == this;
+            float target = mine && m.dustActive ? 1f : mine && m.hazardPhase == 1 ? 0.25f : 0f;
+            float rate = target < dustLvl ? 0.4f : target >= 1f ? 0.6f : 0.03f;
+            dustLvl = Mathf.MoveTowards(dustLvl, target, rate * Time.deltaTime);
+            if (streaks != null)
+            {
+                streaks.driven = true;
+                Vector2 wd = land.duneDir.normalized;
+                streaks.Shape(new Vector3(wd.x, -0.04f, wd.y), Mathf.Lerp(10f, 26f, dustLvl), 0.2f, Mathf.Lerp(2f, 7f, dustLvl), 2.2f, 0.07f);
+                streaks.SetColor(Gfx.A(DustStreak, 0.22f + 0.3f * dustLvl));
+                streaks.SetAmount(dustLvl * 0.85f);
+            }
+            float k = Mathf.Max(Mathf.Clamp01(Mathf.InverseLerp(def.fogEnd, 55f, RenderSettings.fogEndDistance)), dustLvl * 0.3f);
             if (Mathf.Abs(k - skyDust) < 0.003f) return;
             skyDust = k;
             float w = k * 0.85f;
