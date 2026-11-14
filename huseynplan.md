@@ -8,13 +8,13 @@ Files I own: `Assets/AstroScout/Scripts/Core/Game.cs`, `Mission.cs`, `Data.cs`, 
 
 ## 1. Quick Fixes (do these first — 15 min)
 
-- [ ] **Fix compiler warning: `Robot.mood`** (`Robot.cs`)
+- [x] **Fix compiler warning: `Robot.mood`** (`Robot.cs`)
   - Field declared but never assigned. Wire it: in `Mission.Tick()`, call `bip.SetMood(0/1/2)` based on o2/hazard state. Mood 0 = ok (green), 1 = warning (yellow), 2 = danger (red). This also makes Bip visually react to danger — free feedback for the player.
 
-- [ ] **Fix compiler warning: `Mission.saidCold`** (`Mission.cs`)
+- [x] **Fix compiler warning: `Mission.saidCold`** (`Mission.cs`)
   - Field declared but never used. `Data.BipRain` dialogue line exists. Wire it: in `Mission.Hazards()`, when cold/rain kicks in on Titan and `!saidCold`, call `bip.Talk()` and set `saidCold = true`. Resets in `Begin()`.
 
-- [ ] **Audit `DevHooks.cs` for any editor-only #if guards**
+- [x] **Audit `DevHooks.cs` for any editor-only #if guards**
   - Make sure no dev code runs in release builds. All the `DevHooks` file-watchers should be wrapped in `#if UNITY_EDITOR`.
 
 ---
@@ -84,14 +84,14 @@ Current world definitions to verify/tune:
 
 Bip is the main feedback channel for new players. Right now `mood` is unset and `saidCold` never fires.
 
-- [ ] **Wire `bip.SetMood()`** (from Quick Fixes §1): call it from `Mission.Tick()`:
+- [x] **Wire `bip.SetMood()`** (from Quick Fixes §1): call it from `Mission.Tick()`:
   - Mood 0 (green): o2 > 50 and no active hazard
   - Mood 1 (yellow): o2 30–50 or hazard active
   - Mood 2 (red): o2 < 30 or dose > 70
-- [ ] **Wire cold warning** (from Quick Fixes §1): Bip talks when Titan cold starts.
-- [ ] **Discovery proximity**: confirm `Robot.Tick()` updates `lookTarget` to point toward the nearest undiscovered POI within range. If this isn't wired: in `Mission.Tick()`, find nearest undiscovered `Poi`, set `bip.lookTarget = nearestPoi.transform`. This is Bip's "hint" mechanic.
-- [ ] **Low o2 nag**: `Data.BipO2Low` dialogue line exists. Confirm it fires when o2 < 20 and hasn't been said this minute. Use same pattern as `saidCold`.
-- [ ] **Vest nag**: `Data.BipVestOn` exists. When near a radiation source (`radRate` elevated) and vest is off, Bip should suggest it.
+- [x] **Wire cold warning** (from Quick Fixes §1): Bip talks when Titan cold starts.
+- [x] **Discovery proximity**: confirm `Robot.Tick()` updates `lookTarget` to point toward the nearest undiscovered POI within range. If this isn't wired: in `Mission.Tick()`, find nearest undiscovered `Poi`, set `bip.lookTarget = nearestPoi.transform`. This is Bip's "hint" mechanic.
+- [x] **Low o2 nag**: `Data.BipO2Low` dialogue line exists. Confirm it fires when o2 < 20 and hasn't been said this minute. Use same pattern as `saidCold`.
+- [x] **Vest nag**: `Data.BipVestOn` exists. When near a radiation source (`radRate` elevated) and vest is off, Bip should suggest it.
 
 ---
 
@@ -102,7 +102,7 @@ Currently `Save.cs` persists: lang, suit, sound, found-mask per world, stars per
 - [ ] **Decision**: for the hackathon, keep all worlds unlocked (simpler, judges can explore any world freely). OR lock Mars/Europa/Titan until Moon is completed (more gamey). **Recommended: keep all unlocked** — judges have limited time.
 - [ ] If unlocking is added later: add `Save.SetWorldUnlocked(string id)` and `Save.IsWorldUnlocked(string id)` to `Save.cs`, call `SetWorldUnlocked("mars")` when Moon summary is shown. Tell Seymur/Jafar to use this in `SolarMap.cs` for locked visual state.
 - [ ] **Stars persist correctly**: confirm `Save.SetStars()` only upgrades (never downgrades) — the code says `only if higher` so this should be fine. Test: get 2 stars, then get 1 star on retry — should still show 2.
-- [ ] **ResetAll()**: confirm the DevHooks `reset` command calls `Save.ResetAll()`. Useful for judges demoing on a device that was already played.
+- [x] **ResetAll()**: confirm the DevHooks `reset` command calls `Save.ResetAll()`. Useful for judges demoing on a device that was already played.
 
 ---
 
@@ -170,14 +170,14 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 
 - [x] **Return-to-base getter** (`Mission.cs`, Jafar Step 1) — done by Jafar on `jafar/step1-hud` as public `Mission.o2Use`. Known gap: it's the drain *right now*, so standing still underestimates the trip home. Original ask: expose something like `public float SecondsToBase()` (distance to base ÷ walk speed) and `public float O2SecondsLeft()` (o2 ÷ current drain rate) so the HUD can show "Return to base!" when O2 left < time to walk back.
 - [x] **Tutorial-seen flag** (`Save.cs`, Jafar Step 1) — done by Jafar on `jafar/step1-hud`. Original ask: add `Save.TutorialSeen` (get/set, PlayerPrefs) and clear it in `ResetAll()`.
-- [ ] **Specific sources** (`Data.cs`, Jafar Step 2, ties into §9): replace vague `"NASA"` / `"NASA Science"` with the real page name (e.g. "NASA Moon Fact Sheet"). Done by Jafar (Step 2). The game is English only now.
+- [x] **Specific sources** (`Data.cs`, Jafar Step 2, ties into §9): replace vague `"NASA"` / `"NASA Science"` with the real page name (e.g. "NASA Moon Fact Sheet"). Done by Jafar (Step 2). The game is English only now.
 - [x] **NASA DONKI solar storms** (Jafar Step 5b — my half):
   - [x] New `Core/SpaceWeather.cs`: on game start, one `UnityWebRequest` GET to `https://api.nasa.gov/DONKI/FLR?startDate=<today-30d>&endDate=<today>&api_key=<key>` (key is in `README.md`; `DEMO_KEY` only for testing). Parse with `JsonUtility` (wrap the array). Keep the latest flare's `classType` and `peakTime`.
   - [x] **Fallback**: no internet / ~5 s timeout / error → use one built-in real X-class flare with its date. Never block the game on the network. Optional: cache last result in `PlayerPrefs`.
   - [x] Expose for others: flare class string, date, `IsLive` (live vs saved), and strength 0..1 (C = weak, M = medium, X = strong). Jafar's HUD shows "Real flare: X1.2 on 3 Nov 2026 (NASA DONKI)" + "LIVE NASA DATA"/"saved data" tag; Seymur scales the storm visuals from the strength.
   - [x] **Gameplay** (`Mission.cs`): storm timer/phases unchanged; flare strength scales the storm's radiation multiplier (currently fixed `8f`) and the warning time.
   - **Status (branch `huseyn/space-weather`):** `SpaceWeather.cs` done. NASA's FLR endpoint currently returns **404** (CME/GST with the same key work), so the chain is: live flare → **flare named in DONKI CME records** (CMEs linked to a FLR event carry the class in their note, e.g. "M3.5 class flare"; checked: Oct 2024 picks the real X9.0) → fastest live CME → last saved result → built-in X9.0 flare of 3 Oct 2024. NASA-only by team decision (no NOAA). Live now: M3.5, 5 Nov 2026. Picks the *strongest* event of 30 days, not the latest (more dramatic, still real). Radiation multiplier = Lerp(5, 10, strength) (M-class ≈ the balanced 8×), warning 18–24 s. DevHooks: `flare X5.0`. API for Jafar/Seymur: `SpaceWeather.IsFlare, ClassType, CmeSpeed, PeakUtc, Strength, From/IsLive, Label, OnUpdated`.
-  - [ ] Done when: online shows a real recent flare, offline plays the same via fallback, no Console errors either way.
+  - [ ] Done when (online ✅ live M3.5 flare, 0 errors; offline still to test): online shows a real recent flare, offline plays the same via fallback, no Console errors either way.
 
 ### 11c. Requests from Seymur (`seymurplan.md`)
 
