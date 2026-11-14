@@ -85,6 +85,19 @@ namespace AstroScout
                 case "flare": // flare X5.0 -> test storm strength offline
                     SpaceWeather.IsFlare = true; SpaceWeather.ClassType = a[1]; SpaceWeather.Strength = Mathf.Max(0f, SpaceWeather.FlareStrength(a[1]));
                     break;
+                case "click": // click Play / click Option 1 : presses the n-th visible UI button with that name, like a player would
+                    {
+                        int n = (int)F(a, 2, 0), seen = 0;
+                        foreach (var b in Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.InstanceID))
+                        {
+                            if (b.name != a[1] || !b.isActiveAndEnabled || !b.interactable) continue;
+                            if (seen++ < n) continue;
+                            b.onClick.Invoke(); return 0f;
+                        }
+                        Debug.LogWarning("[AstroScout] no visible button: " + a[1] + " #" + n);
+                        break;
+                    }
+                case "selfcheck": SelfCheck.Run(); break;
                 case "weather":
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
                               " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive +
