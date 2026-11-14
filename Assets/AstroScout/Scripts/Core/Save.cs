@@ -25,6 +25,12 @@ namespace AstroScout
             set { PlayerPrefs.SetInt(P + "sound", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        public static bool TutorialSeen
+        {
+            get { return PlayerPrefs.GetInt(P + "tutorial", 0) == 1; }
+            set { PlayerPrefs.SetInt(P + "tutorial", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
         public static int FoundMask(string world) { return PlayerPrefs.GetInt(P + "found_" + world, 0); }
 
         public static bool IsFound(string world, int i) { return (FoundMask(world) & (1 << i)) != 0; }
@@ -56,6 +62,7 @@ namespace AstroScout
                 PlayerPrefs.DeleteKey(P + "found_" + w.id);
                 PlayerPrefs.DeleteKey(P + "stars_" + w.id);
             }
+            PlayerPrefs.DeleteKey(P + "tutorial");
             PlayerPrefs.Save();
         }
     }

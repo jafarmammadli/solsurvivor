@@ -19,7 +19,10 @@ namespace AstroScout
         Image pauseBtn, vestImg;
         WorldScene world;
         // last values shown, so text is only rebuilt when it changes (no per-frame garbage)
-        readonly int[] shown = { -1, -1, -1 }; int shownFound = -1, shownDist = -1; Poi shownNear, shownScan; bool shownPad, shownShelter;
+        readonly int[] shown = { -1, -1, -1 }; int shownFound = -1, shownDist = -1; Poi shownNear, shownScan; bool shownPad; int shownMode = -1;
+        // first-time tutorial: 0 move, 1 jump, 2 scan, 3 back to base, 4 done
+        int tut = 4; float tutMove; bool saidReturn;
+        static readonly string[] TutKeys = { "tut_move", "tut_jump", "tut_scan", "tut_base" };
         static readonly Color VestOnCol = new Color(0.184f, 0.561f, 0.353f), VestOffCol = new Color(0.227f, 0.29f, 0.416f);
 
         public void Build(System.Action onPause, System.Action onVest, System.Action onFinish)
@@ -154,7 +157,8 @@ namespace AstroScout
             banner.gameObject.SetActive(false);
             for (int i = 0; i < dots.Count; i++) dots[i].gameObject.SetActive(i < w.pois.Count);
             for (int i = 0; i < shown.Length; i++) shown[i] = -1;
-            shownFound = -1; shownDist = -1; shownNear = null; shownScan = null;
+            shownFound = -1; shownDist = -1; shownNear = null; shownScan = null; shownMode = -1;
+            tut = Save.TutorialSeen ? 4 : 0; tutMove = 0f; saidReturn = false;
             Relabel();
         }
 
@@ -187,15 +191,22 @@ namespace AstroScout
         public void Tick(Mission m, Astronaut a, CameraRig rig)
         {
             float dt = Time.unscaledDeltaTime;
-            Bar(0, o2Fill, o2Val, m.o2, m.o2 < 25f ? UI.Red : UI.Cyan);
-            Bar(1, powFill, powVal, m.power, m.power < 20f ? UI.Orange : UI.Yellow);
+            Bar(0, o2Fill, o2Val, m.o2, m.o2 < 25f ? UI.Red : UI.Cyan, m.o2 < 25f);
+            Bar(1, powFill, powVal, m.power, m.power < 20f ? UI.Orange : UI.Yellow, m.power < 20f);
             Color rc = m.dose < 50f ? UI.Green : m.dose < 80f ? UI.Orange : UI.Red;
-            Bar(2, radFill, radVal, m.dose, rc);
+            Bar(2, radFill, radVal, m.dose, rc, m.dose >= 80f);
 
             // compass
             float yaw = rig.yaw;
+            Vector2 ap = new Vector2(a.transform.position.x, a.transform.position.z);
+            // not enough oxygen left to walk back: the compass points home.
+            // ponytail: uses the oxygen use right now and walking at 2.5 m/s with 1.5x margin; standing still underestimates the drain on the way back
+            bool returnMode = !m.inBase && m.o2Use > 0.01f && m.o2 / m.o2Use < ap.magnitude / 2.5f * 1.5f + 10f;
+            if (returnMode && !saidReturn) { saidReturn = true; Say(Loc.T("bip_return"), true); Sfx.Warn(); }
+            if (m.inBase) saidReturn = false;
             // solar storm coming or on: the compass points to the nearest shelter instead
-            bool shelterMode = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && !m.sheltered;
+            bool shelterMode = !returnMode && world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && !m.sheltered;
+            bool homeMode = returnMode || shelterMode;
             Vector3 home = shelterMode ? world.NearestShelter(a.transform.position) : Vector3.zero;
             Poi near = world.NearestUnfound(a.transform.position);
             for (int i = 0; i < world.pois.Count; i++)
@@ -207,18 +218,20 @@ namespace AstroScout
                 PlaceMarker(img, a.transform.position, p.pos, yaw);
                 img.color = p == near ? Color.white : world.def.accent;
                 img.transform.localScale = Vector3.one * (p == near ? 1.35f : 1f);
-                if (shelterMode) { var c = img.color; c.a *= 0.3f; img.color = c; }
+                if (homeMode) { var c = img.color; c.a *= 0.3f; img.color = c; }
             }
-            baseMarker.color = shelterMode ? UI.Orange : Color.white;
-            baseMarker.transform.localScale = Vector3.one * (shelterMode ? 1.5f : 1f);
+            baseMarker.color = returnMode ? UI.Red : shelterMode ? UI.Orange : Color.white;
+            baseMarker.transform.localScale = Vector3.one * (homeMode ? 1.5f : 1f);
             PlaceMarker(baseMarker, a.transform.position, home, yaw);
             int found = world.FoundCount();
-            Vector2 ap = new Vector2(a.transform.position.x, a.transform.position.z);
-            int dist = shelterMode ? Mathf.RoundToInt(Vector2.Distance(new Vector2(home.x, home.z), ap)) : near != null ? Mathf.RoundToInt(Vector2.Distance(new Vector2(near.pos.x, near.pos.z), ap)) : Mathf.RoundToInt(ap.magnitude);
-            if (near != shownNear || dist != shownDist || found != shownFound || shelterMode != shownShelter)
+            int dist = homeMode ? Mathf.RoundToInt(Vector2.Distance(new Vector2(home.x, home.z), ap)) : near != null ? Mathf.RoundToInt(Vector2.Distance(new Vector2(near.pos.x, near.pos.z), ap)) : Mathf.RoundToInt(ap.magnitude);
+            int mode = returnMode ? 2 : shelterMode ? 1 : 0;
+            if (near != shownNear || dist != shownDist || found != shownFound || mode != shownMode)
             {
-                shownNear = near; shownDist = dist; shownShelter = shelterMode;
-                if (shelterMode) nearText.text = Loc.T("shelter") + "  ·  " + dist + " m";
+                shownNear = near; shownDist = dist; shownMode = mode;
+                nearText.color = returnMode ? UI.Red : Color.white;
+                if (returnMode) nearText.text = Loc.T("return_base") + "  ·  " + dist + " m";
+                else if (shelterMode) nearText.text = Loc.T("shelter") + "  ·  " + dist + " m";
                 else if (near != null) nearText.text = near.def.label + "  ·  " + dist + " m";
                 else nearText.text = found >= world.pois.Count ? Loc.T("base") + "  ·  " + dist + " m" : "";
             }
@@ -250,6 +263,8 @@ namespace AstroScout
             vestImg.color = a.vest ? VestOnCol : VestOffCol;
             finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
 
+            if (tut < 4) Tutorial(m, a, found);
+
             // bubble
             if (Time.unscaledTime > bubbleUntil)
             {
@@ -267,6 +282,28 @@ namespace AstroScout
             }
         }
 
+        string TutText(int i) { return Loc.T(TutKeys[i] + (GameInput.TouchMode && i < 3 ? "_touch" : "")); }
+
+        // Each step stays at the front of Bip's queue until the player has done it.
+        void Tutorial(Mission m, Astronaut a, int found)
+        {
+            if (m.locked && !m.scanning) return;   // paused, card or menu open
+            if (a.speed01 > 0.2f) tutMove += Time.deltaTime;
+            bool done = tut == 0 ? tutMove > 1f : tut == 1 ? a.airTime > 0.4f : tut == 2 ? m.scanning : m.inBase && found > 0;
+            if (done)
+            {
+                foreach (var k in new[] { Loc.T(TutKeys[tut]), TutText(tut) })
+                {
+                    queue.Remove(k);
+                    if (bubbleText.text == k) bubbleUntil = 0f;
+                }
+                tut++;
+                if (tut == 4) { Save.TutorialSeen = true; Say(Loc.T("tut_done")); return; }
+            }
+            string s = TutText(tut);
+            if (!queue.Contains(s) && !(bubble.gameObject.activeSelf && bubbleText.text == s)) queue.Insert(0, s);
+        }
+
         void PlaceMarker(Image img, Vector3 from, Vector3 to, float camYaw)
         {
             var r = img.rectTransform;
@@ -278,12 +315,15 @@ namespace AstroScout
             var c = img.color; c.a = Mathf.Abs(delta) > 100f ? 0.45f : 1f; img.color = c;
         }
 
-        void Bar(int i, Image fill, Text val, float v, Color c)
+        void Bar(int i, Image fill, Text val, float v, Color c, bool low)
         {
             float k = Mathf.Clamp01(v / 100f);
             var r = (RectTransform)fill.transform;
             r.sizeDelta = new Vector2(Mathf.Max(28f, 290f * k), 40f);
-            fill.color = c; fill.enabled = k > 0.005f;
+            // low: the bar and its number flash so it's noticed without reading
+            float flash = low ? Mathf.PingPong(Time.unscaledTime * 3f, 1f) : 0f;
+            fill.color = Color.Lerp(c, Color.white, flash * 0.7f); fill.enabled = k > 0.005f;
+            val.color = low ? Color.Lerp(Color.white, c, 1f - flash) : Color.white;
             int n = Mathf.RoundToInt(v);
             if (n != shown[i]) { shown[i] = n; val.text = n + "%"; }
         }
