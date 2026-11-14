@@ -24,7 +24,7 @@ namespace AstroScout
                 int auto = 0; foreach (var d in w.disc) if (d.auto) auto++;
                 Check(auto <= 1, w.id + ": at most one hidden discovery");
                 Check(Data.Get(w.id) == w, w.id + ": unique id");
-                Check(!string.IsNullOrEmpty(w.lesson.en) && !string.IsNullOrEmpty(w.lesson.az), w.id + ": has a lesson");
+                Check(!string.IsNullOrEmpty(w.lesson), w.id + ": has a lesson");
                 Check(Data.Planet(w.id) != null && Data.Planet(w.id).worldId == w.id, w.id + ": reachable from the map");
             }
             Check(Data.Previous(Data.Worlds[0].id) == null, "first world is always open");

@@ -79,7 +79,6 @@ namespace AstroScout
                 case "scan": GameInput.DevScanTap = true; break;
                 case "card": g.OpenCard(g.world.pois[(int)F(a, 1, 1)]); break;
                 case "close": if (g.card.IsOpen) g.card.Close(); else g.ClosePause(); break;
-                case "lang": g.SetLanguage(a[1]); break;
                 case "storm":
                     g.mission.GetType().GetField("hazardTimer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(g.mission, 0.1f);
                     break;
