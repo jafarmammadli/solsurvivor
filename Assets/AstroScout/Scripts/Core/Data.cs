@@ -386,6 +386,7 @@ namespace AstroScout
         public static readonly L BipPowerLow = l("Enerji azdır. Jetpakdan az istifadə et.", "Power is low. Use the jetpack less.");
         public static readonly L BipRadHigh = l("Radiasiya dozası artır. Vaxtı boşa keçirməyək!", "Your radiation dose is rising. Let's not waste time!");
         public static readonly L BipRefill = l("Bazadasan: oksigen və enerji dolur, radiasiya da yoxdur.", "You're at the base: oxygen and power refill, and there's no radiation.");
+        public static readonly L BipVestHint = l("Radiasiya güclüdür — bazada qalxan jiletini taxmağı düşün!", "Radiation is high — consider putting on the shield vest at the base!");
         public static readonly L BipVestOn = l("Qalxan jileti taxıldı: radiasiya 2 dəfədən çox az olacaq. Amma ağırdır — yavaş qaçacaqsan, alçaq tullanacaqsan.", "Shield vest on: radiation will be more than 2 times lower. But it's heavy — you'll run slower and jump lower.");
         public static readonly L BipVestOff = l("Jileti çıxardın: yüngülsən, amma radiasiyadan az qorunursan.", "Vest off: you're lighter, but less protected from radiation.");
         public static readonly L BipBoundary = l("Siqnal zəifləyir — bazadan çox uzaqlaşma!", "The signal is getting weak — don't go too far from the base!");
@@ -396,6 +397,7 @@ namespace AstroScout
         public static readonly L BipStormWarn = l("Günəşdə partlayış oldu! Hissəciklər tezliklə çatacaq — bazaya və ya mağaraya qaç!", "An explosion on the Sun! Particles will arrive soon — run to the base or a cave!");
         public static readonly L BipStormEnd = l("Fırtına keçdi. Davam edə bilərik!", "The storm is over. We can keep exploring!");
         public static readonly L BipDustStorm = l("Toz fırtınası başladı! Günəş zəifləyir — bazada enerji yavaş dolacaq.", "A dust storm has started! The Sun gets dim — power will refill slowly at the base.");
+        public static readonly L BipDustStormEnd = l("Toz fırtınası keçdi. Günəş enerjisi normallaşır!", "Dust storm has passed. Solar power is back to normal!");
         public static readonly L BipRain = l("Metan yağışı! Damcılara bax — necə yavaş düşürlər.", "Methane rain! Look at the drops — see how slowly they fall.");
         public static readonly L BipCold = l("Burada çox soyuqdur: qızdırıcı enerjini tez yeyir.", "It's very cold here: the heater drains power fast.");
         public static readonly L BipAllFound = l("Hamısını tapdın! Bazaya qayıt və missiyanı bitir.", "You found them all! Go back to the base and finish the mission.");

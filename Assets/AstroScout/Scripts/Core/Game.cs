@@ -209,7 +209,8 @@ namespace AstroScout
                     astro.Tick(dt, rig.Forward, world, mission.power > 0f);
                     mission.Tick(dt);
                     rig.Tick(dt, astro, world.land);
-                    bip.lookTarget = null;
+                    var nearPoi = world.NearestUnfound(astro.transform.position);
+                    bip.lookTarget = nearPoi != null ? nearPoi.root : null;
                     bip.Tick(dt, astro, cam.transform.position);
                     world.Tick(dt, cam, astro.transform.position);
                     hud.Tick(mission, astro, rig);
