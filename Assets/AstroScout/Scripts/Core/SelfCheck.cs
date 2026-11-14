@@ -26,6 +26,12 @@ namespace AstroScout
                 Check(Data.Get(w.id) == w, w.id + ": unique id");
                 Check(!string.IsNullOrEmpty(w.lesson), w.id + ": has a lesson");
                 Check(Data.Planet(w.id) != null && Data.Planet(w.id).worldId == w.id, w.id + ": reachable from the map");
+                foreach (var d in w.disc)
+                {
+                    var q = Quiz.For(w.id, d.kind);
+                    Check(q != null && q.answers.Length >= 2 && q.answers.Length <= 3 && q.right >= 0 && q.right < q.answers.Length && !string.IsNullOrEmpty(q.why),
+                        w.id + "/" + d.kind + ": has a valid quiz question");
+                }
             }
             Check(Data.Previous(Data.Worlds[0].id) == null, "first world is always open");
             // space weather: flare classes order C < M < X, unreadable ones are rejected
