@@ -281,7 +281,7 @@ namespace AstroScout
 
                 // body is highest as the legs pass each other; low gravity lingers at the top
                 float up = 1f - Mathf.Abs(s);
-                float h = lowG ? Mathf.Lerp(0.05f, 0.11f, runBlend) : Mathf.Lerp(0.035f, 0.065f, runBlend);
+                float h = lowG ? Mathf.Lerp(0.035f, 0.07f, runBlend) : Mathf.Lerp(0.03f, 0.06f, runBlend); // kept small so steps never read as hops
                 gBob = Mathf.Pow(up, lowG ? 0.6f : 1f) * h * gaitAmp;
                 gLean = Mathf.Lerp(5f, 16f, runBlend) * gaitAmp;
 
