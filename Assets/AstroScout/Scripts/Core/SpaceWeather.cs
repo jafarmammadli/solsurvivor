@@ -28,7 +28,8 @@ namespace AstroScout
         public static DateTime PeakUtc = new DateTime(2024, 10, 3, 12, 18, 0, DateTimeKind.Utc);
         public static float Strength = 0.98f;       // 0..1: C ~0.25, M ~0.55, X 0.8..1
         public static Origin From = Origin.BuiltIn;
-        public static bool IsLive { get { return From == Origin.Live; } }
+        public static bool IsLive { get { return From == Origin.Live && !IsTest; } }
+        public static bool IsTest;                  // true after the dev "flare" command: a made-up event, not real NASA data
         public static System.Action OnUpdated;
 
         // "X9.0 flare" / "CME 1200 km/s" (English short label; UI localises the rest)

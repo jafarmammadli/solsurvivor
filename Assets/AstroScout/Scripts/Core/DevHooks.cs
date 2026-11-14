@@ -84,6 +84,8 @@ namespace AstroScout
                     break;
                 case "flare": // flare X5.0 -> test storm strength offline
                     SpaceWeather.IsFlare = true; SpaceWeather.ClassType = a[1]; SpaceWeather.Strength = Mathf.Max(0f, SpaceWeather.FlareStrength(a[1]));
+                    SpaceWeather.IsTest = true; SpaceWeather.PeakUtc = System.DateTime.UtcNow;   // not real data: IsLive goes false, HUD should say "test"
+                    if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
                     break;
                 case "click": // click Play / click Option 1 : presses the n-th visible UI button with that name, like a player would
                     {
@@ -98,6 +100,7 @@ namespace AstroScout
                         break;
                     }
                 case "selfcheck": SelfCheck.Run(); break;
+                case "hud": g.hud.Show(a.Length < 2 || a[1] != "off"); break;        // hud off|on: clean clips, the camera keeps following the player
                 case "photo": g.SetPhoto(a.Length < 2 || a[1] != "off"); break;     // photo on|off: free camera, HUD hidden (Seymur's screenshots)
                 case "fly": g.PhotoPlace(new Vector3(F(a, 1, 0), F(a, 2, 5), F(a, 3, 0)), F(a, 4, 0), F(a, 5, 10)); break;   // fly x y z yaw pitch (photo mode)
 #if ENABLE_INPUT_SYSTEM
@@ -111,7 +114,7 @@ namespace AstroScout
                     break;
                 case "weather":
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
-                              " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive +
+                              " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive + " test=" + SpaceWeather.IsTest +
                               " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1"));
                     break;
                 case "set":
