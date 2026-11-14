@@ -17,7 +17,7 @@ namespace AstroScout
         PlanetInfo selected;
         Text mMisHead; Button[] mMis; Text[] mMisFound; Image[] mMisStars;   // mission list (one row per landable world)
         // travel
-        Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar;
+        Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar; Text trCount; float trCountAt;
         // pause
         Text pTitle; Button pResume, pMap, pTitleBtn, pSound;
         // summary
@@ -166,6 +166,8 @@ namespace AstroScout
                 chipLbl[i] = UI.Txt(chips[i], "Lbl", "", 26, UI.Muted, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(440, 38), new Vector2(640, 36), UI.Bold);
                 chipVal[i] = UI.Txt(chips[i], "Val", "", 32, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(440, -14), new Vector2(640, 60), UI.Black);
             }
+            trCount = UI.Txt(travelUi, "Countdown", "", 170, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 330), new Vector2(1200, 240), UI.Black);   // above the rocket
+            UI.Shade(trCount, 0.7f, 6f);
             trSkip = UI.Btn(travelUi, "Skip", "", new Color(1, 1, 1, 0.16f), Color.white, new Vector2(1, 0), new Vector2(-180, 80), new Vector2(280, 90), () => g.travel.Skip(), "next", 32);
             var bar = UI.Img(travelUi, "Bar", UI.WhiteSprite, new Color(1, 1, 1, 0.15f), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(900, 8));
             trBar = UI.Img(bar.transform, "Fill", UI.WhiteSprite, UI.Cyan, new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(0, 8));
@@ -182,11 +184,26 @@ namespace AstroScout
             chipLbl[1].text = Loc.T("t_trip"); chipVal[1].text = w.trip;
             chipLbl[2].text = Loc.T("t_radio"); chipVal[2].text = w.radio;
             for (int i = 0; i < 3; i++) chips[i].gameObject.SetActive(false);
+            trCount.gameObject.SetActive(false);
             UI.SetLabel(trSkip, Loc.T("skip"));
+        }
+
+        // Big "3, 2, 1, Liftoff!" over the launch pad; null hides it. Each new value pops in.
+        public void TravelCountdown(string text)
+        {
+            trCount.gameObject.SetActive(text != null);
+            if (text == null) return;
+            trCount.text = text; trCountAt = Time.time;
+            trCount.color = text.Length > 1 ? UI.Yellow : Color.white;
         }
 
         public void TravelProgress(float k, int chipsShown)
         {
+            if (trCount.gameObject.activeSelf)
+            {
+                float p = Mathf.Clamp01((Time.time - trCountAt) / 0.35f);
+                trCount.rectTransform.localScale = Vector3.one * (1f + 0.6f * (1f - p) * (1f - p) * (1f - p));
+            }
             trBar.rectTransform.sizeDelta = new Vector2(900f * Mathf.Clamp01(k), 8f);
             for (int i = 0; i < 3; i++) chips[i].gameObject.SetActive(i < chipsShown);
         }

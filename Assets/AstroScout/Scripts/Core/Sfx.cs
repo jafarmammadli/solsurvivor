@@ -54,7 +54,15 @@ namespace AstroScout
             });
             refill = Make("refill", 0.6f, t => Mathf.Sin(t * 2f * Mathf.PI * (300f + t * 400f)) * Env(t, 0.05f, 0.6f) * 0.25f);
             radio = Make("radio", 1.0f, t => { lp += (n() - lp) * 0.5f; float tone = t > 0.45f ? Mathf.Sin(t * 2f * Mathf.PI * 1000f) * 0.4f * Env(t - 0.45f, 0.01f, 0.5f) : 0f; return (lp * 0.35f * (t < 0.5f ? 1f : 0.2f) + tone) * 0.5f; });
-            launch = Make("launch", 2.6f, t => { lp += (n() - lp) * 0.03f; return lp * 3f * Env(t, 0.3f, 2.6f) * 0.8f; });
+            // liftoff: deep rumble that swells, plus engine crackle, fading out as the rocket climbs away
+            float lp2 = 0f;
+            launch = Make("launch", 4.2f, t =>
+            {
+                lp += (n() - lp) * 0.02f; lp2 += (n() - lp2) * 0.25f;
+                float crackle = Mathf.PerlinNoise(t * 40f, 0.5f) > 0.72f ? lp2 * 1.4f : lp2 * 0.25f;
+                float env = Mathf.Min(1f, t / 0.5f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.4f, 4.2f, t)));
+                return Mathf.Clamp((lp * 3.4f + crackle * 0.5f + Mathf.Sin(t * 2f * Mathf.PI * 38f) * 0.12f) * env * 0.8f, -1f, 1f);
+            });
             whoosh = Make("whoosh", 0.9f, t => { lp += (n() - lp) * (0.02f + t * 0.1f); return lp * 2.5f * Env(t, 0.25f, 0.9f) * 0.6f; });
             jetLoop = MakeLoop("jet", 1.0f, t => { lp += (n() - lp) * 0.25f; return lp * 0.6f; });
             windLoop = MakeLoop("wind", 4.0f, t => { lp += (n() - lp) * 0.012f; return lp * 3.2f * (0.6f + 0.4f * Mathf.Sin(t * Mathf.PI * 2f / 4f)); });

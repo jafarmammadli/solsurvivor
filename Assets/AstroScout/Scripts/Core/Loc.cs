@@ -61,6 +61,7 @@ namespace AstroScout
             { "earth_g", "Earth × {0}" },
 
             // travel
+            { "liftoff", "Liftoff!" },
             { "t_distance", "Distance" },
             { "t_trip", "Real trip" },
             { "t_radio", "Radio signal" },
