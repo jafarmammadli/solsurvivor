@@ -50,7 +50,6 @@ namespace AstroScout
 
         void Start()
         {
-            Loc.Lang = Save.Lang;
             Sfx.Init(gameObject);
             Sfx.SetOn(Save.Sound);
             Gfx.Init(); Mats.Init(); UI.Init(); GameInput.Init();
@@ -286,14 +285,6 @@ namespace AstroScout
             for (float t = 1; t > 0f; t -= Time.unscaledDeltaTime * 2f) { hud.fade.color = new Color(0, 0, 0, t); yield return null; }
             hud.fade.color = new Color(0, 0, 0, 0);
             mission.locked = false; astro.frozen = false;
-        }
-
-        public void SetLanguage(string lang)
-        {
-            Loc.Lang = lang; Save.Lang = lang;
-            hud.Relabel();
-            screens.Relabel();
-            card.Relabel();
         }
 
         public void SetSuit(int i) { Save.Suit = i; astro.SetSuit(i); }

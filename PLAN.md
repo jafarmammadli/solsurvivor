@@ -75,13 +75,13 @@ Need a new world field (e.g. fog color)? Ask Huseyn to add it to `WorldDef` in `
 
 **Goal:** a kid (or a judge) understands what to do in 10 seconds and learns something real from every discovery. Then we win the pitch.
 
-Files: `UI/HUD.cs`, `UI/Screens.cs` (title, pause, summary, settings), `UI/CardUI.cs` (discovery cards), `UI/Explainers.cs` (educational animations), `UI/Controls.cs` (touch joystick/buttons), `UI/UIKit.cs`, `UI/Icons.cs`, `Core/Loc.cs` (AZ/EN texts), `Core/Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`.
+Files: `UI/HUD.cs`, `UI/Screens.cs` (title, pause, summary, settings), `UI/CardUI.cs` (discovery cards), `UI/Explainers.cs` (educational animations), `UI/Controls.cs` (touch joystick/buttons), `UI/UIKit.cs`, `UI/Icons.cs`, `Core/Loc.cs` (UI texts, English only), `Core/Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`.
 
 Tasks:
 - [ ] HUD: oxygen/energy/radiation bars that are clear at a glance, plus a "return to base" warning.
 - [ ] First-time tutorial/onboarding (move, jump, scan, return).
 - [ ] Discovery cards + explainers: short, accurate, fun; show the NASA/ESA source on each card.
-- [ ] Full **AZ + EN** text in `Loc.cs`, and a language switch in settings.
+- [x] English only (Azerbaijani removed 14 Nov, no language switch).
 - [ ] Sound effects + music on/off.
 - [ ] Touch controls feel good on a phone screen.
 - [ ] **Pitch:** project description, 30-second demo video, slides, Space Apps submission form (include the "Use of Artificial Intelligence" note: code and text made with Claude).

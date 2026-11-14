@@ -10,7 +10,7 @@ namespace AstroScout
         RectTransform title, mapUi, travelUi, pause, summary, journal, rotate;
 
         // title
-        Text tSub, tSuit, tCredits; Button tPlay, tJournal, tLang, tSound; readonly Image[] suitRings = new Image[6];
+        Text tSub, tSuit, tCredits; Button tPlay, tJournal, tSound; readonly Image[] suitRings = new Image[6];
         // map
         Text mTitle, mHint, mScale, iName, iBlurb, iWalk, iWhy, iFound; readonly Text[] fLbl = new Text[5], fVal = new Text[5];
         RectTransform info; Image iWalkImg; Button mLaunch, mBack, mJournal; readonly Image[] iStars = new Image[3]; RectTransform iProgress;
@@ -18,7 +18,7 @@ namespace AstroScout
         // travel
         Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar;
         // pause
-        Text pTitle; Button pResume, pMap, pTitleBtn, pLang, pSound;
+        Text pTitle; Button pResume, pMap, pTitleBtn, pSound;
         // summary
         Text sTitle, sWorld, sMsg, sDose, sRescue, sLesson; Text[] sRows; Image[] sIcons;
         readonly Image[] sStars = new Image[3]; readonly Text[] sStarTxt = new Text[3]; Button sMap, sAgain;
@@ -46,8 +46,7 @@ namespace AstroScout
             tSub = UI.Txt(title, "Sub", "", 44, UI.Cyan, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(126 + 600, -305), new Vector2(1200, 60), UI.Bold);
             tPlay = UI.Btn(title, "Play", "", UI.Cyan, UI.Ink, new Vector2(0, 1), new Vector2(380, -455), new Vector2(520, 130), () => g.GoMap(), "play", 56);
             tJournal = UI.Btn(title, "Journal", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(380, -600), new Vector2(520, 100), () => ShowJournal(), "book", 36);
-            tLang = UI.Btn(title, "Lang", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(252, -728), new Vector2(264, 92), () => g.SetLanguage(Loc.IsAz ? "en" : "az"), "globe", 28);
-            tSound = UI.Btn(title, "Sound", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(510, -728), new Vector2(240, 92), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
+            tSound = UI.Btn(title, "Sound", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(252, -728), new Vector2(264, 92), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
             tSuit = UI.Txt(title, "SuitLbl", "", 28, UI.Muted, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(120 + 260, -830), new Vector2(520, 40), UI.Bold);
             for (int i = 0; i < 6; i++)
             {
@@ -155,7 +154,7 @@ namespace AstroScout
             HideAll();
             travelUi.gameObject.SetActive(true);
             var w = Data.Get(worldId);
-            trRoute.text = T2("Yer", "Earth") + "  →  " + w.name;
+            trRoute.text = "Earth" + "  →  " + w.name;
             chipLbl[0].text = Loc.T("t_distance"); chipVal[0].text = w.distance;
             chipLbl[1].text = Loc.T("t_trip"); chipVal[1].text = w.trip;
             chipLbl[2].text = Loc.T("t_radio"); chipVal[2].text = w.radio;
@@ -169,7 +168,6 @@ namespace AstroScout
             for (int i = 0; i < 3; i++) chips[i].gameObject.SetActive(i < chipsShown);
         }
 
-        static string T2(string az, string en) { return Loc.IsAz ? az : en; }
 
         // ================================================================ pause
         void BuildPause()
@@ -181,8 +179,7 @@ namespace AstroScout
             pResume = UI.Btn(p.transform, "Resume", "", UI.Cyan, UI.Ink, new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(560, 110), () => g.ClosePause(), "play", 40);
             pMap = UI.Btn(p.transform, "Map", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0.5f, 1), new Vector2(0, -340), new Vector2(560, 100), () => { HidePause(); g.GoMap(); }, "map", 34);
             pTitleBtn = UI.Btn(p.transform, "Title", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0.5f, 1), new Vector2(0, -460), new Vector2(560, 100), () => { HidePause(); g.GoTitle(); }, "home", 34);
-            pLang = UI.Btn(p.transform, "Lang", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0.5f, 1), new Vector2(-145, -590), new Vector2(270, 96), () => g.SetLanguage(Loc.IsAz ? "en" : "az"), "globe", 28);
-            pSound = UI.Btn(p.transform, "Sound", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0.5f, 1), new Vector2(145, -590), new Vector2(270, 96), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
+            pSound = UI.Btn(p.transform, "Sound", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0.5f, 1), new Vector2(0, -590), new Vector2(560, 96), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
         }
 
         public void ShowPause() { pause.gameObject.SetActive(true); pause.SetAsLastSibling(); Relabel(); UI.Focus(pResume); }
@@ -386,13 +383,13 @@ namespace AstroScout
         {
             tSub.text = Loc.T("subtitle");
             UI.SetLabel(tPlay, Loc.T("play")); UI.SetLabel(tJournal, Loc.T("journal"));
-            UI.SetLabel(tLang, Loc.T("lang")); UI.SetLabel(tSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
+            UI.SetLabel(tSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
             tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_ai") + "   ·   NASA Space Apps Challenge 2026";
             mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mScale.text = Loc.T("map_scale");
             if (selected != null) ShowPlanet(selected);
             pTitle.text = Loc.T("paused");
             UI.SetLabel(pResume, Loc.T("resume")); UI.SetLabel(pMap, Loc.T("to_map")); UI.SetLabel(pTitleBtn, Loc.T("to_title"));
-            UI.SetLabel(pLang, Loc.T("lang")); UI.SetLabel(pSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
+            UI.SetLabel(pSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
             rotTxt.text = Loc.T("rotate");
             if (journal.gameObject.activeSelf) ShowJournal();
         }

@@ -170,7 +170,7 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 
 - [x] **Return-to-base getter** (`Mission.cs`, Jafar Step 1) — done by Jafar on `jafar/step1-hud` as public `Mission.o2Use`. Known gap: it's the drain *right now*, so standing still underestimates the trip home. Original ask: expose something like `public float SecondsToBase()` (distance to base ÷ walk speed) and `public float O2SecondsLeft()` (o2 ÷ current drain rate) so the HUD can show "Return to base!" when O2 left < time to walk back.
 - [x] **Tutorial-seen flag** (`Save.cs`, Jafar Step 1) — done by Jafar on `jafar/step1-hud`. Original ask: add `Save.TutorialSeen` (get/set, PlayerPrefs) and clear it in `ResetAll()`.
-- [ ] **Specific sources** (`Data.cs`, Jafar Step 2, ties into §9): replace vague `"NASA"` / `"NASA Science"` with the real page name (e.g. "NASA Moon Fact Sheet"). Jafar proofreads AZ/EN; I edit the strings.
+- [ ] **Specific sources** (`Data.cs`, Jafar Step 2, ties into §9): replace vague `"NASA"` / `"NASA Science"` with the real page name (e.g. "NASA Moon Fact Sheet"). Done by Jafar (Step 2). The game is English only now.
 - [x] **NASA DONKI solar storms** (Jafar Step 5b — my half):
   - [x] New `Core/SpaceWeather.cs`: on game start, one `UnityWebRequest` GET to `https://api.nasa.gov/DONKI/FLR?startDate=<today-30d>&endDate=<today>&api_key=<key>` (key is in `README.md`; `DEMO_KEY` only for testing). Parse with `JsonUtility` (wrap the array). Keep the latest flare's `classType` and `peakTime`.
   - [x] **Fallback**: no internet / ~5 s timeout / error → use one built-in real X-class flare with its date. Never block the game on the network. Optional: cache last result in `PlayerPrefs`.
