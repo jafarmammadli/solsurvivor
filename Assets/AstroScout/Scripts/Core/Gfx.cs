@@ -462,6 +462,41 @@ namespace AstroScout
             return m;
         }
 
+        // Small cubemap of the same sky gradient (+ horizon haze) for reflections on glossy surfaces.
+        // DynamicGI.UpdateEnvironment only refreshes ambient light, so without this, ice and the
+        // Titan sea reflect Unity's default blue-grey sky.
+        public static Cubemap SkyCube(Color top, Color horizon, Color bottom, float exp, Color haze, float hazeK, int size = 32)
+        {
+            var cube = new Cubemap(size, TextureFormat.RGBA32, true);
+            var px = new Color[size * size];
+            for (int f = 0; f < 6; f++)
+            {
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
+                        Vector3 d;
+                        switch ((CubemapFace)f)
+                        {
+                            case CubemapFace.PositiveX: d = new Vector3(1f, -v, -u); break;
+                            case CubemapFace.NegativeX: d = new Vector3(-1f, -v, u); break;
+                            case CubemapFace.PositiveY: d = new Vector3(u, 1f, v); break;
+                            case CubemapFace.NegativeY: d = new Vector3(u, -1f, -v); break;
+                            case CubemapFace.PositiveZ: d = new Vector3(u, -v, 1f); break;
+                            default: d = new Vector3(-u, -v, -1f); break;
+                        }
+                        float dy = d.normalized.y;
+                        Color c = dy >= 0f ? Color.Lerp(horizon, top, Mathf.Pow(dy, exp)) : Color.Lerp(horizon, bottom, Mathf.Clamp01(-dy * 6f));
+                        c = Color.Lerp(c, haze, hazeK * Mathf.Exp(-Mathf.Abs(dy) * 9f));
+                        c.a = 1f;
+                        px[y * size + x] = c;
+                    }
+                cube.SetPixels(px, (CubemapFace)f);
+            }
+            cube.Apply(true, true);
+            return cube;
+        }
+
         // ---------------------------------------------------------- objects
         public static GameObject Obj(string name, Transform parent, Vector3 localPos)
         {

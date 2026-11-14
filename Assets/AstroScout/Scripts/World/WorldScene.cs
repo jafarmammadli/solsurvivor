@@ -28,14 +28,14 @@ namespace AstroScout
         public Pit pit; public Crater psr;
         public Renderer padRing; Material padRingMat;
         public Transform skyRoot, sunDisc;
-        Material skyMat;
+        Material skyMat; Cubemap reflCube;
         public Billboards bb = new Billboards();
         public Footprints prints;
         public StormStreaks streaks;
         readonly List<DustDevil> devils = new List<DustDevil>();
         readonly List<Plume> plumes = new List<Plume>();
         public RainCloud rain;
-        Transform rotorA, rotorB, spinner, lakeT; Material lakeMat;
+        Transform rotorA, rotorB, spinner, lakeT; Material lakeMat, terrainMat;
         public Lake lake;
 
         // ------------------------------------------------------------ build
@@ -62,7 +62,7 @@ namespace AstroScout
             long tLand = sw.ElapsedMilliseconds;
             var terrainTex = PaintTerrain();
             long tPaint = sw.ElapsedMilliseconds - tLand;
-            var terrainMat = Gfx.LitTex(terrainTex, Color.white, def.groundSmooth);
+            terrainMat = Gfx.LitTex(terrainTex, Color.white, def.groundSmooth);
             Gfx.MeshObj("Terrain", land.BuildMesh(), terrainMat, transform, Vector3.zero, Vector3.one, true, true);
 
             BuildBase();
@@ -184,8 +184,12 @@ namespace AstroScout
         static readonly Color EuropaRidgeCore = new Color(0.369f, 0.212f, 0.141f);   // #5e3624
         static readonly Color EuropaChaos = new Color(0.690f, 0.502f, 0.376f);   // #b08060
         static readonly Color EuropaSlope = new Color(0.788f, 0.847f, 0.910f);   // #c9d8e8
+        static readonly Color EuropaIce = new Color(0.72f, 0.85f, 1.00f);        // clean water ice reads blue-white
+        static readonly Color EuropaFrost = new Color(0.93f, 0.97f, 1.00f);      // fresh plume fallout
+        static readonly Vector2[] EuropaVents = { new Vector2(-95f, 62f), new Vector2(88f, 78f) };
         static readonly Color TitanWet = new Color(0.180f, 0.118f, 0.063f);   // #2e1e10
         static readonly Color TitanSeaDark = new Color(0.165f, 0.102f, 0.047f);   // #2a1a0c
+        static readonly Color TitanSeaTint = new Color(0.22f, 0.15f, 0.09f);
         static readonly Color TitanSeaLight = new Color(0.478f, 0.290f, 0.133f);   // #7a4a22
 
         Texture2D PaintTerrain()
@@ -245,12 +249,19 @@ namespace AstroScout
                         }
                     case "europa":
                         {
+                            c = Color.Lerp(c, EuropaIce, 0.7f);
                             float rd = land.RidgeDist(x, z);
                             if (rd < 1.6f) c = Color.Lerp(c, EuropaRidge, Mathf.Clamp01(1.6f - rd) * 0.75f);
                             if (rd < 0.35f) c = Color.Lerp(c, EuropaRidgeCore, 0.6f);
                             float chaos = Noise.Fbm2(x * 0.03f, z * 0.03f, 3, def.seed + 50);
                             if (chaos > 0.62f) c = Color.Lerp(c, EuropaChaos, (chaos - 0.62f) * 2.2f);
                             c = Color.Lerp(c, EuropaSlope, Mathf.Clamp01(slope * 3f) * 0.35f);
+                            // ice crystals fallen from the plumes: bright frost around each vent
+                            foreach (var v in EuropaVents)
+                            {
+                                float vd = (new Vector2(x, z) - v).magnitude;
+                                if (vd < 16f) c = Color.Lerp(c, EuropaFrost, (1f - vd / 16f) * (0.6f + 0.4f * fine));
+                            }
                             break;
                         }
                     case "titan":
@@ -392,7 +403,7 @@ namespace AstroScout
             foreach (var p in pois) { p.found = false; p.firstTime = false; SetFoundLook(p); }
             if (prints != null) prints.Clear();
             if (streaks != null) streaks.Clear();
-            dustLvl = 0f;
+            dustLvl = 0f; wetK = 0f; ApplyWet();
             if (def.hazard == Hazard.SolarStorm) { stormLvl = 0f; stormFlash = 0f; stormWas = false; ApplySolarStorm(SpaceWeather.Strength, 0f); }
             if (rain != null && rain.raining) rain.SetRain(false);
         }
@@ -461,8 +472,7 @@ namespace AstroScout
                     for (int i = 0; i < 2; i++) devils.Add(new DustDevil(transform, land, def.seed + i * 7, Gfx.Hex("#e3b58a")));
                     break;
                 case "europa":
-                    plumes.Add(new Plume(transform, Ground(-95f, 62f), bb, 3));
-                    plumes.Add(new Plume(transform, Ground(88f, 78f), bb, 4));
+                    for (int i = 0; i < EuropaVents.Length; i++) plumes.Add(new Plume(transform, Ground(EuropaVents[i].x, EuropaVents[i].y), bb, 3 + i));
                     break;
                 case "titan":
                     {
@@ -471,7 +481,7 @@ namespace AstroScout
                             float n = Noise.Fbm2(x * 0.15f, y * 0.15f, 3, 5);
                             return Color.Lerp(TitanSeaDark, TitanSeaLight, n * 0.9f);
                         }, true, TextureWrapMode.Repeat);
-                        lakeMat = Gfx.LitTex(tex, Gfx.Hex("#5a3c22"), 0.93f);
+                        lakeMat = Gfx.LitTex(tex, TitanSeaTint, 0.97f);   // dark liquid methane: mostly a mirror of the orange sky
                         lakeMat.SetTextureScale("_BaseMap", new Vector2(18f, 18f));
                         lakeT = Gfx.MeshObj("Methane sea", MeshKit.Disc(lake.r * 1.9f, 64), lakeMat, transform,
                             new Vector3(lake.c.x, land.seaLevel, lake.c.y), Vector3.one, false, false).transform;
@@ -522,11 +532,25 @@ namespace AstroScout
             }
             if (def.id == "europa")
             {
-                var jm = Gfx.LitTex(PlanetTex.Get("jupiter", 512), Color.white, 0.2f);
-                var j = Gfx.MeshObj("Jupiter", MeshKit.Sphere(48, 64), jm, skyRoot, Dir(-22f, 9f) * 1400f, Vector3.one * 300f, false, false);
+                // Jupiter from Europa is ~12° wide (24x the Moon from Earth) and never moves in the sky (tidally locked).
+                // Placed just left of the spawn view so it dominates the first look; Io (~0.8°) beside it.
+                var jm = Gfx.LitTex(PlanetTex.Get("jupiter", 512), new Color(1.7f, 1.7f, 1.7f), 0.2f);   // >1: Jupiter is bright (albedo ~0.5) next to Europa's dark sky
+                var j = Gfx.MeshObj("Jupiter", MeshKit.Sphere(48, 64), jm, skyRoot, Dir(2f, 15f) * 1400f, Vector3.one * 2f * 1400f * Mathf.Tan(6f * Mathf.Deg2Rad), false, false);
                 j.transform.rotation = Quaternion.Euler(0f, 20f, 3f);
-                var io = Gfx.LitTex(PlanetTex.Get("venus", 64), Gfx.Hex("#ffe08a"), 0.2f);
-                Gfx.MeshObj("Io", MeshKit.Sphere(16, 24), io, skyRoot, Dir(-30f, 40f) * 1400f, Vector3.one * 16f, false, false);
+                var io = Gfx.LitTex(PlanetTex.Get("io", 64), Color.white, 0.2f);
+                Gfx.MeshObj("Io", MeshKit.Sphere(16, 24), io, skyRoot, Dir(28f, 23f) * 1400f, Vector3.one * 2f * 1400f * Mathf.Tan(0.4f * Mathf.Deg2Rad), false, false);
+            }
+            if (def.id == "titan")
+            {
+                // Saturn (~5.5° from Titan) only shows faintly through the haze: unlit, mostly transparent, no fog.
+                Vector3 sp = Dir(150f, 28f) * 1400f;
+                float ss = 2f * 1400f * Mathf.Tan(2.75f * Mathf.Deg2Rad);
+                var sm = Gfx.Unlit(new Color(1f, 0.9f, 0.7f, 0.3f), Blend.Alpha, PlanetTex.Get("saturn", 256), 0, false, -42);
+                var sat = Gfx.MeshObj("Saturn", MeshKit.Sphere(32, 48), sm, skyRoot, sp, Vector3.one * ss, false, false);
+                sat.transform.rotation = Quaternion.Euler(0f, 0f, 18f);
+                var rm = Gfx.Unlit(new Color(1f, 0.92f, 0.75f, 0.16f), Blend.Alpha, PlanetTex.Rings(), 0, false, -41, CullMode.Off);
+                var ring = Gfx.MeshObj("Saturn rings", MeshKit.Ring(0.62f, 1.18f, 96), rm, sat.transform, Vector3.zero, Vector3.one, false, false);
+                ring.transform.localRotation = Quaternion.Euler(24f, 0f, 0f);
             }
             if (def.id == "mars")
             {
@@ -582,7 +606,10 @@ namespace AstroScout
             }
             if (skyMat != null) { RenderSettings.skybox = skyMat; cam.clearFlags = CameraClearFlags.Skybox; }
             else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = def.skyHorizon; }
-            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            // reflections: this world's own sky (see Gfx.SkyCube), built once per world
+            if (reflCube == null) reflCube = Gfx.SkyCube(def.skyTop, def.skyHorizon, def.skyBottom, def.skyExp, def.hazeColor, def.haze);
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = reflCube;
             DynamicGI.UpdateEnvironment();
             cam.farClipPlane = 4000f; cam.nearClipPlane = 0.1f; cam.fieldOfView = 55f;
             Sfx.Ambient(def.ambient, def.ambientVol);
@@ -633,7 +660,7 @@ namespace AstroScout
             if (padRingMat != null) Gfx.SetGlow(padRingMat, PadGlow, 1.4f + Mathf.Sin(t * 3f) * 0.6f);
             foreach (var d in devils) d.Tick(dt, land);
             foreach (var pl in plumes) pl.Tick(dt);
-            if (rain != null) rain.Tick(dt, land);
+            if (rain != null) { rain.Tick(dt, land); TickWet(dt); }
             if (rotorA != null) { rotorA.localRotation = Quaternion.Euler(0, t * 40f, 0); rotorB.localRotation = Quaternion.Euler(0, -t * 40f, 0); }
             if (spinner != null) spinner.localRotation = Quaternion.Euler(0, t * 120f, 0);
             if (lakeMat != null) lakeMat.SetTextureOffset("_BaseMap", new Vector2(t * 0.004f, t * 0.002f));
@@ -641,6 +668,22 @@ namespace AstroScout
             TickSolarStorm(dt, cam);
             if (streaks != null) streaks.Tick(dt, playerPos, cam);
             TintSkyForDust();
+        }
+
+        // Titan: ground darkens and turns glossy while the methane shower falls, dries slowly after.
+        float wetK, wetShown = -1f;
+        void TickWet(float dt)
+        {
+            if (terrainMat == null) return;
+            wetK = Mathf.MoveTowards(wetK, rain.raining ? 1f : 0f, dt / (rain.raining ? 4f : 12f));
+            ApplyWet();
+        }
+        void ApplyWet()
+        {
+            if (terrainMat == null || Mathf.Abs(wetK - wetShown) < 0.005f) return;
+            wetShown = wetK;
+            Gfx.SetBase(terrainMat, Color.Lerp(Color.white, new Color(0.62f, 0.58f, 0.55f), wetK));
+            if (terrainMat.HasProperty("_Smoothness")) terrainMat.SetFloat("_Smoothness", Mathf.Lerp(def.groundSmooth, 0.62f, wetK));
         }
 
         // --------------------------------------------------------- solar storm (Moon)
