@@ -558,6 +558,20 @@ namespace AstroScout
             return t;
         }
 
+        // Same as Tex, but rows are painted on all CPU cores (world load hitch: the terrain paint is ~75% of it).
+        // f must be a pure function: no Unity object access, no shared writes.
+        public static Texture2D TexParallel(int w, int h, System.Func<int, int, Color> f, bool mip = true, TextureWrapMode wrap = TextureWrapMode.Clamp)
+        {
+            if (Application.platform == RuntimePlatform.WebGLPlayer) return Tex(w, h, f, mip, wrap);   // no threads on the web
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, mip);
+            var px = new Color32[w * h];
+            System.Threading.Tasks.Parallel.For(0, h, y => { for (int x = 0; x < w; x++) px[y * w + x] = f(x, y); });
+            t.SetPixels32(px);
+            t.wrapMode = wrap; t.filterMode = FilterMode.Bilinear; t.anisoLevel = 4;
+            t.Apply(mip, false);
+            return t;
+        }
+
         public static Texture2D SoftDot()
         {
             Texture2D t;

@@ -18,11 +18,19 @@ namespace AstroScout
             return t;
         }
 
-        static Color H(string s) { return Gfx.Hex(s); }
+        // Called per pixel, from several threads (TexParallel): parse each "#rrggbb" once, in plain C#
+        // (ColorUtility is a native call and dominated the Jupiter texture build).
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Color> hex = new System.Collections.Concurrent.ConcurrentDictionary<string, Color>();
+        static readonly System.Func<string, Color> parseHex = s =>
+        {
+            uint v = System.Convert.ToUInt32(s.Substring(s[0] == '#' ? 1 : 0, 6), 16);
+            return new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f, 1f);
+        };
+        static Color H(string s) { return hex.GetOrAdd(s, parseHex); }
 
         static Texture2D Make(string id, int w, int h)
         {
-            return Gfx.Tex(w, h, (x, y) =>
+            return Gfx.TexParallel(w, h, (x, y) =>   // pure per-pixel function (H is thread-safe)
             {
                 float lon = (x + 0.5f) / w * Mathf.PI * 2f, lat = ((y + 0.5f) / h - 0.5f) * Mathf.PI;
                 var p = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));

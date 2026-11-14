@@ -47,10 +47,10 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 ## 3. Phase 1: Stability & performance (must-have, before +12 h)
 
 - [x] ~~**Free memory on world unload.**~~ Done by Jafar's port: worlds are built once and reused. Only verify in the Profiler that memory stays flat after 5+ world switches.
-- [ ] **Faster world load.** Measured: Moon 1042 ms total, 929 ms of it terrain paint (under the 1.5 s target). Done: painter colors as constants, crater-mask early-out, load time logged. Worlds are already built once per session (port). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
+- [x] **Faster world load.** Now (PC, parallel paint): Moon 175 ms, Mars 85, Europa 146, Titan 83 (was 819/435/1006/406). Baseline batches PC/Mobile: Moon 396/176, Mars 305/170, Europa 254/161, Titan 417/177. Old notes: Measured: Moon 1042 ms total, 929 ms of it terrain paint (under the 1.5 s target). Done: painter colors as constants, crater-mask early-out, load time logged. Worlds are already built once per session (port). Use 256² on mobile if it still looks good. Consider an indexed mesh to halve vertex count.
 - [x] ~~**Batch rocks.**~~ Done by the port (`StaticBatchingUtility.Combine`).
 - [ ] **Cheaper effects.** Move rain, plumes and storm streaks to `ParticleSystem` (or one dynamic mesh each). (Footprint index already fixed by the port.)
-- [ ] **Mobile URP tuning** (`Mobile_RPAsset`): shadow distance ~60 m, 1–2 cascades, soft shadows off on low tier, render scale ~0.85, HDR off unless bloom is used.
+- [x] **Mobile URP tuning** (shadow 60 m, 1 cascade, scale 0.85; HDR kept because the Global Volume uses Bloom 0.25) (`Mobile_RPAsset`): shadow distance ~60 m, 1–2 cascades, soft shadows off on low tier, render scale ~0.85, HDR off unless bloom is used.
 - [ ] Check that linear fog still works in a real build (`AssetSetup.KeepLinearFog`).
 - [ ] **Targets:** 60 fps on a mid Android phone, world load < 1.5 s, no memory growth after 10 replays.
 - [ ] **Coordinate with Huseyn's perf pass (his §10).** He profiles `Astronaut`/`Robot`/`CameraRig`; I own rendering, URP and `Land`. `CameraRig.Apply(land)` calls a terrain height query every frame, so keep `Land.Height` cheap (grid lookup + bilinear, no noise calls). Share Profiler captures so we don't optimise the same thing twice.
