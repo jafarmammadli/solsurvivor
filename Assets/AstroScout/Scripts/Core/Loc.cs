@@ -41,6 +41,7 @@ namespace AstroScout
 
             // map
             { "map_title", "Solar System" },
+            { "map_all", "All planets" },
             { "map_hint", "Tap a planet or a moon  ·  ←/→ to pick, Enter to launch" },
             { "locked", "Locked for now" },
             { "unlock_hint", "To unlock: find {1} discoveries on {0}." },

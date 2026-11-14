@@ -13,7 +13,7 @@ namespace AstroScout
         Text tSub, tSuit, tCredits; Button tPlay, tJournal, tSound; readonly Image[] suitRings = new Image[6];
         // map
         Text mTitle, mHint, mScale, iName, iBlurb, iWalk, iWhy, iFound; readonly Text[] fLbl = new Text[5], fVal = new Text[5];
-        RectTransform info; Image iWalkImg; Button mLaunch, mBack, mJournal; readonly Image[] iStars = new Image[3]; RectTransform iProgress;
+        RectTransform info; Image iWalkImg; Button mLaunch, mBack, mJournal, iClose; readonly Image[] iStars = new Image[3]; RectTransform iProgress;
         PlanetInfo selected;
         // travel
         Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar;
@@ -72,12 +72,14 @@ namespace AstroScout
             mTitle = UI.Txt(mapUi, "Title", "", 64, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60 + 500, -70), new Vector2(1000, 90), UI.Black);
             mHint = UI.Txt(mapUi, "Hint", "", 30, UI.Muted, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(62 + 500, -135), new Vector2(1000, 44), UI.Bold);
             mScale = UI.Txt(mapUi, "Scale", "", 24, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(60 + 500, 34), new Vector2(1000, 40), UI.Semi);
-            mBack = UI.Btn(mapUi, "Back", null, new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(60 + 48, -230), new Vector2(96, 96), () => g.GoTitle(), "back");
-            mJournal = UI.Btn(mapUi, "Journal", null, new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(60 + 48 + 116, -230), new Vector2(96, 96), () => ShowJournal(), "book");
+            // Back steps out one level: selected planet → whole system → title
+            mBack = UI.Btn(mapUi, "Back", "", new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(60 + 150, -230), new Vector2(300, 96), MapBack, "back", 32);
+            mJournal = UI.Btn(mapUi, "Journal", null, new Color(1, 1, 1, 0.14f), Color.white, new Vector2(0, 1), new Vector2(60 + 300 + 20 + 48, -230), new Vector2(96, 96), () => ShowJournal(), "book");
 
             var ip = UI.Panel(mapUi, "Info", UI.PanelCol, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-36, 0), new Vector2(660, 960), 1.4f, true);
             info = (RectTransform)ip.transform;
-            iName = UI.Txt(info, "Name", "", 62, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(330, -70), new Vector2(580, 80), UI.Black);
+            iClose = UI.Btn(info, "Close", null, new Color(1, 1, 1, 0.16f), Color.white, new Vector2(1, 1), new Vector2(-56, -56), new Vector2(80, 80), () => g.map.Deselect(), "close");
+            iName = UI.Txt(info, "Name", "", 62, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(290, -70), new Vector2(500, 80), UI.Black);
             iBlurb = UI.Txt(info, "Blurb", "", 28, new Color(0.88f, 0.91f, 1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(330, -180), new Vector2(580, 130), UI.Bold);
             for (int i = 0; i < 5; i++)
             {
@@ -97,10 +99,13 @@ namespace AstroScout
             var ln = mLaunch.navigation; ln.mode = Navigation.Mode.None; mLaunch.navigation = ln;
         }
 
+        void MapBack() { if (g.map.HasSelection) g.map.Deselect(); else g.GoTitle(); }
+
         public void ShowPlanet(PlanetInfo p)
         {
             selected = p;
             info.gameObject.SetActive(p != null);
+            UI.SetLabel(mBack, Loc.T(p != null ? "map_all" : "to_title"));
             if (p == null) return;
             iName.text = p.name; iName.color = p.color;
             iBlurb.text = p.blurb;
