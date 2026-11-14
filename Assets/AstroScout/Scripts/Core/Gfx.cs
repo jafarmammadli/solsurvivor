@@ -194,8 +194,10 @@ namespace AstroScout
                 {
                     int a = i * w + j, b = (i + 1) * w + j, c = (i + 1) * w + j + 1, d = i * w + j + 1;
                     Vector3 o = v[a] + v[c];
-                    if (i != 0) Tri(t, v, a, b, c, o.sqrMagnitude > 1e-6f ? o : v[c]);
-                    if (i != lat - 1) Tri(t, v, a, c, d, o.sqrMagnitude > 1e-6f ? o : v[a]);
+                    // At the poles each quad collapses to one triangle: on the top row a == d (north pole), so a-c-d is
+                    // the empty one; on the bottom row b == c (south pole), so a-b-c is. (These were swapped: holes at both poles.)
+                    if (i != lat - 1) Tri(t, v, a, b, c, o.sqrMagnitude > 1e-6f ? o : v[c]);
+                    if (i != 0) Tri(t, v, a, c, d, o.sqrMagnitude > 1e-6f ? o : v[a]);
                 }
             return Build(v, t, uv, null, n);
         }
