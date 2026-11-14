@@ -2,17 +2,36 @@
 
 Three people, three parts, one playable game. Each of us works with our own Claude Code. **Stay inside your own files** so we never fight over merge conflicts.
 
-| Person | Part | Owns these files (under `Assets/AstroScout/`) |
+**Status (14 Nov): under 12 hours left.** This plan is cut down to what we can finish. Anything in a "Cut" list is not to be done.
+
+| Person | Part | Owns these files (under `Assets/AstroScout/` unless a full path is given) |
 | --- | --- | --- |
-| **Huseyn** | 1. Core gameplay & player | `Scripts/Core/Game.cs`, `Mission.cs`, `Data.cs`, `Save.cs`, `GameInput.cs`, `DevHooks.cs`, `Scripts/Player/*` |
-| **Seymur** | 2. Worlds & visuals | `Scripts/World/*`, `Scripts/Core/Gfx.cs`, `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs` |
-| **Jafar** | 3. UI, content & pitch | `Scripts/UI/*`, `Scripts/Core/Loc.cs`, `Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`, demo + submission |
+| **Huseyn** | 1. Core gameplay & player | `Scripts/Core/Game.cs`, `Mission.cs`, `Data.cs` (gameplay lines), `Save.cs`, `GameInput.cs`, `DevHooks.cs`, `SpaceWeather.cs`, `SelfCheck.cs`, `Scripts/Player/*` |
+| **Seymur** | 2. Worlds, visuals & build | `Scripts/World/*`, `Scripts/Core/Gfx.cs`, `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs`, the **look lines** of `WorldDef` in `Data.cs`, `/Assets/Settings/*`, `/ProjectSettings/*`, the Windows build |
+| **Jafar** | 3. UI, content, pitch & merging | `Scripts/UI/*`, `Scripts/Core/Loc.cs`, `Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`, `/README.md`, `/PLAN.md`, video, slides, submission. **Jafar merges branches into `main`.** |
+
+- **`Data.cs` is split.** Seymur edits only the look of a world: sky, sun, ambient, fog, haze and ground colour lines, and the look fields of `WorldDef`. Everything else in `Data.cs` (oxygen, power, radiation, hazards, discoveries, facts, unlock rules) is Huseyn's.
+- **`Editor/DevBridge.cs`** is a shared test tool. Nobody edits it.
+- Each person edits their own plan file (`huseynplan.md`, `seymurplan.md`, `jafarplan.md`).
+
+## What we deliver
+
+Judges will **not play the game**. They see:
+
+1. A **30-second video**.
+2. **Slides** and a short pitch, then questions.
+3. A **live demo run from the Unity Editor** on one laptop. It must be the Editor, because the `storm` and `flare` dev commands only exist there. The video is the backup.
+4. One **Windows build** as a second backup.
+
+The name is **SolSurvivor** everywhere: title screen, README, slides, form.
+
+No Android APK. Touch controls are checked in the Device Simulator only.
 
 ---
 
 ## Quick start (everyone)
 
-1. Install **Unity 6000.3.22f1** (Unity 6.3 LTS) with Android/iOS modules if you want to test on a phone.
+1. Install **Unity 6000.3.22f1** (Unity 6.3 LTS).
 2. Clone the repo:
    ```bash
    git clone https://github.com/jafarmammadli/solsurvivor.git
@@ -25,7 +44,8 @@ Three people, three parts, one playable game. Each of us works with our own Clau
 - `main` must **always be playable**. Never push broken code to `main`.
 - Work on your own branch: `huseyn/<topic>`, `seymur/<topic>`, `jafar/<topic>`.
 - Keep up to date: update your branch with `git merge origin/main`; on `main` use `git pull --ff-only`. Never rebase or force-push a branch that is already pushed.
-- Merge small and often (every 1–3 hours) with a PR or a fast merge after pressing Play once.
+- Merge small and often (every 1–2 hours). Push your branch and tell Jafar; he merges it.
+- **Before every merge:** menu `Astro Scout > Self Check` passes, one full loop (title → map → travel → world → scan → card → summary), zero Console errors.
 - Avoid committing scene changes (`SampleScene.unity`). Everything is created in code, so put your changes there.
 
 ## Working with Claude Code
@@ -38,71 +58,74 @@ Start every session with:
 
 ## Part 1: Huseyn: Core gameplay & player
 
-**Goal:** the game loop is fun, fair and finishes cleanly. Go far and find more, but get back to base in time.
+**Goal:** the loop is fair, finishes cleanly and has no bugs in the demo. Details: `huseynplan.md`.
 
-Files: `Core/Game.cs` (flow + wiring), `Core/Mission.cs` (oxygen/energy/radiation rules), `Core/Data.cs` (worlds, 24 discoveries, real facts), `Core/Save.cs`, `Core/GameInput.cs`, `Core/DevHooks.cs`, `Player/Astronaut.cs`, `Player/Robot.cs`, `Player/CameraRig.cs`.
+Must do, in order:
+- [ ] Test `SpaceWeather` with the network off: the Moon storm plays the same from saved data, no errors, no stall.
+- [ ] Bug bash the full loop on all 4 worlds, both fail endings and Try Again.
+- [ ] Balance: one timed run per world, 3–5 minutes for a careful player. Change numbers only.
+- [ ] Add a `hud off` / `hud on` dev command for clean clips; check `storm` and `flare` work mid-mission.
+- [ ] Five bullets for Jafar on how the DONKI data works (slides and Q&A).
+- [ ] If time: cross-check gravity, temperature and day length against NASA fact sheets.
 
-Tasks:
-- [ ] Balance oxygen / energy / radiation per world so a mission takes about 3–5 minutes.
-- [ ] Hazards (solar storm, dust storm, radiation, cold): clear warnings and fair outcomes.
-- [ ] Clear win/lose rules: return to base and get a summary; run out of oxygen and get a fail screen + retry.
-- [ ] Movement feel: real gravity per world (Moon, Mars, Europa, Titan), jetpack and Titan gliding.
-- [ ] Bip the robot: follows the player, points at nearby discoveries, helps the scan.
-- [ ] Progress + save: unlocked worlds, found discoveries, suit choice.
-- [ ] Keyboard **and** touch input both work (test in the Device Simulator).
-- [ ] Check every fact/number in `Data.cs` has a NASA/ESA source (together with Jafar).
+Cut: performance pass, gamepad testing, "all clear" delay after hazards, world-unlock API, new mechanics.
 
-Shared files: **`Game.cs` and `Data.cs` belong to Huseyn.** If Seymur or Jafar need a new hook, field or event there, they ask Huseyn in chat. Huseyn adds it and pushes quickly.
+## Part 2: Seymur: Worlds, visuals & build
 
-## Part 2: Seymur: Worlds & visuals
+**Goal:** four worlds that look different on video, and a storm that shows the real flare. Details: `seymurplan.md`.
 
-**Goal:** every world looks different, readable and pretty, and runs at 60 fps on a phone.
+Done, waiting for the merge (`seymur/europa-titan` holds all of it): real Moon and Mars skies, storm visuals scaled by the real flare, Mars dust storm, Europa and Titan looks.
 
-Files: `World/WorldScene.cs`, `World/Land.cs` (terrain), `World/Models.cs` (base, rocks, props), `World/Effects.cs` (dust devils, Europa plumes, Titan methane rain), `World/SolarMap.cs`, `World/Travel.cs` (rocket trip), `Core/Gfx.cs` (materials/meshes), `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs`.
+Must do, in order:
+- [ ] Get `seymur/europa-titan` merged into `main` now (Jafar merges).
+- [ ] Set the Titan haze in `Data.cs` himself (look lines are his now; he was waiting on Huseyn).
+- [ ] First Windows build right away: no pink materials, fog works, sky reflections work, fonts show, the real flare loads.
+- [ ] Clips and screenshots to Jafar by T−5 h.
+- [ ] Check every discovery beacon is still visible after the new fog and haze.
+- [ ] Rebuild Windows once after the feature freeze.
 
-Tasks:
-- [ ] Give each of the 4 worlds its own look: terrain shape, colors, sky, lighting.
-- [ ] Make discovery spots visible from a distance (glow / beacon / marker).
-- [ ] Polish effects: Mars dust devils, Europa water plumes, Titan methane rain + haze.
-- [ ] Solar system map: planets readable, selection feels good, locked/unlocked states.
-- [ ] Rocket travel animation between map and world (short, skippable).
-- [ ] Performance: test on mobile URP settings (`Assets/Settings/Mobile_*`) and keep it at 60 fps.
-- [ ] Capture good-looking screenshots/clips for Jafar's demo video.
+Cut: ParticleSystem rewrite of effects, radiation shimmer on Europa, indexed terrain mesh, post-processing, map polish, parent planets in the travel scene, phone frame-rate and memory targets, baseline profiling.
 
-Need a new world field (e.g. fog color)? Ask Huseyn to add it to `WorldDef` in `Data.cs`.
+## Part 3: Jafar: UI, content, pitch & merging
 
-## Part 3: Jafar: UI, content & pitch
+**Goal:** the pitch is clear and honest, and the live demo cannot fail. Details: `jafarplan.md`.
 
-**Goal:** a kid (or a judge) understands what to do in 10 seconds and learns something real from every discovery. Then we win the pitch.
+Done: real-flare line in the HUD, text in `Loc`, music, touch fixes, judges' `README.md`, pitch drafts in `PITCH.md`.
 
-Files: `UI/HUD.cs`, `UI/Screens.cs` (title, pause, summary, settings), `UI/CardUI.cs` (discovery cards), `UI/Explainers.cs` (educational animations), `UI/Controls.cs` (touch joystick/buttons), `UI/UIKit.cs`, `UI/Icons.cs`, `Core/Loc.cs` (UI texts, English only), `Core/Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`.
+Must do, in order:
+- [ ] Merge `jafar/pitch` and `seymur/europa-titan` into `main`.
+- [ ] Title screen says SOLSURVIVOR (`game_name` in `Loc.cs`); same name in `README.md` and `PITCH.md`.
+- [ ] Q&A sheet and a 2-minute live demo script in `PITCH.md`; rehearse the demo twice.
+- [ ] Real slides from the `PITCH.md` draft.
+- [ ] 30-second video by T−3 h.
+- [ ] One 15-minute touch check in the Device Simulator.
+- [ ] Announce the freeze at T−6 h; tag `submission` after the last fix.
+- [ ] Submit by T−2 h.
 
-Tasks:
-- [ ] HUD: oxygen/energy/radiation bars that are clear at a glance, plus a "return to base" warning.
-- [ ] First-time tutorial/onboarding (move, jump, scan, return).
-- [ ] Discovery cards + explainers: short, accurate, fun; show the NASA/ESA source on each card.
-- [x] English only (Azerbaijani removed 14 Nov, no language switch).
-- [ ] Sound effects + music on/off.
-- [ ] Touch controls feel good on a phone screen.
-- [ ] **Pitch:** project description, 30-second demo video, slides, Space Apps submission form (include the "Use of Artificial Intelligence" note: code and text made with Claude).
-- [ ] Update `README_AZ.md` + add an English README section for the judges.
+Jafar himself (not Claude):
+- [ ] Ask the organisers **today**, in writing, if a prototype started before 14 November is allowed. Say it honestly in the form.
+- [ ] Pick the Space Apps challenge we enter.
+- [ ] Make the GitHub repo public before submitting. This also publishes our NASA API key, so make a new key after the event.
+- [ ] Confirm the exact deadline time with the team.
+
+Cut: new UI screens, new features, full `README_AZ.md` rewrite.
 
 ---
 
-## Timeline (adjust to the hackathon clock)
+## Countdown (T = submission deadline)
 
 | When | Milestone |
 | --- | --- |
-| Start | Everyone clones, presses Play, makes a branch. Agree on any `Data.cs` / `Game.cs` changes. |
-| +4 h | First merge: each part has one visible improvement in `main`. |
-| +12 h | All 4 worlds playable from start to summary. |
-| +24 h | Content complete (all texts, sources, sounds). Start recording the demo. |
-| Final −6 h | **Feature freeze.** Only bug fixes. Build for PC + Android. |
-| Final −2 h | Submit: video, slides, repo link, AI-use note. |
+| Now | Merge `jafar/pitch` and `seymur/europa-titan`. Seymur makes the first Windows build. |
+| T−6 h | **Feature freeze.** Only bug fixes after this. Seymur rebuilds Windows. |
+| T−5 h | Seymur's clips and screenshots are with Jafar. |
+| T−3 h | Video and slides done. Rehearse the live demo twice. |
+| T−2 h | Submit: video, slides, repo link, AI-use note. Tag `submission`. |
 
 ## Definition of done
 
 - Press Play, then title → map → travel → world → find discoveries → return → summary, with no errors in the Console.
-- Works with keyboard and touch.
+- The Moon storm shows a real NASA flare, online and offline.
 - Every fact on a card has a source.
-- Demo video and submission are sent before the deadline.
+- The live demo is rehearsed twice; the video is the backup.
+- Video, slides and form are sent before the deadline.

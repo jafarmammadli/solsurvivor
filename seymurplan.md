@@ -1,18 +1,37 @@
 # Seymur's Plan: Worlds & Visuals (Part 2)
 
-**Owner:** Seymur · **Branch:** `seymur/<topic>` (current: `seymur/worlds`) · **Base plan:** [PLAN.md](PLAN.md) · **Teammates:** [huseynplan.md](huseynplan.md) (core/gameplay), [jafarplan.md](jafarplan.md) (UI/content/pitch)
+**Owner:** Seymur · **Branch:** `seymur/<topic>` (current: `seymur/europa-titan`) · **Base plan:** [PLAN.md](PLAN.md) · **Teammates:** [huseynplan.md](huseynplan.md) (core/gameplay), [jafarplan.md](jafarplan.md) (UI/content/pitch)
 
 **Goal:** every world looks different, readable and pretty, and runs at 60 fps on a phone.
 
-**Files I own (under `Assets/AstroScout/`):** `Scripts/World/*` (WorldScene, Land, Models, Effects, SolarMap, Travel), `Scripts/Core/Gfx.cs`, `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs`.
+**Files I own (under `Assets/AstroScout/`):** `Scripts/World/*` (WorldScene, Land, Models, Effects, SolarMap, Travel), `Scripts/Core/Gfx.cs`, `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs`. Since 14 Nov also: the **look lines** of `WorldDef` in `Data.cs` (sky, sun, ambient, fog, haze, ground colours), `/Assets/Settings/*`, `/ProjectSettings/*` and the **Windows build**.
 
 **Rules**
 - `main` always playable. Press Play once (title → map → travel → world → summary) before every merge.
 - Don't commit `SampleScene.unity`. Everything is built in code.
-- Need a change in `Game.cs`, `Data.cs`, `Save.cs`, `Mission.cs` (Huseyn) or `UI/*` (Jafar)? Ask them, don't edit.
+- Need a change in `Game.cs`, `Save.cs`, `Mission.cs`, the gameplay lines of `Data.cs` (Huseyn) or `UI/*` (Jafar)? Ask them, don't edit.
 - Merge small and often (every 1–3 h). New task = fresh branch off an up-to-date `main` (`git checkout main && git pull --ff-only origin main`).
 - **Never rebase or force-push a branch that is already pushed.** To update it, `git merge origin/main` into it (team rule from Jafar, 2026-11-14).
 - ~~Wait for Jafar's Step 0 port~~ Done: the port is merged into `main`.
+
+---
+
+## 0. Final 12 hours (added 14 Nov by Jafar — do this list, the phases below are reference)
+
+Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor on a laptop. What the camera sees in the clips matters most. Phone performance no longer matters. Feature freeze is 6 hours before the deadline.
+
+Done and pushed, waiting for the merge: storm visual scaled by the real flare, Mars dust storm, Europa and Titan looks, real Moon and Mars skies. All of it is in `seymur/europa-titan`, which merges cleanly into `main`.
+
+- [ ] **Tell Jafar to merge `seymur/europa-titan` now** (it contains `real-skies`, `solar-storm` and `dust-storm`). After that, new work goes on a fresh branch off the updated `main`.
+- [ ] **Titan haze: set it yourself.** New team rule: the look lines of `WorldDef` in `Data.cs` are yours. Put `hazeColor = #e8a866, haze = 0.6` on Titan, check that discoveries are still readable.
+- [ ] **First Windows build, right away.** No build has ever been made and shaders load from `Resources`. Check: no pink materials, sky and hologram shaders work, the new sky reflection cubemaps work, linear fog on Mars and Titan, fonts show, the real flare loads from NASA. Fix in `AssetSetup.cs`. This build is the backup for the live demo.
+- [ ] **Capture for Jafar by T−5 h:** 1080p screenshots + a 5–10 s clip of each: Moon low Sun + Earth, Moon storm at X strength with the flare banner, Mars dust devil and dust storm, Europa plume + Jupiter, Titan rain + sea + Saturn, map, rocket launch. Use `tp`, `cam`, `shot`, `timescale`, `flare X9.0`, `storm`; Huseyn is adding `hud off`.
+- [ ] **Check every discovery beacon is visible from the base direction** on all 4 worlds after the new fog and haze.
+- [ ] **Rebuild Windows once after the feature freeze.**
+
+**Cut, do not do:** effects to `ParticleSystem`, indexed terrain mesh, post-processing Volume, radiation shimmer on Europa, map polish (Phase 4), parent planets in travel (Phase 5), phone fps and memory targets, baseline profiling (Phase 0).
+
+Before every merge: menu `Astro Scout > Self Check` passes, one full loop, zero Console errors.
 
 ---
 
@@ -62,24 +81,24 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [x] Permanently shadowed crater truly dark, with a faint cold blue tint so it reads as "special". (Verified in Play; still to do: its far inner wall is sunlit from ground level.)
 - [x] Brighter crater rims, sharper fresh-crater rays. (Regolith sparkle skipped: terrain texture too coarse to read as sparkle.)
 - [x] Earth bigger and with a soft blue glow; it is the hero of the Moon sky.
-- [ ] **Solar storm visual scaled by the real flare class** (NASA DONKI, Jafar §5b / Huseyn `SpaceWeather.cs`): C = faint sky tint, M = stronger tint + streaks, X = harsh white-violet flash, heavy streaks, sun glow pulses. Hazard state is already public (`Game.I.mission.hazardPhase` / `stormActive`); strength waits on Huseyn's `SpaceWeather.cs`. same visuals in offline fallback mode. This is our "live NASA data" pitch moment, so it has to look good.
+- [x] **Solar storm visual scaled by the real flare class** (done on `seymur/solar-storm`: reads `SpaceWeather.Strength` every frame; violet tint creeps in during the warning, 2.5 s fade after; verified C/M/X by setting Strength by hand) (NASA DONKI, Jafar §5b / Huseyn `SpaceWeather.cs`): C = faint sky tint, M = stronger tint + streaks, X = harsh white-violet flash, heavy streaks, sun glow pulses. Hazard state is already public (`Game.I.mission.hazardPhase` / `stormActive`); strength waits on Huseyn's `SpaceWeather.cs`. same visuals in offline fallback mode. This is our "live NASA data" pitch moment, so it has to look good.
 
 **Mars (Jezero crater)**
 - [ ] Butterscotch daytime sky with a **blue glow around the Sun** (real Mars sunset effect).
 - [ ] Delta layers clearly banded; dune ripples visible in the texture.
 - [ ] Horizon dust haze; dust devils more opaque near the ground, fading upward.
-- [ ] Dust storm visual (fog closes in, sky tints, streaks) synced with the Mission hazard. Huseyn is adding a warning phase + movement drag on `mission.dustActive` (his §3): visuals start subtly in the warning phase (≥5 s) and peak when drag starts, then a 2–3 s "all clear" fade (matches his hazard rules).
+- [x] Dust storm visual (fog closes in, sky tints, streaks) synced with the Mission hazard. (Done on `seymur/dust-storm`: wind-blown streaks + sky tint creep in during the warning, 2.5 s fade; player and beacons verified readable at peak.) Huseyn is adding a warning phase + movement drag on `mission.dustActive` (his §3): visuals start subtly in the warning phase (≥5 s) and peak when drag starts, then a 2–3 s "all clear" fade (matches his hazard rules).
 
 **Europa**
-- [ ] Bright, slightly blue ice with a little specular; reddish-brown lineae ridges and chaos terrain.
-- [ ] Huge banded Jupiter dominating the sky, Io visible. Subtle radiation shimmer/tint when the dose rises.
-- [ ] Plumes glow and get taller while erupting; ice crystals on the ground near vents.
+- [x] Bright, slightly blue ice with a little specular; reddish-brown lineae ridges and chaos terrain. (Ice reflections now use the world's own sky cubemap.)
+- [x] Huge banded Jupiter dominating the sky (real 12°, in the spawn view), Io visible (own texture). ~~Radiation shimmer~~ not done. Subtle radiation shimmer/tint when the dose rises.
+- [x] Plumes glow and get taller while erupting; ice crystals on the ground near vents.
 
 **Titan**
-- [ ] Thick orange haze: haze band in the sky shader + fog tuned so the world feels close and moody (but POIs still readable).
-- [ ] Saturn faintly visible through the haze.
-- [ ] Methane sea: dark, glossy, slow ripples, soft shoreline.
-- [ ] While raining: ground darkens (wet), slow drops (1.6 m/s, already real).
+- [ ] (no longer waiting: set Titan `hazeColor = #e8a866, haze = 0.6` in Data.cs yourself, see §0) Thick orange haze: haze band in the sky shader + fog tuned so the world feels close and moody (but POIs still readable).
+- [x] Saturn faintly visible through the haze (with rings).
+- [x] Methane sea: dark, glossy, slow ripples, soft shoreline. (Was reflecting Unity's default blue sky: fixed with a per-world sky reflection cubemap.)
+- [x] While raining: ground darkens (wet), slow drops (1.6 m/s, already real).
 
 **All worlds**
 - [ ] Optional: per-world post-processing Volume made in code (color grading, light bloom on beacons/sun, vignette). Only if Phase 1 targets still hold; off on low-end.

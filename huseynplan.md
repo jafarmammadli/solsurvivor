@@ -4,6 +4,27 @@ My part: **Core gameplay & player** — the game loop, physics, Bip the robot, i
 
 Files I own: `Assets/AstroScout/Scripts/Core/Game.cs`, `Mission.cs`, `Data.cs`, `Save.cs`, `GameInput.cs`, `DevHooks.cs`, `Scripts/Player/Astronaut.cs`, `Robot.cs`, `CameraRig.cs`
 
+Also mine since 14 Nov: `Core/SpaceWeather.cs`, `Core/SelfCheck.cs`. In `Data.cs` I own the gameplay lines; Seymur owns the look lines (sky, sun, ambient, fog, haze, ground colours).
+
+---
+
+## 0. Final 12 hours (added 14 Nov — this replaces the priority table below)
+
+Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor. Do only this list, in order. Feature freeze is 6 hours before the deadline.
+
+- [ ] **Offline test of `SpaceWeather`.** Network off, press Play, `storm` on the Moon. Same storm from saved or built-in data, no Console errors, no stall at startup. Then test online. (Closes §11b.)
+- [ ] **Bug bash** the full loop on all 4 worlds with DevHooks. Force both fail endings (dose 100, oxygen 0 three times) and press Try Again: oxygen, power, dose, rescues and found count all reset.
+- [ ] **Balance:** one timed run per world. Careful player 3–5 min, reckless player fails in about 90 s, Moon easy until its storm. Change only `o2Drain`, `heater`, `radRate` and hazard timers. Write the final numbers in §2.
+- [ ] **Demo support:** new dev command `hud off` / `hud on` (for Seymur's clips). Check `storm` and `flare X5.0` work mid-mission (Jafar uses them in the live demo).
+- [ ] **Five bullets for Jafar** (slides and Q&A): how the DONKI fetch works, live vs saved, the fallback chain, how flare class changes the storm, why FLR is not used directly.
+- [ ] If time: cross-check gravity, temperature and day length in `WorldDef` and `PlanetInfo` against NASA fact sheets (§9).
+
+Heads-up: `seymur/europa-titan` is about to land in `main` and it edits the look lines of `Data.cs`. Merge `origin/main` into your branch before you touch `Data.cs`, and change only the gameplay numbers.
+
+**Cut, do not do:** §10 performance pass, gamepad test (§8), the "all clear" delay (§3), any unlock API (§7), new mechanics. Touch input is Jafar's 15-minute Device Simulator check; fix `GameInput.cs` only if he reports a bug.
+
+Before every merge: menu `Astro Scout > Self Check` passes, one full loop, zero Console errors. Push the branch and tell Jafar; he merges.
+
 ---
 
 ## 1. Quick Fixes (do these first — 15 min)
@@ -45,18 +66,18 @@ Current world definitions to verify/tune:
 `Mission.Hazards(float dt)` manages solar storms, dust storms, cold/rain. `Mission.Tick()` drives warnings via HUD/Bip.
 
 - [ ] **Solar storm (Moon)**: player gets a warning banner before the storm hits. Confirm `hazardPhase` → banner → actual damage flow is at least 5 seconds of warning. Test with `DevHooks`: `storm` command.
-- [ ] **Dust storm (Mars)**: same — warning banner before visibility drops and movement slows. If movement isn't slowed during dust, add a drag multiplier in `Astronaut.Tick()` when `mission.dustActive`.
-- [ ] **Cold/Rain (Titan)**: `saidCold` Bip dialogue + HUD power drain indicator. When heater can't keep up (power = 0), o2 should drain faster — confirm this cascade is in `Mission.Tick()`.
+- [x] **Dust storm (Mars)** (done: 15 s countdown banner, `a.dusty` movement drag): same — warning banner before visibility drops and movement slows. If movement isn't slowed during dust, add a drag multiplier in `Astronaut.Tick()` when `mission.dustActive`.
+- [x] **Cold/Rain (Titan)** (done: power 0 makes oxygen drain 1.4×): `saidCold` Bip dialogue + HUD power drain indicator. When heater can't keep up (power = 0), o2 should drain faster — confirm this cascade is in `Mission.Tick()`.
 - [ ] **Radiation (Europa)**: vest toggle (`ToggleVest()`) should visibly reduce `radRate`. Confirm vest slows dose accumulation by ~70%. Bip should nag if near a radiation source without vest on.
-- [ ] **All hazards**: after the hazard ends, give the player 2–3 seconds of visual "all clear" before resetting drain rates. Avoids confusing sudden resource swings.
+- [ ] ~~**All hazards**~~ (cut, final 12 h): after the hazard ends, give the player 2–3 seconds of visual "all clear" before resetting drain rates. Avoids confusing sudden resource swings.
 
 ---
 
 ## 4. Win / Lose Flow — clarity (`Game.cs`, `Mission.cs`)
 
 - [ ] **Win (return to base)**: `FinishMission()` → `ShowSummary(false)`. Confirm the summary screen shows: discoveries found, stars earned (0–3), time taken, and a "you learned X" highlight. Coordinate with Jafar if summary UI needs new fields.
-- [ ] **Lose (o2 = 0)**: `Rescue()` in `Mission.cs` → `FadeRescue()` in `Game.cs` → respawn at base. Confirm that after 3 rescues (check `mission.rescues` count) the game shows a proper fail/game-over state rather than infinite rescues.
-- [ ] **Radiation death** (`OnDoseFull`): confirm `Game.cs` handles `OnDoseFull` event → `ShowSummary(true)` path → distinct "you got too much radiation" fail message. This is a different lose condition from o2.
+- [x] **Lose (o2 = 0)** (done: `MaxRescues` = 3, then `OnRescueLimit` → report): `Rescue()` in `Mission.cs` → `FadeRescue()` in `Game.cs` → respawn at base. Confirm that after 3 rescues (check `mission.rescues` count) the game shows a proper fail/game-over state rather than infinite rescues.
+- [x] **Radiation death** (`OnDoseFull`, done: report shows `dose_full`): confirm `Game.cs` handles `OnDoseFull` event → `ShowSummary(true)` path → distinct "you got too much radiation" fail message. This is a different lose condition from o2.
 - [ ] **Retry button**: on the fail/summary screen, "Try Again" should call `Game.ReplayWorld()`. Confirm it resets `Mission` state fully (o2, power, dose, found count, rescues).
 
 ---
@@ -65,7 +86,7 @@ Current world definitions to verify/tune:
 
 `Astronaut.gravity` is set when entering a world from `WorldDef.gravity`.
 
-> **Note from Jafar (after playtesting): high priority.**
+> **Note from Jafar (after playtesting): done on `huseyn/walk-run`, merged.**
 > The walk animation looks bad on some worlds: the character looks like a bunny hopping instead of taking steps. Please:
 > - **Fix the walk cycle and make it smoother.** Likely cause: in `Astronaut.Animate()` (around line 246), the low-gravity branch (`gravity < 2.5`, which covers the Moon, Europa and Titan) sets `legA = legB` (both legs move together) with a big `bob` (0.16), so it reads as a two-footed hop. Use alternating legs like the Mars branch (`legB = -legA`), with a softer bob and a longer, floatier stride for low gravity.
 > - **Running must be faster.** Raise `RunSpeed` (5.2 now, `WalkSpeed` 3.0) so the difference from walking is obvious. Make the run animation match it: faster leg cycle, bigger arm swing, more forward lean, and leg speed synced to ground speed so the feet don't slide.
@@ -99,8 +120,8 @@ Bip is the main feedback channel for new players. Right now `mood` is unset and 
 
 Currently `Save.cs` persists: lang, suit, sound, found-mask per world, stars per world. **No world unlock tracking exists.** All 4 worlds are always selectable on the map.
 
-- [ ] **Decision**: for the hackathon, keep all worlds unlocked (simpler, judges can explore any world freely). OR lock Mars/Europa/Titan until Moon is completed (more gamey). **Recommended: keep all unlocked** — judges have limited time.
-- [ ] If unlocking is added later: add `Save.SetWorldUnlocked(string id)` and `Save.IsWorldUnlocked(string id)` to `Save.cs`, call `SetWorldUnlocked("mars")` when Moon summary is shown. Tell Seymur/Jafar to use this in `SolarMap.cs` for locked visual state.
+- [x] **Decision** (done: `Data.UnlockAll = true`): for the hackathon, keep all worlds unlocked (simpler, judges can explore any world freely). OR lock Mars/Europa/Titan until Moon is completed (more gamey). **Recommended: keep all unlocked** — judges have limited time.
+- [ ] ~~If unlocking is added later~~ (cut): add `Save.SetWorldUnlocked(string id)` and `Save.IsWorldUnlocked(string id)` to `Save.cs`, call `SetWorldUnlocked("mars")` when Moon summary is shown. Tell Seymur/Jafar to use this in `SolarMap.cs` for locked visual state.
 - [ ] **Stars persist correctly**: confirm `Save.SetStars()` only upgrades (never downgrades) — the code says `only if higher` so this should be fine. Test: get 2 stars, then get 1 star on retry — should still show 2.
 - [x] **ResetAll()**: confirm the DevHooks `reset` command calls `Save.ResetAll()`. Useful for judges demoing on a device that was already played.
 
@@ -112,7 +133,7 @@ Currently `Save.cs` persists: lang, suit, sound, found-mask per world, stars per
 
 - [ ] **Keyboard test** (all worlds): WASD move, Space jump, E scan, F toggle vest, Esc pause, M map, P pause. Run through each action in each world.
 - [ ] **Touch test** (Unity Device Simulator): left joystick moves, right side jump button, camera drag, pinch zoom. Scan button appears when near a POI. Test on iPhone SE size (smallest common screen).
-- [ ] **Gamepad test** (optional): left stick move, A jump, X scan, Start pause. Nice to have for demo setup.
+- [ ] ~~**Gamepad test**~~ (cut): left stick move, A jump, X scan, Start pause. Nice to have for demo setup.
 - [ ] **Edge case**: if player switches between touch and keyboard mid-session, `TouchMode` flag should update cleanly. Tap the screen → `TouchMode = true` → touch controls appear. Press keyboard → `TouchMode = false` → touch controls fade.
 - [ ] **Camera feel**: CameraRig pitch range is -8 to 62 degrees. Confirm zoom range (3.5–16) feels right. Auto-yaw behind player triggers after 1.4s idle — confirm it doesn't snap jarringly.
 
@@ -132,7 +153,7 @@ Each `DiscoveryDef` has a `source` field. All 24 must be non-empty strings with 
 
 ---
 
-## 10. Performance — stable 60 fps on mobile (`Astronaut.cs`, `Robot.cs`, `CameraRig.cs`)
+## 10. Performance — CUT (final 12 h: judges see a laptop, not a phone) (`Astronaut.cs`, `Robot.cs`, `CameraRig.cs`)
 
 DevBridge logs show 43–59 fps during testing. Target: steady 60 fps on a mid-range Android.
 
@@ -164,7 +185,7 @@ Conflicts to resolve in `Mission.cs` (keep both sides' intent) — **resolved on
 
 Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDisc` + parameterised star goals, world unlock gating (§7, see below), `GameInput` UI focus for keyboard/gamepad (§8).
 
-- [ ] **§7 unlock decision — settle in chat.** The port adds gating (`Data.UnlockNeed`, `Data.Previous`, map hint). Seymur's branch sets `Data.UnlockAll = true` for testing. My recommendation stays: ship with `UnlockAll = true` for judges. No new `Save.IsWorldUnlocked` API needed — use the port's.
+- [x] **§7 unlock decision — settled: `UnlockAll = true`.** The port adds gating (`Data.UnlockNeed`, `Data.Previous`, map hint). Seymur's branch sets `Data.UnlockAll = true` for testing. My recommendation stays: ship with `UnlockAll = true` for judges. No new `Save.IsWorldUnlocked` API needed — use the port's.
 
 ### 11b. Requests from Jafar (`jafarplan.md`)
 
@@ -182,13 +203,13 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 ### 11c. Requests from Seymur (`seymurplan.md`)
 
 - [x] Readable hazard state for visuals: `hazardPhase`, `stormActive`, `dustActive` are public via `Game.I.mission` (confirmed by Seymur, no change needed).
-- [ ] New `WorldDef` fields when he asks (haze color, bloom amount).
-- [ ] Optional photo-mode hook in `DevHooks` for his screenshots.
-- [ ] Share Profiler captures from my §10 perf pass so we don't optimise the same thing twice.
+- [x] New `WorldDef` look fields: Seymur now edits the look lines of `Data.cs` himself (team rule, 14 Nov). I keep the gameplay lines.
+- [ ] Photo mode: `tp`, `cam`, `shot`, `timescale` already exist. Only `hud off` / `hud on` is missing (see §0).
+- [ ] ~~Share Profiler captures~~ (cut with §10).
 
 ---
 
-## Priority Order for the Hackathon
+## Priority Order for the Hackathon (old — use §0 instead)
 
 | # | Task | Time est. | Why first |
 |---|------|-----------|-----------|
