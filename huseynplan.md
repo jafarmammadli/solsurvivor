@@ -160,7 +160,7 @@ Conflicts to resolve in `Mission.cs` (keep both sides' intent) — **resolved on
 - [x] **Dust storm phases**: port has a 15 s countdown banner + beeps + `BipDustWarn`. Mine has an 8 s warning. → Take the port's warning, keep my `dustActive` movement drag and the 150–180 s re-roll.
 - [ ] Press Play, run title → map → travel → world → scan → card + quiz → return → summary on all 4 worlds with **zero Console errors**. Run `SelfCheck`.
 - [ ] Re-check §2 balance numbers after the merge (the port's quiz and timers change mission length).
-- [ ] Merge to `main`, tell Seymur to rebase `seymur/beacons` on it.
+- [x] Merge to `main` (done by Jafar). Team rule now: merge `origin/main` into your branch, don't rebase pushed branches.
 
 Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDisc` + parameterised star goals, world unlock gating (§7, see below), `GameInput` UI focus for keyboard/gamepad (§8).
 
@@ -181,7 +181,7 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 
 ### 11c. Requests from Seymur (`seymurplan.md`)
 
-- [ ] Readable hazard state for visuals: `hazardPhase`, `dustActive`, solar storm phase (already public? confirm and tell him).
+- [x] Readable hazard state for visuals: `hazardPhase`, `stormActive`, `dustActive` are public via `Game.I.mission` (confirmed by Seymur, no change needed).
 - [ ] New `WorldDef` fields when he asks (haze color, bloom amount).
 - [ ] Optional photo-mode hook in `DevHooks` for his screenshots.
 - [ ] Share Profiler captures from my §10 perf pass so we don't optimise the same thing twice.
