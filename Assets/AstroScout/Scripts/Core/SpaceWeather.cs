@@ -17,7 +17,7 @@ namespace AstroScout
         public enum Origin { BuiltIn, Saved, Live }
 
         const string Key = "7Njwz7HqdDLggmthbFPg7PqzwNC7DGjWpwP8fqcj"; // team key, also in README.md
-        const string Api = "https://api.nasa.gov/DONKI/";
+        static string Api = "https://api.nasa.gov/DONKI/";
         const string CacheKey = "astroscout_spaceweather";
         const int TimeoutSec = 5;
 
@@ -44,7 +44,22 @@ namespace AstroScout
         {
             if (started) return;
             started = true;
-            LoadSaved();
+            bool useSaved = true;
+#if UNITY_EDITOR
+            // Offline test (editor only): put words in <project>/DevBridge/donki_test.txt before pressing Play.
+            //   bad = unknown host, timeout = host that never answers (hits the 5 s timeout), nocache = ignore the saved result
+            string test = System.IO.Path.Combine(Application.dataPath, "..", "DevBridge", "donki_test.txt");
+            if (System.IO.File.Exists(test))
+            {
+                string t = System.IO.File.ReadAllText(test);
+                if (t.Contains("bad")) Api = "https://donki.invalid/DONKI/";
+                if (t.Contains("timeout")) Api = "https://10.255.255.1/DONKI/";
+                if (t.Contains("http")) Api = "http://api.nasa.gov/DONKI/";   // blocked by Player Settings: must not throw
+                if (t.Contains("nocache")) useSaved = false;
+                Debug.Log("[SpaceWeather] offline test: " + t.Trim());
+            }
+#endif
+            if (useSaved) LoadSaved();
             host.StartCoroutine(Run());
         }
 
@@ -70,7 +85,11 @@ namespace AstroScout
             using (var req = UnityWebRequest.Get(url))
             {
                 req.timeout = TimeoutSec;
-                yield return req.SendWebRequest();
+                UnityWebRequestAsyncOperation op = null;
+                try { op = req.SendWebRequest(); }   // can throw at once (bad URL, http blocked by Player Settings)
+                catch (Exception e) { Debug.Log("[SpaceWeather] skipped: " + e.Message); }
+                if (op == null) yield break;
+                yield return op;
                 if (req.result == UnityWebRequest.Result.Success) ok(req.downloadHandler.text);
                 else Debug.Log("[SpaceWeather] skipped: " + req.responseCode + " " + req.error + " (" + url.Substring(0, url.IndexOf('?')) + ")");
             }
