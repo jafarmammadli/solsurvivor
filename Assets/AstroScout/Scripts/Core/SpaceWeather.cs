@@ -1,14 +1,16 @@
 using System;
 using System.Collections;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 
 namespace AstroScout
 {
     // Real space weather from NASA DONKI for the Moon's solar storm.
-    // On start: strongest solar flare of the last 30 days (DONKI FLR). If that endpoint fails,
-    // the fastest coronal mass ejection (DONKI CME). If the network fails, the last saved result,
+    // On start: strongest solar flare of the last 30 days (DONKI FLR). If that endpoint fails
+    // (it returns 404 on api.nasa.gov since Nov 2026), the strongest flare named in DONKI CME
+    // records ("source is an M3.5 class flare..."), else the fastest CME. If the network fails, the last saved result,
     // else one built-in real flare. The game never waits on the network: values are valid from frame one.
     public static class SpaceWeather
     {
@@ -58,7 +60,7 @@ namespace AstroScout
 
             json = null;
             yield return Get(Api + "CME" + q, r => json = r);
-            if (json != null && TryCmes(json)) { Done(); yield break; }
+            if (json != null && (TryCmeFlares(json) || TryCmes(json))) { Done(); yield break; }
 
             Debug.Log("[SpaceWeather] offline, using " + (From == Origin.Saved ? "saved" : "built-in") + " event: " + Label);
         }
@@ -70,7 +72,7 @@ namespace AstroScout
                 req.timeout = TimeoutSec;
                 yield return req.SendWebRequest();
                 if (req.result == UnityWebRequest.Result.Success) ok(req.downloadHandler.text);
-                else Debug.Log("[SpaceWeather] " + req.responseCode + " " + req.error + " (" + url.Substring(0, url.IndexOf('?')) + ")");
+                else Debug.Log("[SpaceWeather] skipped: " + req.responseCode + " " + req.error + " (" + url.Substring(0, url.IndexOf('?')) + ")");
             }
         }
 
@@ -86,7 +88,8 @@ namespace AstroScout
         [Serializable] class Flr { public string classType, peakTime, beginTime; }
         [Serializable] class FlrList { public Flr[] items; }
         [Serializable] class CmeAnalysis { public float speed; public bool isMostAccurate; }
-        [Serializable] class Cme { public string startTime; public CmeAnalysis[] cmeAnalyses; }
+        [Serializable] class Link { public string activityID; }
+        [Serializable] class Cme { public string startTime, note; public CmeAnalysis[] cmeAnalyses; public Link[] linkedEvents; }
         [Serializable] class CmeList { public Cme[] items; }
 
         static T Wrap<T>(string arrayJson) { return JsonUtility.FromJson<T>("{\"items\":" + arrayJson + "}"); }
@@ -109,6 +112,35 @@ namespace AstroScout
             }
             if (best == null) return false;
             IsFlare = true; ClassType = best.classType.Trim(); PeakUtc = bestT; Strength = bestS; CmeSpeed = 0f;
+            return true;
+        }
+
+        // "M3.5 class flare" / "C1.3 flare" / "X1.0-class flare" in a CME note (not "LASCO C2/C3")
+        static readonly Regex FlareInNote = new Regex(@"\b([CMX]\d+(?:\.\d+)?)[\s-]*(?:class\s+)?flare", RegexOptions.IgnoreCase);
+
+        // strongest flare that DONKI links to a CME, class read from the CME's note (ties: most recent)
+        static bool TryCmeFlares(string json)
+        {
+            CmeList list;
+            try { list = Wrap<CmeList>(json); } catch { return false; }
+            if (list == null || list.items == null) return false;
+            string bestC = null; float bestS = -1f; DateTime bestT = default(DateTime);
+            foreach (var c in list.items)
+            {
+                if (c == null || c.linkedEvents == null || string.IsNullOrEmpty(c.note)) continue;
+                string flrId = null;
+                foreach (var l in c.linkedEvents) if (l != null && l.activityID != null && l.activityID.Contains("-FLR-")) { flrId = l.activityID; break; }
+                if (flrId == null) continue;
+                var m = FlareInNote.Match(c.note);
+                if (!m.Success) continue;
+                string cls = m.Groups[1].Value.ToUpperInvariant();
+                float s = FlareStrength(cls);
+                DateTime t;   // flare start time from its id: "2026-11-05T18:21:00-FLR-001"
+                if (s < 0f || !ParseTime(flrId.Substring(0, flrId.IndexOf("-FLR-")), out t)) continue;
+                if (s > bestS || (Mathf.Approximately(s, bestS) && t > bestT)) { bestC = cls; bestS = s; bestT = t; }
+            }
+            if (bestC == null) return false;
+            IsFlare = true; ClassType = bestC; PeakUtc = bestT; Strength = bestS; CmeSpeed = 0f;
             return true;
         }
 
