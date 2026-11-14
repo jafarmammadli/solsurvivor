@@ -400,7 +400,9 @@ namespace AstroScout
 
         public static WorldDef Previous(string id) { int i = Index(id); return i > 0 ? Worlds[i - 1] : null; }
 
-        public static bool Unlocked(string id) { var p = Previous(id); return p == null || Save.FoundCount(p.id) >= UnlockNeed; }
+        // TESTING: every world open. Set to false to bring back unlock gating (UnlockNeed finds on the previous world).
+        public static bool UnlockAll = true;
+        public static bool Unlocked(string id) { if (UnlockAll) return true; var p = Previous(id); return p == null || Save.FoundCount(p.id) >= UnlockNeed; }
 
         public static int MaxDisc { get { int m = 0; foreach (var w in Worlds) m = Mathf.Max(m, w.disc.Length); return m; } }
 

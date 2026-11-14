@@ -547,6 +547,8 @@ namespace AstroScout
                 if (p.gem == null) continue;
                 p.gem.localRotation = Quaternion.Euler(0, t * 60f, 0);
                 p.gem.localPosition = Vector3.up * ((p.found ? 2.6f : 3.6f) + Mathf.Sin(t * 2f + p.index) * 0.25f);
+                if (!p.found && p.beam != null)   // gentle pulse, each beam on its own phase
+                    Gfx.SetBase(p.beam.sharedMaterial, Gfx.A(def.accent, Models.BeamAlpha + Mathf.Sin(t * 2.2f + p.index) * 0.1f));
             }
             if (padRingMat != null) Gfx.SetGlow(padRingMat, PadGlow, 1.4f + Mathf.Sin(t * 3f) * 0.6f);
             foreach (var d in devils) d.Tick(dt, land);
