@@ -175,6 +175,8 @@ namespace AstroScout
 
         // --------------------------------------------------------- painting
         // Painter colors as constants: Gfx.Hex parses a string, and the painters run per pixel.
+        static readonly Color MoonShadowFloor = new Color(0.075f, 0.090f, 0.130f);   // cold blue-black
+        static readonly Color EarthGlow = new Color(0.40f, 0.65f, 1.00f, 0.28f);       // thin blue atmosphere halo
         static readonly Color MarsDeltaDark = new Color(0.541f, 0.290f, 0.173f);   // #8a4a2c
         static readonly Color MarsDeltaLight = new Color(0.851f, 0.627f, 0.439f);   // #d9a070
         static readonly Color EuropaRidge = new Color(0.604f, 0.376f, 0.251f);   // #9a6040
@@ -201,14 +203,21 @@ namespace AstroScout
                         {
                             float rim; float inside = land.CraterMask(x, z, out rim);
                             c = Color.Lerp(c, def.groundDark, inside * 0.35f);
-                            c = Color.Lerp(c, def.groundLight, rim * 0.45f);
+                            c = Color.Lerp(c, def.groundLight, rim * 0.6f);   // bright rims vs dark floors
                             if (fresh != null)
                             {
                                 Vector2 q = new Vector2(x, z) - fresh.c; float d = q.magnitude / fresh.r;
                                 float ang = Mathf.Atan2(q.y, q.x);
-                                float ray = Mathf.Pow(Mathf.Abs(Mathf.Sin(ang * 7f + Mathf.Sin(ang * 3f) * 2f)), 8f);
+                                float ray = Mathf.Pow(Mathf.Abs(Mathf.Sin(ang * 7f + Mathf.Sin(ang * 3f) * 2f)), 11f);   // thinner, sharper rays
                                 float fall = d > 0.9f ? Mathf.Clamp01(1f - (d - 0.9f) / 3.2f) : 0.6f;
-                                c = Color.Lerp(c, Color.white * 0.92f, ray * fall * 0.8f + (d < 1.2f ? 0.25f : 0f));
+                                c = Color.Lerp(c, Color.white * 0.95f, ray * fall * 0.9f + (d < 1.2f ? 0.25f : 0f));
+                            }
+                            if (psr != null)
+                            {
+                                // permanently shadowed crater: near-black floor with a cold blue tint, so it reads as "special"
+                                float pd = (new Vector2(x, z) - psr.c).magnitude / psr.r;
+                                float shade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.0f, pd));
+                                c = Color.Lerp(c, MoonShadowFloor, shade * 0.8f);
                             }
                             break;
                         }
@@ -482,8 +491,13 @@ namespace AstroScout
             if (def.id == "moon")
             {
                 var em = Gfx.LitTex(PlanetTex.Get("earth", 256), Color.white, 0.3f);
-                var e = Gfx.MeshObj("Earth", MeshKit.Sphere(32, 48), em, skyRoot, Dir(35f, 6f) * 1400f, Vector3.one * 100f, false, false);
+                // Earth is the hero of the Moon sky: bigger, with a soft blue halo behind it
+                const float earthSize = 140f;
+                Vector3 earthPos = Dir(35f, 6f) * 1400f;
+                var e = Gfx.MeshObj("Earth", MeshKit.Sphere(32, 48), em, skyRoot, earthPos, Vector3.one * earthSize, false, false);
                 e.transform.rotation = Quaternion.Euler(10f, 40f, 15f);
+                var halo = Gfx.MeshObj("Earth glow", MeshKit.Quad(), Gfx.Unlit(EarthGlow, Blend.Add, Gfx.SoftDot(), 0, false, -38), skyRoot, earthPos, Vector3.one * earthSize * 2.4f, false, false);
+                bb.items.Add(halo.transform);   // always faces the camera; the opaque Earth hides its middle
             }
             if (def.id == "europa")
             {
