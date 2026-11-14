@@ -85,6 +85,11 @@ namespace AstroScout
                 case "flare": // flare X5.0 -> test storm strength offline
                     SpaceWeather.IsFlare = true; SpaceWeather.ClassType = a[1]; SpaceWeather.Strength = Mathf.Max(0f, SpaceWeather.FlareStrength(a[1]));
                     break;
+                case "weather":
+                    Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
+                              " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive +
+                              " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1"));
+                    break;
                 case "set":
                     if (a[1] == "o2") g.mission.o2 = F(a, 2, 100);
                     if (a[1] == "power") g.mission.power = F(a, 2, 100);
