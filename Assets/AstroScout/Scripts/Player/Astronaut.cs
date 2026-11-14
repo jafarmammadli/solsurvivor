@@ -19,7 +19,7 @@ namespace AstroScout
         public Vector3 vel;
         public bool grounded = true, jetting, gliding, frozen;
         public float yaw, airTime, glideTime, gravity = 1.62f;
-        public bool vest, lampOn, canJet = true, titanWings;
+        public bool vest, lampOn, canJet = true, titanWings, dusty;
         float walkPhase, lastStepPhase, flapCooldown, landSquash;
         public float speed01;
         public int flaps;
@@ -145,7 +145,7 @@ namespace AstroScout
             float mag = Mathf.Clamp01(wish.magnitude);
             if (mag > 0.001f) wish /= wish.magnitude;
             bool run = GameInput.Run && !frozen;
-            float topSpeed = (run ? RunSpeed : WalkSpeed) * (vest ? 0.78f : 1f) * mag;
+            float topSpeed = (run ? RunSpeed : WalkSpeed) * (vest ? 0.78f : 1f) * (dusty ? 0.6f : 1f) * mag;
             if (gliding) topSpeed = Mathf.Max(topSpeed, 6.5f * Mathf.Max(0.35f, mag));
 
             Vector3 hv = new Vector3(vel.x, 0, vel.z);

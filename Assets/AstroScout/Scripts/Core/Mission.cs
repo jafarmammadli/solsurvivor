@@ -16,7 +16,7 @@ namespace AstroScout
         public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;
         float rainTimer = 45f; float fogNow;
         float lakeCd, boundaryCd, devilCd;
-        bool saidO2Low, saidO2Crit, saidPowLow, saidRad, saidDark, saidCold, saidPlume, saidAll, saidRain, tipCompass, saidJetEmpty;
+        bool saidO2Low, saidO2Crit, saidPowLow, saidRad, saidDark, saidCold, saidPlume, saidAll, saidRain, tipCompass, saidJetEmpty, saidVestHint;
 
         public System.Action<Poi> OnDiscover;
         public System.Action OnDoseFull;
@@ -117,6 +117,7 @@ namespace AstroScout
             if (o2 < 15f && !saidO2Crit) { saidO2Crit = true; hud.Say(Data.BipO2Critical, true); Sfx.Warn(); }
             if (power < 20f && !saidPowLow) { saidPowLow = true; hud.Say(Data.BipPowerLow); }
             if (dose > 60f && !saidRad) { saidRad = true; hud.Say(Data.BipRadHigh, true); Sfx.Warn(); }
+            if (!saidVestHint && w.def.hazard == Hazard.Radiation && dose > 20f && !a.vest) { saidVestHint = true; hud.Say(Data.BipVestHint, true); }
             if (!tipCompass && elapsed > 14f) { tipCompass = true; hud.Say(Loc.IsAz ? "Yuxarıdakı kompasa bax: ağ nöqtə ən yaxın kəşfdir." : "Look at the compass at the top: the white dot is the nearest discovery."); }
 
             boundaryCd -= dt; lakeCd -= dt; devilCd -= dt;
@@ -151,6 +152,7 @@ namespace AstroScout
             if (w.def.id == "europa" && !saidPlume && w.AnyPlumeErupting(p, 140f)) { saidPlume = true; hud.Say(Data.BipPlume); }
 
             Hazards(dt);
+            a.dusty = dustActive;
 
             // ---- scanning
             candidate = locked ? null : w.ScanCandidate(p);
@@ -190,6 +192,7 @@ namespace AstroScout
         public void Rescue()
         {
             rescues++;
+            if (rescues >= 3) { Game.I.ShowSummary(false); return; }
             Game.I.FadeRescue();
             o2 = 70f; power = Mathf.Max(power, 35f);
             saidO2Low = saidO2Crit = false;
@@ -222,7 +225,7 @@ namespace AstroScout
                     hazardTimer -= dt;
                     if (hazardPhase == 0 && hazardTimer <= 0f) { hazardPhase = 1; hazardTimer = 8f; hud.SetBanner(Loc.T("dust_in"), new Color(0.75f, 0.45f, 0.2f, 0.94f)); }
                     else if (hazardPhase == 1 && hazardTimer <= 0f) { hazardPhase = 2; hazardTimer = 35f; dustActive = true; hud.Say(Data.BipDustStorm, true); hud.SetBanner(null, Color.clear); }
-                    else if (hazardPhase == 2 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(150f, 180f); dustActive = false; }
+                    else if (hazardPhase == 2 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(150f, 180f); dustActive = false; hud.Say(Data.BipDustStormEnd); }
                     float targetFog = dustActive ? 55f : w.def.fogEnd;
                     fogNow = Mathf.MoveTowards(fogNow, targetFog, dt * 40f);
                     w.SetFog(fogNow);
