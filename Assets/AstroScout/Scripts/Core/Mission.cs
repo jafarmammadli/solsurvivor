@@ -11,7 +11,7 @@ namespace AstroScout
         public const int MaxRescues = 3;
         public bool locked, scanning, inBase, atVest, sheltered, over;
         public Poi candidate; public float scanProgress; Poi scanPoi;
-        public float elapsed, o2Use;   // o2Use: oxygen % per second right now (HUD uses it for the return warning)
+        public float elapsed, o2Back;   // o2Back: oxygen % per second while running home (HUD uses it for the return warning)
 
         // hazards
         public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;
@@ -91,7 +91,9 @@ namespace AstroScout
             inBase = w.InBase(p); sheltered = w.Sheltered(p); atVest = w.AtVest(p);
 
             // ---- oxygen & power
-            o2Use = (0.30f + a.speed01 * 0.45f + (a.jetting ? 0.2f : 0f) + (a.gliding ? 0.1f : 0f)) * w.def.o2Drain * (a.vest ? 1.15f : 1f) * (power <= 0f ? 1.4f : 1f);
+            float o2k = w.def.o2Drain * (a.vest ? 1.15f : 1f) * (power <= 0f ? 1.4f : 1f);
+            float o2Use = (0.30f + a.speed01 * 0.45f + (a.jetting ? 0.2f : 0f) + (a.gliding ? 0.1f : 0f)) * o2k;
+            o2Back = 0.75f * o2k;
             float jet = a.jetting ? 6f * (a.gravity + 4.5f) / 6.1f : 0f;
             if (inBase)
             {
