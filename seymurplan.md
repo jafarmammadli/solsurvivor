@@ -62,7 +62,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [x] Permanently shadowed crater truly dark, with a faint cold blue tint so it reads as "special". (Verified in Play; still to do: its far inner wall is sunlit from ground level.)
 - [x] Brighter crater rims, sharper fresh-crater rays. (Regolith sparkle skipped: terrain texture too coarse to read as sparkle.)
 - [x] Earth bigger and with a soft blue glow; it is the hero of the Moon sky.
-- [ ] **Solar storm visual scaled by the real flare class** (NASA DONKI, Jafar §5b / Huseyn `SpaceWeather.cs`): C = faint sky tint, M = stronger tint + streaks, X = harsh white-violet flash, heavy streaks, sun glow pulses. Hazard state is already public (`Game.I.mission.hazardPhase` / `stormActive`); strength waits on Huseyn's `SpaceWeather.cs`. same visuals in offline fallback mode. This is our "live NASA data" pitch moment, so it has to look good.
+- [x] **Solar storm visual scaled by the real flare class** (done on `seymur/solar-storm`: reads `SpaceWeather.Strength` every frame; violet tint creeps in during the warning, 2.5 s fade after; verified C/M/X by setting Strength by hand) (NASA DONKI, Jafar §5b / Huseyn `SpaceWeather.cs`): C = faint sky tint, M = stronger tint + streaks, X = harsh white-violet flash, heavy streaks, sun glow pulses. Hazard state is already public (`Game.I.mission.hazardPhase` / `stormActive`); strength waits on Huseyn's `SpaceWeather.cs`. same visuals in offline fallback mode. This is our "live NASA data" pitch moment, so it has to look good.
 
 **Mars (Jezero crater)**
 - [ ] Butterscotch daytime sky with a **blue glow around the Sun** (real Mars sunset effect).

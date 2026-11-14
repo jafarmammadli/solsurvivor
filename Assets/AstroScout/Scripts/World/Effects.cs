@@ -345,32 +345,75 @@ namespace AstroScout
         }
     }
 
-    // Fast streaks during a solar storm (particles from the Sun).
+    // Fast streaks: particles from the Sun (solar storm) or blowing dust (Mars dust storm).
+    // The world drives them every frame with SetAmount so they can ramp in and fade out;
+    // Mission's Set(true/false) is ignored while driven (it would cut the fade short).
     public class StormStreaks
     {
-        readonly Transform root; readonly Transform[] s; readonly Rand rnd = new Rand(77);
+        public const int Max = 140;
+        readonly Transform root; readonly Transform[] s; readonly Material mat; readonly Rand rnd = new Rand(77);
+        int active; Color color = new Color(1f, 0.85f, 0.6f, 0.7f);
+        Vector3 dir = Vector3.down; float speed = 60f, yMin = 0f, yMax = 18f, len = 3.5f, width = 0.05f;
+        public bool driven;
         public StormStreaks(Transform parent)
         {
             root = Gfx.Obj("Storm streaks", parent, Vector3.zero).transform;
-            var m = Gfx.Unlit(new Color(1f, 0.85f, 0.6f, 0.7f), Blend.Add, Gfx.SoftDot(), 2, false, 25);
-            s = new Transform[60];
+            mat = Gfx.Unlit(color, Blend.Add, Gfx.SoftDot(), 2, false, 25);
+            s = new Transform[Max];
             var q = MeshKit.Quad();
-            for (int i = 0; i < s.Length; i++) s[i] = Gfx.MeshObj("Streak", q, m, root, Vector3.zero, new Vector3(0.05f, 3.5f, 1f), false, false).transform;
-            root.gameObject.SetActive(false);
-        }
-        public void Set(bool on) { root.gameObject.SetActive(on); }
-        public void Tick(float dt, Vector3 center, Vector3 sunDir, Camera cam)
-        {
-            if (!root.gameObject.activeSelf) return;
-            Vector3 dir = -sunDir.normalized;
             for (int i = 0; i < s.Length; i++)
             {
-                var p = s[i].position + dir * 60f * dt;
+                s[i] = Gfx.MeshObj("Streak", q, mat, root, Vector3.zero, new Vector3(width, len, 1f), false, false).transform;
+                s[i].gameObject.SetActive(false);
+            }
+            root.gameObject.SetActive(false);
+        }
+
+        public void Set(bool on) { if (!driven) SetAmount(on ? 0.6f : 0f); }
+        public void Clear() { SetAmount(0f); }
+
+        // How they fly: direction of travel, speed (m/s), spawn height band, streak length and width (m).
+        public void Shape(Vector3 travelDir, float spd, float y0, float y1, float length, float w)
+        {
+            dir = travelDir.normalized; speed = spd; yMin = y0; yMax = y1;
+            if (!Mathf.Approximately(length, len) || !Mathf.Approximately(w, width))
+            {
+                len = length; width = w;
+                for (int i = 0; i < s.Length; i++) s[i].localScale = new Vector3(width, len, 1f);
+            }
+        }
+
+        public void SetColor(Color c)
+        {
+            if (c == color) return;
+            color = c; Gfx.SetBase(mat, c);
+        }
+
+        // 0..1 share of the streaks that fly
+        public void SetAmount(float k)
+        {
+            int n = Mathf.RoundToInt(Mathf.Clamp01(k) * Max);
+            if (n == active) return;
+            for (int i = Mathf.Min(n, active); i < Mathf.Max(n, active); i++)
+            {
+                s[i].gameObject.SetActive(i < n);
+                if (i >= active) s[i].position = new Vector3(0f, -9999f, 0f);   // respawn next Tick
+            }
+            active = n;
+            root.gameObject.SetActive(n > 0);
+        }
+
+        public void Tick(float dt, Vector3 center, Camera cam)
+        {
+            if (active == 0) return;
+            Vector3 camPos = cam != null ? cam.transform.position : center + Vector3.back * 10f;
+            for (int i = 0; i < active; i++)
+            {
+                var p = s[i].position + dir * speed * dt;
                 if ((p - center).sqrMagnitude > 900f || Random.value < 0.002f)
-                    p = center + new Vector3(rnd.R(-25f, 25f), rnd.R(0f, 18f), rnd.R(-25f, 25f)) - dir * 20f;
+                    p = center + new Vector3(rnd.R(-25f, 25f), rnd.R(yMin, yMax), rnd.R(-25f, 25f)) - dir * 20f;
                 s[i].position = p;
-                Vector3 toCam = cam != null ? cam.transform.position - p : Vector3.back;
-                s[i].rotation = Quaternion.LookRotation(-toCam, dir);
+                s[i].rotation = Quaternion.LookRotation(p - camPos, dir);
             }
         }
     }

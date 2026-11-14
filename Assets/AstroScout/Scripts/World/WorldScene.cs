@@ -391,7 +391,8 @@ namespace AstroScout
         {
             foreach (var p in pois) { p.found = false; p.firstTime = false; SetFoundLook(p); }
             if (prints != null) prints.Clear();
-            if (streaks != null) streaks.Set(false);
+            if (streaks != null) streaks.Clear();
+            if (def.hazard == Hazard.SolarStorm) { stormLvl = 0f; stormFlash = 0f; stormWas = false; ApplySolarStorm(SpaceWeather.Strength, 0f); }
             if (rain != null && rain.raining) rain.SetRain(false);
         }
 
@@ -502,7 +503,8 @@ namespace AstroScout
             var q = MeshKit.Quad();
             sunDisc = Gfx.Obj("Sun", skyRoot, sunDir * 1450f).transform;
             var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : realSun ? SunCoreHdr : Color.white, Blend.Add, realSun ? SunDiscTex() : Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
-            Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * glowK, false, false);
+            sunGlow = Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * glowK, false, false).transform;
+            sunGlowMat = glowMat; sunGlowColor = Gfx.A(def.sunColor, glowA); sunGlowScale = sunGlow.localScale;
             bb.items.Add(sunDisc);
 
             if (def.id == "moon")
@@ -635,8 +637,90 @@ namespace AstroScout
             if (spinner != null) spinner.localRotation = Quaternion.Euler(0, t * 120f, 0);
             if (lakeMat != null) lakeMat.SetTextureOffset("_BaseMap", new Vector2(t * 0.004f, t * 0.002f));
             if (prints != null) prints.Tick();
-            if (streaks != null) streaks.Tick(dt, playerPos, SunDir(), cam);
+            TickSolarStorm(dt, cam);
+            if (streaks != null) streaks.Tick(dt, playerPos, cam);
             TintSkyForDust();
+        }
+
+        // --------------------------------------------------------- solar storm (Moon)
+        // Driven by the live NASA DONKI flare (SpaceWeather.Strength: C ~0.25, M ~0.55, X 0.8..1; the built-in
+        // or saved flare when offline, so it looks the same either way). Read every frame, so a live result
+        // that arrives mid-storm takes over at once.
+        //   C: faint violet sky tint.  M: stronger tint + particle streaks.  X: white-violet flash, heavy streaks, pulsing sun glow.
+        // Level creeps up during the warning, peaks in the storm, fades over 2.5 s after it.
+        Transform sunGlow, flashQuad; Material sunGlowMat, flashMat; Color sunGlowColor; Vector3 sunGlowScale;
+        float stormLvl, stormFlash, stormApplied = -1f, stormAppliedS; bool stormWas;
+        static readonly Color StormViolet = new Color(0.50f, 0.32f, 0.95f);      // weak flare: deep violet
+        static readonly Color StormWhite = new Color(0.86f, 0.82f, 1.00f);       // X flare: harsh white-violet
+        static readonly Color StreakWarm = new Color(1.00f, 0.85f, 0.62f);
+
+        void TickSolarStorm(float dt, Camera cam)
+        {
+            if (def.hazard != Hazard.SolarStorm) return;
+            var m = Game.I != null ? Game.I.mission : null;
+            bool mine = m != null && m.w == this;
+            bool active = mine && m.stormActive, warn = mine && m.hazardPhase == 1;
+            float s = Mathf.Clamp01(SpaceWeather.Strength);
+
+            float target = active ? 1f : warn ? 0.2f : 0f;
+            float rate = target < stormLvl ? 0.4f : active ? 1.5f : 0.012f;   // 2.5 s fade; fast onset; ~17 s creep in the warning
+            stormLvl = Mathf.MoveTowards(stormLvl, target, rate * dt);
+
+            if (active && !stormWas) stormFlash = s >= 0.78f ? Mathf.Lerp(0.75f, 1f, Mathf.InverseLerp(0.8f, 1f, s)) : 0f;   // X only
+            stormWas = active;
+            stormFlash = Mathf.MoveTowards(stormFlash, 0f, dt * 1.1f);
+
+            // X storms flicker: a short pulse every ~1.3 s while active
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.8f);
+            ApplySolarStorm(s, pulse);
+            if (cam != null) PlaceFlash(cam);
+        }
+
+        void ApplySolarStorm(float s, float pulse)
+        {
+            float lvl = stormLvl;
+            // sky + ambient tint (black sky, so "tint" means adding light)
+            if (skyMat != null && (Mathf.Abs(lvl - stormApplied) > 0.002f || s != stormAppliedS))
+            {
+                stormApplied = lvl; stormAppliedS = s;
+                Color tint = Color.Lerp(StormViolet, StormWhite, Mathf.InverseLerp(0.3f, 0.95f, s)) * (lvl * Mathf.Lerp(0.06f, 0.42f, s));
+                skyMat.SetColor("_Top", def.skyTop + tint * 0.45f);
+                skyMat.SetColor("_Horizon", def.skyHorizon + tint);
+                skyMat.SetColor("_Bottom", def.skyBottom + tint * 0.3f);
+                RenderSettings.ambientSkyColor = def.ambSky + tint * 0.5f;
+            }
+            // streaks: none for C, some for M, heavy for X
+            if (streaks != null)
+            {
+                streaks.driven = true;
+                streaks.Shape(-SunDir(), Mathf.Lerp(45f, 95f, s), 0f, 18f, Mathf.Lerp(2.5f, 6f, s), Mathf.Lerp(0.04f, 0.09f, s));
+                streaks.SetColor(Gfx.A(Color.Lerp(StreakWarm, StormWhite, Mathf.InverseLerp(0.5f, 1f, s)), 0.75f * Mathf.Clamp01(lvl * 1.5f)));
+                streaks.SetAmount(lvl * Mathf.InverseLerp(0.32f, 0.85f, s));
+            }
+            // sun glow swells with the flare; X pulses
+            if (sunGlow != null)
+            {
+                float xk = Mathf.InverseLerp(0.6f, 1f, s);
+                float grow = lvl * (s * 2.5f + xk * 4f * pulse);
+                sunGlow.localScale = sunGlowScale * (1f + grow);
+                Gfx.SetBase(sunGlowMat, Gfx.A(Color.Lerp(sunGlowColor, StormWhite, lvl * xk), Mathf.Min(1f, sunGlowColor.a + lvl * s * (0.35f + 0.3f * xk * pulse))));
+            }
+        }
+
+        // X-flare flash: a full-screen white-violet veil right in front of the camera
+        void PlaceFlash(Camera cam)
+        {
+            if (stormFlash <= 0.001f) { if (flashQuad != null && flashQuad.gameObject.activeSelf) flashQuad.gameObject.SetActive(false); return; }
+            if (flashQuad == null)
+            {
+                flashMat = Gfx.Unlit(Gfx.A(StormWhite, 0f), Blend.Add, null, 0, false, 900, CullMode.Off);
+                flashQuad = Gfx.MeshObj("Flare flash", MeshKit.Quad(), flashMat, transform, Vector3.zero, new Vector3(2f, 2f, 1f), false, false).transform;
+            }
+            flashQuad.gameObject.SetActive(true);
+            var ct = cam.transform;
+            flashQuad.SetPositionAndRotation(ct.position + ct.forward * (cam.nearClipPlane + 0.2f), ct.rotation);
+            float f = stormFlash * stormFlash;   // sharp attack, soft tail
+            Gfx.SetBase(flashMat, Gfx.A(StormWhite, f * 0.9f));
         }
 
         // Dust storm: Mission pulls the fog in (fogEnd -> 55 m); the sky follows it toward the dust color.
