@@ -1,18 +1,37 @@
 # Seymur's Plan: Worlds & Visuals (Part 2)
 
-**Owner:** Seymur · **Branch:** `seymur/<topic>` (current: `seymur/worlds`) · **Base plan:** [PLAN.md](PLAN.md) · **Teammates:** [huseynplan.md](huseynplan.md) (core/gameplay), [jafarplan.md](jafarplan.md) (UI/content/pitch)
+**Owner:** Seymur · **Branch:** `seymur/<topic>` (current: `seymur/europa-titan`) · **Base plan:** [PLAN.md](PLAN.md) · **Teammates:** [huseynplan.md](huseynplan.md) (core/gameplay), [jafarplan.md](jafarplan.md) (UI/content/pitch)
 
 **Goal:** every world looks different, readable and pretty, and runs at 60 fps on a phone.
 
-**Files I own (under `Assets/AstroScout/`):** `Scripts/World/*` (WorldScene, Land, Models, Effects, SolarMap, Travel), `Scripts/Core/Gfx.cs`, `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs`.
+**Files I own (under `Assets/AstroScout/`):** `Scripts/World/*` (WorldScene, Land, Models, Effects, SolarMap, Travel), `Scripts/Core/Gfx.cs`, `Shaders/*`, `Resources/AstroMats/*`, `Editor/AssetSetup.cs`. Since 14 Nov also: the **look lines** of `WorldDef` in `Data.cs` (sky, sun, ambient, fog, haze, ground colours), `/Assets/Settings/*`, `/ProjectSettings/*` and the **Windows build**.
 
 **Rules**
 - `main` always playable. Press Play once (title → map → travel → world → summary) before every merge.
 - Don't commit `SampleScene.unity`. Everything is built in code.
-- Need a change in `Game.cs`, `Data.cs`, `Save.cs`, `Mission.cs` (Huseyn) or `UI/*` (Jafar)? Ask them, don't edit.
+- Need a change in `Game.cs`, `Save.cs`, `Mission.cs`, the gameplay lines of `Data.cs` (Huseyn) or `UI/*` (Jafar)? Ask them, don't edit.
 - Merge small and often (every 1–3 h). New task = fresh branch off an up-to-date `main` (`git checkout main && git pull --ff-only origin main`).
 - **Never rebase or force-push a branch that is already pushed.** To update it, `git merge origin/main` into it (team rule from Jafar, 2026-11-14).
 - ~~Wait for Jafar's Step 0 port~~ Done: the port is merged into `main`.
+
+---
+
+## 0. Final 12 hours (added 14 Nov by Jafar — do this list, the phases below are reference)
+
+Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor on a laptop. What the camera sees in the clips matters most. Phone performance no longer matters. Feature freeze is 6 hours before the deadline.
+
+Done and pushed, waiting for the merge: storm visual scaled by the real flare, Mars dust storm, Europa and Titan looks, real Moon and Mars skies. All of it is in `seymur/europa-titan`, which merges cleanly into `main`.
+
+- [ ] **Tell Jafar to merge `seymur/europa-titan` now** (it contains `real-skies`, `solar-storm` and `dust-storm`). After that, new work goes on a fresh branch off the updated `main`.
+- [ ] **Titan haze: set it yourself.** New team rule: the look lines of `WorldDef` in `Data.cs` are yours. Put `hazeColor = #e8a866, haze = 0.6` on Titan, check that discoveries are still readable.
+- [ ] **First Windows build, right away.** No build has ever been made and shaders load from `Resources`. Check: no pink materials, sky and hologram shaders work, the new sky reflection cubemaps work, linear fog on Mars and Titan, fonts show, the real flare loads from NASA. Fix in `AssetSetup.cs`. This build is the backup for the live demo.
+- [ ] **Capture for Jafar by T−5 h:** 1080p screenshots + a 5–10 s clip of each: Moon low Sun + Earth, Moon storm at X strength with the flare banner, Mars dust devil and dust storm, Europa plume + Jupiter, Titan rain + sea + Saturn, map, rocket launch. Use `tp`, `cam`, `shot`, `timescale`, `flare X9.0`, `storm`; Huseyn is adding `hud off`.
+- [ ] **Check every discovery beacon is visible from the base direction** on all 4 worlds after the new fog and haze.
+- [ ] **Rebuild Windows once after the feature freeze.**
+
+**Cut, do not do:** effects to `ParticleSystem`, indexed terrain mesh, post-processing Volume, radiation shimmer on Europa, map polish (Phase 4), parent planets in travel (Phase 5), phone fps and memory targets, baseline profiling (Phase 0).
+
+Before every merge: menu `Astro Scout > Self Check` passes, one full loop, zero Console errors.
 
 ---
 
@@ -76,7 +95,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [x] Plumes glow and get taller while erupting; ice crystals on the ground near vents.
 
 **Titan**
-- [ ] (waiting on Huseyn: Titan `hazeColor = #e8a866, haze = 0.6` in Data.cs) Thick orange haze: haze band in the sky shader + fog tuned so the world feels close and moody (but POIs still readable).
+- [ ] (no longer waiting: set Titan `hazeColor = #e8a866, haze = 0.6` in Data.cs yourself, see §0) Thick orange haze: haze band in the sky shader + fog tuned so the world feels close and moody (but POIs still readable).
 - [x] Saturn faintly visible through the haze (with rings).
 - [x] Methane sea: dark, glossy, slow ripples, soft shoreline. (Was reflecting Unity's default blue sky: fixed with a per-world sky reflection cubemap.)
 - [x] While raining: ground darkens (wet), slow drops (1.6 m/s, already real).

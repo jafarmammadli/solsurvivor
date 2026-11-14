@@ -80,7 +80,7 @@ namespace AstroScout
                 name = "The Moon", site = "South pole",
                 intro = "Welcome to the Moon's south pole! The Sun always stays low here, so shadows are very long. Let's find 6 discoveries! Watch your oxygen and power — we refill at the base.",
                 gravity = 1.62f, gravityTxt = "1.6 m/s²",
-                o2Drain = 1.1f, heater = 0.12f, radRate = 0.12f, hazard = Hazard.SolarStorm,
+                o2Drain = 0.95f, heater = 0.12f, radRate = 0.12f, hazard = Hazard.SolarStorm,   // balance 14 Nov: easy apart from the storm
                 // No air: black sky even in daylight, no glow around the Sun (NASA LRO/Apollo imagery).
                 skyTop = new Color(0.002f, 0.002f, 0.003f), skyHorizon = new Color(0.004f, 0.004f, 0.005f), skyBottom = new Color(0.002f, 0.002f, 0.003f),
                 skyGlow = new Color(0.9f, 0.88f, 0.8f), glowStrength = 0f, skyExp = 0.5f,
@@ -212,7 +212,7 @@ namespace AstroScout
                 name = "Europa", site = "Jupiter's icy moon",
                 intro = "Europa — Jupiter's icy moon! Careful: radiation is very strong here. You can wear the shield vest at the base: it protects you, but it's heavy.",
                 gravity = 1.31f, gravityTxt = "1.3 m/s²",
-                o2Drain = 1f, heater = 0.16f, radRate = 0.75f, hazard = Hazard.Radiation,
+                o2Drain = 0.75f, heater = 0.16f, radRate = 1.0f, hazard = Hazard.Radiation,   // balance 14 Nov: radiation is the pressure (no vest: limit in ~100 s)
                 // No air (like the Moon): black sky right up to the Sun, no glow around it (Galileo/Juno imagery).
                 skyTop = new Color(0.002f, 0.002f, 0.003f), skyHorizon = new Color(0.004f, 0.004f, 0.006f), skyBottom = new Color(0.002f, 0.002f, 0.003f),
                 skyGlow = new Color(0.8f, 0.8f, 0.85f), glowStrength = 0f, skyExp = 0.5f,
@@ -277,7 +277,7 @@ namespace AstroScout
                 name = "Titan", site = "Saturn's largest moon",
                 intro = "Titan — Saturn's largest moon! The air is thick and orange, and it is very cold: −179 °C. Heaters use a lot of power. Jump and hold Space — you'll glide!",
                 gravity = 1.35f, gravityTxt = "1.35 m/s²",
-                o2Drain = 0.85f, heater = 0.42f, radRate = 0.01f, hazard = Hazard.Cold,
+                o2Drain = 0.85f, heater = 0.7f, radRate = 0.01f, hazard = Hazard.Cold,   // balance 14 Nov: the heater is the pressure
                 skyTop = Gfx.Hex("#a8612a"), skyHorizon = Gfx.Hex("#d99a55"), skyBottom = Gfx.Hex("#8a5524"),
                 skyGlow = Gfx.Hex("#ffe0a8"), glowStrength = 0.5f, skyExp = 0.8f,
                 sunColor = Gfx.Hex("#ffcf8a"), sunIntensity = 0.85f, sunElev = 40f, sunAz = 200f,
@@ -406,7 +406,7 @@ namespace AstroScout
         public static readonly string BipRadHigh = "Your radiation dose is rising. Let's not waste time!";
         public static readonly string BipRefill = "You're at the base: oxygen and power refill, and there's no radiation.";
         public static readonly string BipVestHint = "Radiation is high — consider putting on the shield vest at the base!";
-        public static readonly string BipVestOn = "Shield vest on: radiation will be more than 2 times lower. But it's heavy — you'll run slower and jump lower.";
+        public static readonly string BipVestOn = "Shield vest on: radiation will be about 3 times lower. But it's heavy — you'll run slower and jump lower.";
         public static readonly string BipVestOff = "Vest off: you're lighter, but less protected from radiation.";
         public static readonly string BipBoundary = "The signal is getting weak — don't go too far from the base!";
         public static readonly string BipLake = "Stop! The methane sea is −179 °C — you can't walk there. But you can glide over it!";
@@ -414,6 +414,7 @@ namespace AstroScout
         public static readonly string BipDustDevil = "A dust devil! The wind blew the dust off — power +15. In 2009 wind cleaned the Spirit rover's solar panels the same way.";
         public static readonly string BipPlume = "Look! A water vapor plume! Scientists think Europa might have plumes like this.";
         public static readonly string BipStormWarn = "An explosion on the Sun! Particles will arrive soon — run to the base or a cave!";
+        public static readonly string AllClear = "All clear!";   // hazard banner for a few seconds after a storm ends
         public static readonly string BipStormEnd = "The storm is over. We can keep exploring!";
         public static readonly string BipDustWarn = "A dust storm is coming! Charge your power at the base before the Sun goes dim.";
         public static readonly string BipDustStorm = "A dust storm has started! The Sun gets dim — power will refill slowly at the base.";

@@ -102,7 +102,7 @@ namespace AstroScout
         // ---------------------------------------------------------------- flow
         public void GoTitle()
         {
-            Time.timeScale = 1f; paused = false;
+            Time.timeScale = 1f; paused = false; photoMode = false;
             mode = Mode.Title;
             map.Show(false); travel.Show(false); travel.ClearFade();
             LoadWorld("moon");
@@ -119,7 +119,7 @@ namespace AstroScout
 
         public void GoMap()
         {
-            Time.timeScale = 1f; paused = false;
+            Time.timeScale = 1f; paused = false; photoMode = false;
             mode = Mode.Map;
             hud.Show(false); card.Hide();
             if (world != null) world.gameObject.SetActive(false);
@@ -159,7 +159,7 @@ namespace AstroScout
 
         public void EnterWorld(string id)
         {
-            Time.timeScale = 1f; paused = false;
+            Time.timeScale = 1f; paused = false; photoMode = false;
             travel.Show(false); map.Show(false);
             LoadWorld(id);
             world.ResetRun();
@@ -213,6 +213,7 @@ namespace AstroScout
                     travel.Tick(dt, cam);
                     break;
                 case Mode.World:
+                    if (photoMode) { if (GameInput.PauseDown) { SetPhoto(false); break; } PhotoCam(Time.unscaledDeltaTime); bip.Tick(dt, astro, cam.transform.position); world.Tick(dt, cam, astro.transform.position); break; }
                     if (GameInput.PauseDown && !card.IsOpen) { if (paused) ClosePause(); else OpenPause(); }
                     if (paused || card.IsOpen) { hud.Tick(mission, astro, rig); break; }
                     astro.Tick(dt, rig.Forward, world, mission.power > 0f);
@@ -262,6 +263,7 @@ namespace AstroScout
         {
             if (mode != Mode.World) return;
             var st = Mission.Stars(world.FoundCount(), world.pois.Count, mission.rescues, mission.dose, mission.powerOuts, world.def.starDose);
+            if (reason != null) { st[1] = false; st[2] = false; }   // a failed mission keeps only "found them all": no "clean run" stars
             int stars = 0; foreach (var b in st) if (b) stars++;
             Save.SetStars(world.def.id, stars);
             hud.Show(false); card.Hide();
@@ -286,6 +288,44 @@ namespace AstroScout
             for (float t = 1; t > 0f; t -= Time.unscaledDeltaTime * 2f) { hud.fade.color = new Color(0, 0, 0, t); yield return null; }
             hud.fade.color = new Color(0, 0, 0, 0);
             mission.locked = false; astro.frozen = false;
+        }
+
+        // ---------------------------------------------------------------- photo mode (screenshots)
+        // Free camera, HUD hidden, mission frozen (no drain). WASD fly, Space/C up/down, Shift fast,
+        // Q/R or right-drag to look, mouse wheel = speed. DevHooks: "photo on|off", "fly x y z yaw pitch".
+        public bool photoMode;
+        float photoYaw, photoPitch, photoSpeed = 8f;
+
+        public void SetPhoto(bool on)
+        {
+            if (mode != Mode.World) return;
+            photoMode = on;
+            hud.Show(!on);
+            astro.frozen = on;
+            if (on) { var e = cam.transform.eulerAngles; photoYaw = e.y; photoPitch = e.x > 180f ? e.x - 360f : e.x; }
+            else rig.Snap(astro, rig.yaw);
+        }
+
+        public void PhotoPlace(Vector3 pos, float yaw, float pitch)
+        {
+            photoYaw = yaw; photoPitch = pitch;
+            cam.transform.SetPositionAndRotation(pos, Quaternion.Euler(pitch, yaw, 0f));
+        }
+
+        void PhotoCam(float dt)
+        {
+            photoYaw += GameInput.CamDelta.x; photoPitch = Mathf.Clamp(photoPitch - GameInput.CamDelta.y, -85f, 85f);
+            photoSpeed = Mathf.Clamp(photoSpeed * (1f - GameInput.Zoom * 2f), 1f, 80f);
+            var rot = Quaternion.Euler(photoPitch, photoYaw, 0f);
+            Vector3 v = rot * new Vector3(GameInput.Move.x, 0f, GameInput.Move.y);
+            if (GameInput.JumpHeld) v += Vector3.up;
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.cKey.isPressed) v += Vector3.down;
+#endif
+            Vector3 p = cam.transform.position + v * photoSpeed * (GameInput.Run ? 3f : 1f) * dt;
+            p.y = Mathf.Max(p.y, world.land.Height(p.x, p.z) + 0.3f);   // stay above the ground
+            cam.transform.SetPositionAndRotation(p, rot);
         }
 
         public void SetSuit(int i) { Save.Suit = i; astro.SetSuit(i); }

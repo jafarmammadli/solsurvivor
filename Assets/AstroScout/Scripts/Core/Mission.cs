@@ -14,7 +14,8 @@ namespace AstroScout
         public float elapsed, o2Back;   // o2Back: oxygen % per second while running home (HUD uses it for the return warning)
 
         // hazards
-        public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;
+        public int hazardPhase; float hazardTimer; float beepTimer; public bool stormActive, dustActive;   // hazardPhase: 0 calm, 1 warning, 2 active, 3 all clear
+        public const float VestRad = 0.3f, ClearTime = 2.5f;   // vest lets 30% of the radiation through; all-clear lasts 2.5 s
         float rainTimer; float fogNow;
         float lakeCd, boundaryCd, devilCd;
         bool saidO2Low, saidO2Crit, saidPowLow, saidRad, saidDark, saidCold, saidPlume, saidAll, saidRain, tipCompass, saidJetEmpty, saidVestHint;
@@ -115,7 +116,9 @@ namespace AstroScout
             if (power > 10f) saidJetEmpty = false;
 
             // ---- radiation
-            float rate = w.def.radRate * (a.vest ? 0.42f : 1f) * (stormActive ? SpaceWeather.StormRadMult : 1f);
+            // the storm multiplier ramps back down during the all-clear phase instead of snapping off
+            float storm = stormActive ? SpaceWeather.StormRadMult : hazardPhase == 3 && w.def.hazard == Hazard.SolarStorm ? Mathf.Lerp(1f, SpaceWeather.StormRadMult, hazardTimer / ClearTime) : 1f;
+            float rate = w.def.radRate * (a.vest ? VestRad : 1f) * storm;
             if (!sheltered) dose += rate * dt;
 
             // ---- lamp in the dark
@@ -179,6 +182,7 @@ namespace AstroScout
                 {
                     scanning = false; locked = false; a.frozen = false; bip.scanning = false;
                     var poi = scanPoi; scanPoi = null;
+                    power = Mathf.Max(0f, power - 3f);   // paid on success, so a scan cancelled by moving costs nothing
                     Discover(poi);
                 }
             }
@@ -199,7 +203,6 @@ namespace AstroScout
         {
             scanning = true; locked = true; a.frozen = true; scanProgress = 0f; scanPoi = p;
             bip.scanning = true; bip.scanTarget = p.pos + Vector3.up * 0.6f;
-            power = Mathf.Max(0f, power - 3f);
             Sfx.Scan();
             if (p.def.kind == "antenna") { hud.Say(Data.BipHello, true); Sfx.Radio(); }
         }
@@ -227,6 +230,8 @@ namespace AstroScout
             return new[] { found >= total, half && rescues == 0, half && safe };
         }
 
+        static readonly Color AllClearCol = new Color(0.15f, 0.55f, 0.35f, 0.94f);
+
         void Hazards(float dt)
         {
             switch (w.def.hazard)
@@ -245,10 +250,11 @@ namespace AstroScout
                         hud.SetBanner(sheltered ? Loc.T("sheltered") : Loc.T("storm_now"), sheltered ? new Color(0.15f, 0.55f, 0.35f, 0.94f) : new Color(0.85f, 0.12f, 0.2f, 0.94f));
                         if (hazardTimer <= 0f)
                         {
-                            hazardPhase = 0; hazardTimer = Random.Range(140f, 170f); stormActive = false; w.streaks.Set(false);
-                            hud.SetBanner(null, Color.clear); hud.Say(Data.BipStormEnd);
+                            hazardPhase = 3; hazardTimer = ClearTime; stormActive = false; w.streaks.Set(false);
+                            hud.SetBanner(Data.AllClear, AllClearCol); hud.Say(Data.BipStormEnd);
                         }
                     }
+                    else if (hazardPhase == 3 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(140f, 170f); hud.SetBanner(null, Color.clear); }
                     break;
                 case Hazard.DustStorm:
                     hazardTimer -= dt;
@@ -259,7 +265,8 @@ namespace AstroScout
                         beepTimer -= dt; if (beepTimer <= 0f) { beepTimer = 4f; Sfx.Warn(); }
                     }
                     else if (hazardPhase == 1) { hazardPhase = 2; hazardTimer = 35f; dustActive = true; hud.Say(Data.BipDustStorm, true); hud.SetBanner(null, Color.clear); }
-                    else if (hazardPhase == 2 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(150f, 180f); dustActive = false; hud.Say(Data.BipDustStormEnd); }
+                    else if (hazardPhase == 2 && hazardTimer <= 0f) { hazardPhase = 3; hazardTimer = ClearTime; dustActive = false; hud.Say(Data.BipDustStormEnd); hud.SetBanner(Data.AllClear, AllClearCol); }
+                    else if (hazardPhase == 3 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = Random.Range(150f, 180f); hud.SetBanner(null, Color.clear); }
                     float targetFog = dustActive ? 55f : w.def.fogEnd;
                     fogNow = Mathf.MoveTowards(fogNow, targetFog, dt * 40f);
                     w.SetFog(fogNow);

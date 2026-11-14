@@ -1,6 +1,32 @@
 # Jafar's plan: UI, content and pitch
 
-This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Core/Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`, and the demo and submission. If I need a change in Huseyn's files (`Game.cs`, `Data.cs`, `Mission.cs`, `Save.cs`, `Player/*`) or Seymur's (`World/*`, `Gfx.cs`, `Shaders/*`), I ask them instead of editing.
+This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Core/Sfx.cs`, `Resources/Fonts/*`, `README_AZ.md`, `README.md`, `PLAN.md`, and the demo and submission. I also merge everyone's branches into `main`. If I need a change in Huseyn's files (`Game.cs`, `Data.cs`, `Mission.cs`, `Save.cs`, `Player/*`) or Seymur's (`World/*`, `Gfx.cs`, `Shaders/*`), I ask them instead of editing.
+
+## Final 12 hours (added 14 Nov — do this list, the steps below are reference)
+
+Under 12 hours are left. Judges will not play: they see a video, slides and a live demo run from the Editor, then ask questions. The pitch is now the main job. Feature freeze is 6 hours before the deadline.
+
+Done: real-flare line in the HUD, text moved into `Loc`, music, touch fixes, judges' `README.md`, pitch drafts in `PITCH.md`.
+
+- [ ] **Merge now:** `jafar/pitch`, then `seymur/europa-titan` (contains all of Seymur's visual work, merges cleanly). Press Play once after each.
+- [ ] **Name is SolSurvivor:** `game_name` in `Loc.cs` says ASTRO SCOUT; change it to SOLSURVIVOR and check it fits the title screen. Fix the first line of `README.md` and open question 2 in `PITCH.md`.
+- [ ] **Q&A sheet** (add to `PITCH.md`): which NASA data and what is live, what happens offline, how AI was used, who it is for, what is real science and what is game, what existed before the hackathon, what comes next. Huseyn sends five bullets on DONKI.
+- [ ] **Live demo script, 2 minutes, from the Editor** (add to `PITCH.md`): title → map → Moon → scan one discovery, show the card and source → `flare X5.0` + `storm` → shelter at base → summary. Rehearse twice. The video is the backup.
+- [ ] **Real slides** from the `PITCH.md` draft, with Seymur's screenshots.
+- [ ] **Video, 30 s, by T−3 h**, from Seymur's clips (due T−5 h), following the script in `PITCH.md`.
+- [ ] **Touch:** one 15-minute Device Simulator check (Step 5 was a code review only). Fix only what is broken.
+- [ ] **Merge duty:** announce the freeze at T−6 h. Tag `submission` after the last fix.
+- [ ] **Submit by T−2 h:** video, slides, repo link, AI-use note.
+
+Only I can do these (not Claude):
+- [ ] Ask the organisers today, in writing, about the "started on 14 November" rule.
+- [ ] Pick the Space Apps challenge we enter (open question 3 in `PITCH.md`).
+- [ ] Make the repo public before submitting; make a new NASA API key after the event (the key is in the repo).
+- [ ] Confirm the exact deadline time with the team.
+
+**Cut, do not do:** new UI screens, new features, full `README_AZ.md` rewrite.
+
+---
 
 ## Where the game stands
 
@@ -23,7 +49,7 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 
 ---
 
-## Step 0: Bring the newer code in (target: +1 h, before anyone edits much)
+## Step 0: Bring the newer code in (DONE, merged to `main`)
 
 1. Tell Huseyn and Seymur in chat: "I'm merging the newer prototype into main. Pull before you start, it touches your files too."
 2. `git checkout -b jafar/port-astro-fixes`
@@ -79,9 +105,9 @@ How:
 
 Done when: online it shows a real recent flare, offline it plays the same with the fallback, and there are no Console errors either way.
 
-## Step 6: Pitch and submission (starts at +24 h, must be done before the final −2 h)
+## Step 6: Pitch and submission (start NOW, done before T−2 h)
 
-- [ ] Add an English README section for the judges: what the game is, how to play, the real science used, the team, and the AI-use note. Update `README_AZ.md` to match.
+- [x] Add an English README section for the judges: what the game is, how to play, the real science used, the team, and the AI-use note. Update `README_AZ.md` to match.
 - [ ] Make a 30-second demo video (ask Seymur for good clips). Show the map → landing → scan → card → summary.
 - [ ] Make slides: problem → our game → real NASA/ESA data → live demo → team.
 - [ ] Fill in the Space Apps form, including the "Use of Artificial Intelligence" note (code and text were made with Claude).
