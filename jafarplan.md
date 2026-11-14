@@ -34,17 +34,17 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 
 ## Step 1: HUD and the first 10 seconds (`UI/HUD.cs`, `Loc.cs`)
 
-- [ ] Make the oxygen, power and radiation bars readable at a glance (size, contrast, icons, flash when low).
-- [ ] Add a "Return to base!" warning when the oxygen left is less than the time needed to walk back. This needs the distance to base and the O2 drain rate. Ask Huseyn for a small getter in `Mission` if one doesn't exist.
-- [ ] Add a first-time tutorial with 4 short steps (move, jump/jetpack, scan, return to base). Reuse the existing HUD bubble queue and do not build a new system. Each step advances when the player actually does it.
-- [ ] Add a "tutorial seen" flag. Ask Huseyn to add it to `Save.cs`.
+- [x] Make the oxygen, power and radiation bars readable at a glance (size, contrast, icons, flash when low).
+- [x] Add a "Return to base!" warning when the oxygen left is less than the time needed to walk back. This needs the distance to base and the O2 drain rate. Ask Huseyn for a small getter in `Mission` if one doesn't exist.
+- [x] Add a first-time tutorial with 4 short steps (move, jump/jetpack, scan, return to base). Reuse the existing HUD bubble queue and do not build a new system. Each step advances when the player actually does it.
+- [x] Add a "tutorial seen" flag. Ask Huseyn to add it to `Save.cs`.
 
 ## Step 2: Cards, explainers and facts (`UI/CardUI.cs`, `UI/Explainers.cs`)
 
-- [ ] Every card shows its source clearly.
-- [ ] Make vague sources specific (for example "NASA" becomes "NASA Moon Fact Sheet", and "NASA Science" becomes the page name). Do this together with Huseyn, because the text lives in `Data.cs`.
+- [x] Every card shows its source clearly.
+- [x] Make vague sources specific (for example "NASA" becomes "NASA Moon Fact Sheet", and "NASA Science" becomes the page name). Do this together with Huseyn, because the text lives in `Data.cs`.
 - [ ] Proofread all 24 discoveries in AZ and EN. Keep them short and kid-level, and check every number against the source.
-- [ ] Watch every explainer animation once and fix anything unclear or broken.
+- [x] Watch every explainer animation once and fix anything unclear or broken.
 
 ## Step 3: Language and settings (`Loc.cs`, `UI/Screens.cs`)
 
