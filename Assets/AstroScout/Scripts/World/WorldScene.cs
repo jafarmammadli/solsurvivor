@@ -51,6 +51,7 @@ namespace AstroScout
 
         void BuildAll()
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             Mats.Init();
             land = new Land { seed = def.seed };
             var r = new Rand(def.seed);
@@ -58,7 +59,10 @@ namespace AstroScout
             land.Bake();
             PlaceSeaPoi();
 
-            var terrainMat = Gfx.LitTex(PaintTerrain(), Color.white, def.groundSmooth);
+            long tLand = sw.ElapsedMilliseconds;
+            var terrainTex = PaintTerrain();
+            long tPaint = sw.ElapsedMilliseconds - tLand;
+            var terrainMat = Gfx.LitTex(terrainTex, Color.white, def.groundSmooth);
             Gfx.MeshObj("Terrain", land.BuildMesh(), terrainMat, transform, Vector3.zero, Vector3.one, true, true);
 
             BuildBase();
@@ -70,6 +74,7 @@ namespace AstroScout
             spawn = Ground(2.5f, 3.2f); spawnYaw = 20f;
             prints = new Footprints(transform, def.id == "europa" ? Gfx.Hex("#9aa4b0") : def.groundDark * 0.6f, def.id != "moon");
             streaks = new StormStreaks(transform);
+            if (Debug.isDebugBuild) Debug.Log("[World] " + def.id + " built in " + sw.ElapsedMilliseconds + " ms (height bake " + tLand + " ms, terrain paint " + tPaint + " ms)");
         }
 
         public Vector3 Ground(float x, float z) { return new Vector3(x, land.Height(x, z), z); }
@@ -169,6 +174,17 @@ namespace AstroScout
         }
 
         // --------------------------------------------------------- painting
+        // Painter colors as constants: Gfx.Hex parses a string, and the painters run per pixel.
+        static readonly Color MarsDeltaDark = new Color(0.541f, 0.290f, 0.173f);   // #8a4a2c
+        static readonly Color MarsDeltaLight = new Color(0.851f, 0.627f, 0.439f);   // #d9a070
+        static readonly Color EuropaRidge = new Color(0.604f, 0.376f, 0.251f);   // #9a6040
+        static readonly Color EuropaRidgeCore = new Color(0.369f, 0.212f, 0.141f);   // #5e3624
+        static readonly Color EuropaChaos = new Color(0.690f, 0.502f, 0.376f);   // #b08060
+        static readonly Color EuropaSlope = new Color(0.788f, 0.847f, 0.910f);   // #c9d8e8
+        static readonly Color TitanWet = new Color(0.180f, 0.118f, 0.063f);   // #2e1e10
+        static readonly Color TitanSeaDark = new Color(0.165f, 0.102f, 0.047f);   // #2a1a0c
+        static readonly Color TitanSeaLight = new Color(0.478f, 0.290f, 0.133f);   // #7a4a22
+
         Texture2D PaintTerrain()
         {
             var fresh = def.id == "moon" ? land.craters[1] : null;
@@ -202,7 +218,7 @@ namespace AstroScout
                             if (q.magnitude < f.len && Vector2.Angle(f.dir, q) < 70f)
                             {
                                 float band = Mathf.Sin(h * 2.6f) * 0.5f + 0.5f;
-                                c = Color.Lerp(c, Color.Lerp(Gfx.Hex("#8a4a2c"), Gfx.Hex("#d9a070"), band), 0.65f);
+                                c = Color.Lerp(c, Color.Lerp(MarsDeltaDark, MarsDeltaLight, band), 0.65f);
                             }
                             c = Color.Lerp(c, def.groundDark, Mathf.Clamp01(slope * 2.2f) * 0.4f);
                             break;
@@ -210,11 +226,11 @@ namespace AstroScout
                     case "europa":
                         {
                             float rd = land.RidgeDist(x, z);
-                            if (rd < 1.6f) c = Color.Lerp(c, Gfx.Hex("#9a6040"), Mathf.Clamp01(1.6f - rd) * 0.75f);
-                            if (rd < 0.35f) c = Color.Lerp(c, Gfx.Hex("#5e3624"), 0.6f);
+                            if (rd < 1.6f) c = Color.Lerp(c, EuropaRidge, Mathf.Clamp01(1.6f - rd) * 0.75f);
+                            if (rd < 0.35f) c = Color.Lerp(c, EuropaRidgeCore, 0.6f);
                             float chaos = Noise.Fbm2(x * 0.03f, z * 0.03f, 3, def.seed + 50);
-                            if (chaos > 0.62f) c = Color.Lerp(c, Gfx.Hex("#b08060"), (chaos - 0.62f) * 2.2f);
-                            c = Color.Lerp(c, Gfx.Hex("#c9d8e8"), Mathf.Clamp01(slope * 3f) * 0.35f);
+                            if (chaos > 0.62f) c = Color.Lerp(c, EuropaChaos, (chaos - 0.62f) * 2.2f);
+                            c = Color.Lerp(c, EuropaSlope, Mathf.Clamp01(slope * 3f) * 0.35f);
                             break;
                         }
                     case "titan":
@@ -224,7 +240,7 @@ namespace AstroScout
                             if (land.seaLevel > -900f)
                             {
                                 float wet = 1f - Mathf.Clamp01((h - land.seaLevel) / 1.2f);
-                                c = Color.Lerp(c, Gfx.Hex("#2e1e10"), wet * 0.8f);
+                                c = Color.Lerp(c, TitanWet, wet * 0.8f);
                             }
                             break;
                         }
@@ -431,7 +447,7 @@ namespace AstroScout
                         var tex = Gfx.Tex(64, 64, (x, y) =>
                         {
                             float n = Noise.Fbm2(x * 0.15f, y * 0.15f, 3, 5);
-                            return Color.Lerp(Gfx.Hex("#2a1a0c"), Gfx.Hex("#7a4a22"), n * 0.9f);
+                            return Color.Lerp(TitanSeaDark, TitanSeaLight, n * 0.9f);
                         }, true, TextureWrapMode.Repeat);
                         lakeMat = Gfx.LitTex(tex, Gfx.Hex("#5a3c22"), 0.93f);
                         lakeMat.SetTextureScale("_BaseMap", new Vector2(18f, 18f));
