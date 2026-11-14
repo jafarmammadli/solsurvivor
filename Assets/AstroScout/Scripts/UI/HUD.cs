@@ -15,8 +15,9 @@ namespace AstroScout
         public RectTransform touchGroup; GameObject scanBtnGo; RectTransform scanPrompt; Text scanPromptText;
         Image scanRing; Button vestBtn, finishBtn; Text keyHint;
         RectTransform banner; Text bannerText; Image bannerImg;
+        RectTransform flare; Text flareText, flareTag; Image flareTagImg; bool flareDirty = true, saidFlare;
         public Image fade;
-        Image pauseBtn, vestImg;
+        Image pauseBtn, vestImg; Rect safe;
         WorldScene world;
         // last values shown, so text is only rebuilt when it changes (no per-frame garbage)
         readonly int[] shown = { -1, -1, -1 }; int shownFound = -1, shownDist = -1; Poi shownNear, shownScan; bool shownPad; int shownMode = -1;
@@ -56,7 +57,7 @@ namespace AstroScout
             for (int i = 0; i < Data.MaxDisc; i++)
                 dots.Add(UI.Img(fp.transform, "Dot", UI.Circle, new Color(1, 1, 1, 0.18f), new Vector2(0, 0), new Vector2(40 + i * 44, 32), new Vector2(30, 30)));
 
-            var pb = UI.Btn(root, "Pause", null, new Color(0.04f, 0.07f, 0.17f, 0.8f), Color.white, new Vector2(1, 1), new Vector2(-386, -70), new Vector2(96, 96), onPause, "pause");
+            var pb = UI.Btn(root, "Pause", null, new Color(0.04f, 0.07f, 0.17f, 0.8f), Color.white, new Vector2(1, 1), new Vector2(-394, -70), new Vector2(112, 112), onPause, "pause");
             pauseBtn = pb.GetComponent<Image>();
 
             // Bip bubble
@@ -75,6 +76,17 @@ namespace AstroScout
             banner = (RectTransform)bannerImg.transform;
             bannerText = UI.TxtOn(UI.Fill(banner, "Text", 20, 0, 20, 0), "", 32, Color.white, TextAnchor.MiddleCenter, UI.Black);
             banner.gameObject.SetActive(false);
+
+            // the real flare behind the Moon's solar storm (NASA DONKI), shown under the storm banner
+            var fl = UI.Panel(root, "Flare", new Color(0.04f, 0.07f, 0.17f, 0.88f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -376), new Vector2(980, 54), 1.2f, false);
+            flare = (RectTransform)fl.transform;
+            flareText = UI.TxtOn(UI.Fill(flare, "Text", 24, 0, 256, 0), "", 26, Color.white, TextAnchor.MiddleLeft, UI.Bold);
+            flareText.verticalOverflow = VerticalWrapMode.Truncate;   // one line: best fit shrinks the long CME text
+            flareText.resizeTextForBestFit = true; flareText.resizeTextMinSize = 18; flareText.resizeTextMaxSize = 26;
+            flareTagImg = UI.Panel(flare, "Tag", UI.Green, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(236, 38), 1f, false);
+            flareTag = UI.TxtOn(UI.Fill(flareTagImg.transform, "T", 6, 0, 6, 0), "", 22, UI.Ink, TextAnchor.MiddleCenter, UI.Black);
+            flare.gameObject.SetActive(false);
+            SpaceWeather.OnUpdated += () => flareDirty = true;   // the live fetch can land mid-storm
 
             // scan progress ring
             scanRing = UI.Img(root, "Scan ring", UI.RingSprite, UI.Cyan, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(170, 170));
@@ -99,14 +111,12 @@ namespace AstroScout
             var joyArea = UI.Box(touchGroup, "Joystick", new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(760, 620));
             var ja = joyArea.gameObject.AddComponent<Image>(); ja.color = new Color(0, 0, 0, 0); ja.raycastTarget = true;
             var joy = joyArea.gameObject.AddComponent<Joystick>();
-            var ringImg = UI.Img(joyArea, "Ring", UI.RingSprite, new Color(1, 1, 1, 0.35f), new Vector2(0, 0), new Vector2(260, 250), new Vector2(240, 240));
-            var knobImg = UI.Img(joyArea, "Knob", UI.Circle, new Color(1, 1, 1, 0.55f), new Vector2(0, 0), new Vector2(260, 250), new Vector2(110, 110));
+            var ringImg = UI.Img(joyArea, "Ring", UI.RingSprite, new Color(1, 1, 1, 0.35f), new Vector2(0, 0), Joystick.Rest, new Vector2(280, 280));
+            var knobImg = UI.Img(joyArea, "Knob", UI.Circle, new Color(1, 1, 1, 0.55f), new Vector2(0, 0), Joystick.Rest, new Vector2(120, 120));
             joy.ring = (RectTransform)ringImg.transform; joy.knob = (RectTransform)knobImg.transform;
             joy.ring.anchorMin = joy.ring.anchorMax = joy.knob.anchorMin = joy.knob.anchorMax = new Vector2(0, 0);
-            joy.ring.anchoredPosition = joy.knob.anchoredPosition = Vector2.zero;
             joy.ring.pivot = joy.knob.pivot = new Vector2(0.5f, 0.5f);
-            // place default ring centre inside the area
-            joy.ring.anchoredPosition = new Vector2(260, 250); joy.knob.anchoredPosition = new Vector2(260, 250);
+            joy.ring.anchoredPosition = joy.knob.anchoredPosition = Joystick.Rest;
 
             var jb = UI.Img(touchGroup, "Jump", UI.Circle, new Color(1, 1, 1, 0.22f), new Vector2(1, 0), new Vector2(-190, 190), new Vector2(210, 210), true);
             UI.Icon(jb.transform, "jump", Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, 96);
@@ -123,7 +133,7 @@ namespace AstroScout
             keyHint = UI.Txt(root, "Keys", "", 22, new Color(1, 1, 1, 0.7f), TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(700, 26), new Vector2(1360, 60));
             UI.Shade(keyHint);
 
-            var f = UI.Fill(root, "Fade");
+            var f = UI.Fill(root, "Fade", -200, -200, -200, -200);   // still covers the screen when the HUD is inset by the safe area
             fade = f.gameObject.AddComponent<Image>(); fade.color = new Color(0, 0, 0, 0); fade.raycastTarget = false;
             Show(false);
         }
@@ -155,6 +165,7 @@ namespace AstroScout
             }
             queue.Clear(); bubble.gameObject.SetActive(false); bubbleUntil = 0;
             banner.gameObject.SetActive(false);
+            flare.gameObject.SetActive(false); saidFlare = false;
             for (int i = 0; i < dots.Count; i++) dots[i].gameObject.SetActive(i < w.pois.Count);
             for (int i = 0; i < shown.Length; i++) shown[i] = -1;
             shownFound = -1; shownDist = -1; shownNear = null; shownScan = null; shownMode = -1;
@@ -168,7 +179,7 @@ namespace AstroScout
             foundLbl.text = Loc.T("found");
             keyHint.text = Loc.T("keys") + (world != null && world.def.glide ? "\n" + Loc.T("keys_titan") : "");
             var t = scanBtnGo.GetComponentInChildren<Text>(); if (t != null) t.text = Loc.T("scan");
-            UI.SetLabel(finishBtn, Loc.T("end_mission") + (GameInput.TouchMode ? "" : "  [E]"));
+            UI.SetLabel(finishBtn, Loc.T("end_mission") + (GameInput.TouchMode ? "" : Loc.T("key_e")));
         }
 
         public void Say(string text, bool urgent = false)
@@ -191,6 +202,12 @@ namespace AstroScout
         public void Tick(Mission m, Astronaut a, CameraRig rig)
         {
             float dt = Time.unscaledDeltaTime;
+            // keep meters and buttons out from under a phone's notch and rounded corners
+            if (Screen.safeArea != safe)
+            {
+                safe = Screen.safeArea; float sc = Mathf.Max(0.01f, UI.Canvas.scaleFactor);
+                root.offsetMin = safe.min / sc; root.offsetMax = (safe.max - new Vector2(Screen.width, Screen.height)) / sc;
+            }
             Bar(0, o2Fill, o2Val, m.o2, m.o2 < 25f ? UI.Red : UI.Cyan, m.o2 < 25f);
             Bar(1, powFill, powVal, m.power, m.power < 20f ? UI.Orange : UI.Yellow, m.power < 20f);
             Color rc = m.dose < 50f ? UI.Green : m.dose < 80f ? UI.Orange : UI.Red;
@@ -252,16 +269,29 @@ namespace AstroScout
             if (canScan && (m.candidate != shownScan || GameInput.UsingPad != shownPad))
             {
                 shownScan = m.candidate; shownPad = GameInput.UsingPad;
-                scanPromptText.text = (shownPad ? "X" : "E") + "  —  " + Loc.T("scan") + ": " + m.candidate.def.label;
+                scanPromptText.text = Loc.F("scan_prompt", shownPad ? "X" : "E", m.candidate.def.label);
             }
             if (!canScan) shownScan = null;
             scanRing.gameObject.SetActive(m.scanning);
             scanRing.fillAmount = m.scanProgress;
 
             vestBtn.gameObject.SetActive(m.atVest && !m.locked);
-            if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : "  [E]"));
+            if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : Loc.T("key_e")));
             vestImg.color = a.vest ? VestOnCol : VestOffCol;
             finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
+
+            // real flare line: up for as long as the solar storm warning or the storm itself
+            bool flareOn = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1;
+            if (flareOn && (flareDirty || !flare.gameObject.activeSelf))
+            {
+                flareDirty = false;
+                flareText.text = Loc.F(SpaceWeather.IsFlare ? "flare_real" : "cme_real", SpaceWeather.Label,
+                    SpaceWeather.PeakUtc.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture));
+                flareTag.text = Loc.T(SpaceWeather.IsLive ? "tag_live" : "tag_saved");
+                flareTagImg.color = SpaceWeather.IsLive ? UI.Green : UI.Muted;
+            }
+            if (flare.gameObject.activeSelf != flareOn) flare.gameObject.SetActive(flareOn);
+            if (flareOn && !saidFlare) { saidFlare = true; Say(Loc.T(SpaceWeather.IsFlare ? "flare_classes" : "cme_what")); }
 
             if (tut < 4) Tutorial(m, a, found);
 
