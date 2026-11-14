@@ -48,7 +48,7 @@ This is my part of the team `PLAN.md`. I own `Scripts/UI/*`, `Core/Loc.cs`, `Cor
 
 ## Step 3: Text and settings (`Loc.cs`, `UI/Screens.cs`)
 
-- [ ] Search for hardcoded strings outside `Loc`/`L` and move them in.
+- [x] Search for hardcoded strings outside `Loc`/`L` and move them in.
 - [x] Azerbaijani removed: English only, no language switch.
 
 ## Step 4: Sound (`Core/Sfx.cs`)

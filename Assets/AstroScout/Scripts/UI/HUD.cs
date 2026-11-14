@@ -181,7 +181,7 @@ namespace AstroScout
             foundLbl.text = Loc.T("found");
             keyHint.text = Loc.T("keys") + (world != null && world.def.glide ? "\n" + Loc.T("keys_titan") : "");
             var t = scanBtnGo.GetComponentInChildren<Text>(); if (t != null) t.text = Loc.T("scan");
-            UI.SetLabel(finishBtn, Loc.T("end_mission") + (GameInput.TouchMode ? "" : "  [E]"));
+            UI.SetLabel(finishBtn, Loc.T("end_mission") + (GameInput.TouchMode ? "" : Loc.T("key_e")));
         }
 
         public void Say(string text, bool urgent = false)
@@ -265,14 +265,14 @@ namespace AstroScout
             if (canScan && (m.candidate != shownScan || GameInput.UsingPad != shownPad))
             {
                 shownScan = m.candidate; shownPad = GameInput.UsingPad;
-                scanPromptText.text = (shownPad ? "X" : "E") + "  —  " + Loc.T("scan") + ": " + m.candidate.def.label;
+                scanPromptText.text = Loc.F("scan_prompt", shownPad ? "X" : "E", m.candidate.def.label);
             }
             if (!canScan) shownScan = null;
             scanRing.gameObject.SetActive(m.scanning);
             scanRing.fillAmount = m.scanProgress;
 
             vestBtn.gameObject.SetActive(m.atVest && !m.locked);
-            if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : "  [E]"));
+            if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : Loc.T("key_e")));
             vestImg.color = a.vest ? VestOnCol : VestOffCol;
             finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
 
