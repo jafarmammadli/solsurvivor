@@ -84,7 +84,10 @@ namespace AstroScout
                     break;
                 case "flare": // flare X5.0 -> test storm strength offline
                     SpaceWeather.IsFlare = true; SpaceWeather.ClassType = a[1]; SpaceWeather.Strength = Mathf.Max(0f, SpaceWeather.FlareStrength(a[1]));
-                    SpaceWeather.IsTest = true; SpaceWeather.PeakUtc = System.DateTime.UtcNow;   // not real data: IsLive goes false, HUD should say "test"
+                    // Never show a forced class as live data: the HUD would claim "Real flare ... LIVE NASA DATA".
+                    // X9.0 is the built-in real event (3 Oct 2024), so captures of it stay truthful.
+                    if (a[1] == "X9.0") { SpaceWeather.IsTest = false; SpaceWeather.PeakUtc = new System.DateTime(2024, 10, 3, 12, 18, 0, System.DateTimeKind.Utc); SpaceWeather.From = SpaceWeather.Origin.BuiltIn; }
+                    else { SpaceWeather.IsTest = true; SpaceWeather.PeakUtc = System.DateTime.UtcNow; SpaceWeather.From = SpaceWeather.Origin.Saved; }
                     if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
                     break;
                 case "click": // click Play / click Option 1 : presses the n-th visible UI button with that name, like a player would

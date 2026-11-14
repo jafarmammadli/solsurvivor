@@ -348,9 +348,15 @@ namespace AstroScout
         public static void Init()
         {
             if (Ready) return;
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            LitTemplate = new Material(tmp.GetComponent<Renderer>().sharedMaterial);
-            Object.Destroy(tmp);
+            // Shipped asset first: a primitive's default material is not in Player builds (everything Lit turned pink).
+            var lit = Resources.Load<Material>("AstroMats/Lit");
+            if (lit != null && lit.shader != null && lit.shader.isSupported) LitTemplate = lit;
+            else
+            {
+                var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                LitTemplate = new Material(tmp.GetComponent<Renderer>().sharedMaterial);
+                Object.Destroy(tmp);
+            }
             var em = Resources.Load<Material>("AstroMats/LitEmissive");
             EmissiveTemplate = em != null ? em : LitTemplate;
             unlit = FindShader("AstroScout/Unlit", "AstroMats/Unlit");
@@ -462,6 +468,41 @@ namespace AstroScout
             return m;
         }
 
+        // Small cubemap of the same sky gradient (+ horizon haze) for reflections on glossy surfaces.
+        // DynamicGI.UpdateEnvironment only refreshes ambient light, so without this, ice and the
+        // Titan sea reflect Unity's default blue-grey sky.
+        public static Cubemap SkyCube(Color top, Color horizon, Color bottom, float exp, Color haze, float hazeK, int size = 32)
+        {
+            var cube = new Cubemap(size, TextureFormat.RGBA32, true);
+            var px = new Color[size * size];
+            for (int f = 0; f < 6; f++)
+            {
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
+                        Vector3 d;
+                        switch ((CubemapFace)f)
+                        {
+                            case CubemapFace.PositiveX: d = new Vector3(1f, -v, -u); break;
+                            case CubemapFace.NegativeX: d = new Vector3(-1f, -v, u); break;
+                            case CubemapFace.PositiveY: d = new Vector3(u, 1f, v); break;
+                            case CubemapFace.NegativeY: d = new Vector3(u, -1f, -v); break;
+                            case CubemapFace.PositiveZ: d = new Vector3(u, -v, 1f); break;
+                            default: d = new Vector3(-u, -v, -1f); break;
+                        }
+                        float dy = d.normalized.y;
+                        Color c = dy >= 0f ? Color.Lerp(horizon, top, Mathf.Pow(dy, exp)) : Color.Lerp(horizon, bottom, Mathf.Clamp01(-dy * 6f));
+                        c = Color.Lerp(c, haze, hazeK * Mathf.Exp(-Mathf.Abs(dy) * 9f));
+                        c.a = 1f;
+                        px[y * size + x] = c;
+                    }
+                cube.SetPixels(px, (CubemapFace)f);
+            }
+            cube.Apply(true, true);
+            return cube;
+        }
+
         // ---------------------------------------------------------- objects
         public static GameObject Obj(string name, Transform parent, Vector3 localPos)
         {
@@ -517,6 +558,20 @@ namespace AstroScout
             var t = new Texture2D(w, h, TextureFormat.RGBA32, mip);
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) px[y * w + x] = f(x, y);
+            t.SetPixels32(px);
+            t.wrapMode = wrap; t.filterMode = FilterMode.Bilinear; t.anisoLevel = 4;
+            t.Apply(mip, false);
+            return t;
+        }
+
+        // Same as Tex, but rows are painted on all CPU cores (world load hitch: the terrain paint is ~75% of it).
+        // f must be a pure function: no Unity object access, no shared writes.
+        public static Texture2D TexParallel(int w, int h, System.Func<int, int, Color> f, bool mip = true, TextureWrapMode wrap = TextureWrapMode.Clamp)
+        {
+            if (Application.platform == RuntimePlatform.WebGLPlayer) return Tex(w, h, f, mip, wrap);   // no threads on the web
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, mip);
+            var px = new Color32[w * h];
+            System.Threading.Tasks.Parallel.For(0, h, y => { for (int x = 0; x < w; x++) px[y * w + x] = f(x, y); });
             t.SetPixels32(px);
             t.wrapMode = wrap; t.filterMode = FilterMode.Bilinear; t.anisoLevel = 4;
             t.Apply(mip, false);

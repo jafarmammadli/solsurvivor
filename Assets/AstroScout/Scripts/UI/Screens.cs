@@ -14,10 +14,11 @@ namespace AstroScout
         Text tSub, tSuit, tCredits; Button tPlay, tJournal, tSound, tReal; readonly Image[] suitRings = new Image[6];
         // map
         Text mTitle, mHint, mScale, iName, iBlurb, iWalk, iWhy, iFound; readonly Text[] fLbl = new Text[5], fVal = new Text[5];
-        RectTransform info; Image iWalkImg; Button mLaunch, mBack, mJournal; readonly Image[] iStars = new Image[3]; RectTransform iProgress;
+        RectTransform info; Image iWalkImg; Button mLaunch, mBack, mJournal, iClose; readonly Image[] iStars = new Image[3]; RectTransform iProgress;
         PlanetInfo selected;
+        Text mMisHead; Button[] mMis; Text[] mMisFound; Image[] mMisStars;   // mission list (one row per landable world)
         // travel
-        Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar;
+        Text trRoute; readonly RectTransform[] chips = new RectTransform[3]; readonly Text[] chipLbl = new Text[3], chipVal = new Text[3]; Button trSkip; Image trBar; Text trCount; float trCountAt;
         // pause
         Text pTitle; Button pResume, pMap, pTitleBtn, pSound, pReal;
         // summary
@@ -26,7 +27,10 @@ namespace AstroScout
         // journal
         Text jTitle; Button jClose; RectTransform jGrid;
         // quiz
-        RectTransform quiz; Text qTitle, qText, qFeedback; readonly Button[] qOpts = new Button[3]; Button qNext; int qRight;
+        RectTransform quiz; Text qTitle, qText, qFeedback, qWhy; readonly Button[] qOpts = new Button[3]; Button qNext; int qRight;
+        readonly System.Collections.Generic.List<QuizQ> quizQs = new System.Collections.Generic.List<QuizQ>();
+        readonly System.Collections.Generic.List<int> qOrder = new System.Collections.Generic.List<int>();
+        int quizIndex, quizRight; System.Action quizReport;
         Text rotTxt;
 
         static readonly Vector2 TL = new Vector2(0, 1), TC = new Vector2(0.5f, 1), C = new Vector2(0.5f, 0.5f), BL = new Vector2(0, 0), BC = new Vector2(0.5f, 0), BR = new Vector2(1, 0), TR = new Vector2(1, 1);
@@ -96,13 +100,36 @@ namespace AstroScout
             mTitle = UI.Label(mapUi, "Title", "", TextStyle.H1, Theme.Text, TextAnchor.MiddleLeft, TL, new Vector2(x + 500, -72), new Vector2(1000, 84), true);
             mHint = UI.Label(mapUi, "Hint", "", TextStyle.Body, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(x + 2 + 500, -134), new Vector2(1000, 44), true);
             mScale = UI.Label(mapUi, "Scale", "", TextStyle.Small, Theme.TextDim, TextAnchor.LowerLeft, BL, new Vector2(x + 500, 34), new Vector2(1000, 40), true);
-            mBack = UI.Btn(mapUi, "Back", null, BtnStyle.Secondary, TL, new Vector2(x + 46, -228), new Vector2(92, 92), () => g.GoTitle(), "back");
-            mJournal = UI.Btn(mapUi, "Journal", null, BtnStyle.Secondary, TL, new Vector2(x + 46 + 92 + Theme.S2, -228), new Vector2(92, 92), () => ShowJournal(), "book");
+            // Back steps out one level: selected planet → whole system → title
+            mBack = UI.Btn(mapUi, "Back", "", BtnStyle.Secondary, TL, new Vector2(x + 150, -228), new Vector2(300, 92), MapBack, "back", 30);
+            mJournal = UI.Btn(mapUi, "Journal", null, BtnStyle.Secondary, TL, new Vector2(x + 300 + Theme.S2 + 46, -228), new Vector2(92, 92), () => ShowJournal(), "book");
+
+            // mission list: every world you can land on, one tap away (no hunting in 3D)
+            int nw = Data.Worlds.Length;
+            mMis = new Button[nw]; mMisFound = new Text[nw]; mMisStars = new Image[nw * 3];
+            mMisHead = UI.Label(mapUi, "Missions", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(x + 230, -318), new Vector2(460, 40), true);
+            for (int i = 0; i < nw; i++)
+            {
+                string id = Data.Worlds[i].id;
+                var b = UI.Btn(mapUi, "Mission", "", BtnStyle.Secondary, TL, new Vector2(x + 230, -384 - i * 104), new Vector2(460, 86), () => g.map.Select(id), "rocket", 28);
+                UI.AlignLeft(b);
+                mMis[i] = b;
+                var face = b.transform.Find("Face");
+                mMisFound[i] = UI.Txt(face, "Found", "", 24, Theme.TextDim, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-160, 0), new Vector2(90, 40), UI.Black);
+                for (int k = 0; k < 3; k++)
+                {
+                    mMisStars[i * 3 + k] = UI.Icon(face, "star", Theme.Primary, new Vector2(1, 0.5f), new Vector2(-84 + k * 30, 0), 28);
+                    UI.Chunk(mMisStars[i * 3 + k], 2f, 0f, 0f);
+                }
+                var nv = b.navigation; nv.mode = Navigation.Mode.None; b.navigation = nv;   // ←/→ already cycles worlds
+            }
 
             const float pw = 660f, pad = 40f, iw = pw - pad * 2f;
             var ip = UI.Surface(mapUi, "Info", PanelStyle.Card, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-36, 0), new Vector2(pw, 960), null, Theme.Radius, true);
             info = (RectTransform)ip.transform;
-            iName = UI.Label(info, "Name", "", TextStyle.H1, Theme.Text, TextAnchor.MiddleLeft, TL, new Vector2(pw * 0.5f, -72), new Vector2(iw, 80));
+            iClose = UI.Btn(info, "Close", null, BtnStyle.Ghost, TR, new Vector2(-pad - 34, -60), new Vector2(76, 76), () => g.map.Deselect(), "close");
+            iName = UI.Label(info, "Name", "", TextStyle.H1, Theme.Text, TextAnchor.MiddleLeft, TL, new Vector2(pad + (iw - 96) * 0.5f, -72), new Vector2(iw - 96, 80));
+            iName.resizeTextForBestFit = true; iName.resizeTextMinSize = 40; iName.resizeTextMaxSize = Theme.Size(TextStyle.H1);
             iBlurb = UI.Label(info, "Blurb", "", TextStyle.Body, Theme.TextDim, TextAnchor.UpperLeft, TL, new Vector2(pw * 0.5f, -184), new Vector2(iw, 130));
             iBlurb.fontSize = 27;
             for (int i = 0; i < 5; i++)
@@ -126,10 +153,13 @@ namespace AstroScout
             var ln = mLaunch.navigation; ln.mode = Navigation.Mode.None; mLaunch.navigation = ln;
         }
 
+        void MapBack() { if (g.map.HasSelection) g.map.Deselect(); else g.GoTitle(); }
+
         public void ShowPlanet(PlanetInfo p)
         {
             selected = p;
             info.gameObject.SetActive(p != null);
+            UI.SetLabel(mBack, Loc.T(p != null ? "map_all" : "to_title"));
             if (p == null) return;
             iName.text = p.name; iName.color = p.color;
             iBlurb.text = p.blurb;
@@ -173,6 +203,9 @@ namespace AstroScout
                 chipLbl[i] = UI.Label(chips[i], "Lbl", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(450, 26), new Vector2(620, 34));
                 chipVal[i] = UI.Txt(chips[i], "Val", "", 32, Theme.Text, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(450, -18), new Vector2(620, 50), UI.Black);
             }
+            // big "3, 2, 1, Liftoff!" above the rocket
+            trCount = UI.Txt(travelUi, "Countdown", "", 170, Theme.Text, TextAnchor.MiddleCenter, C, new Vector2(0, 330), new Vector2(1200, 240), UI.Black);
+            UI.Chunk(trCount, 7f, 0f, 10f);
             trSkip = UI.Btn(travelUi, "Skip", "", BtnStyle.Secondary, BR, new Vector2(-Theme.Margin - 140, Theme.Margin + 52), new Vector2(280, 88), () => g.travel.Skip(), "next", 32);
             UI.Track(travelUi, "Bar", BC, C, new Vector2(0, Theme.Margin + 20), new Vector2(900, 20), Theme.Brand, out trBar);
         }
@@ -187,11 +220,26 @@ namespace AstroScout
             chipLbl[1].text = Loc.T("t_trip"); chipVal[1].text = w.trip;
             chipLbl[2].text = Loc.T("t_radio"); chipVal[2].text = w.radio;
             for (int i = 0; i < 3; i++) chips[i].gameObject.SetActive(false);
+            trCount.gameObject.SetActive(false);
             UI.SetLabel(trSkip, Loc.T("skip"));
+        }
+
+        // Big "3, 2, 1, Liftoff!" over the launch pad; null hides it. Each new value pops in.
+        public void TravelCountdown(string text)
+        {
+            trCount.gameObject.SetActive(text != null);
+            if (text == null) return;
+            trCount.text = text; trCountAt = Time.time;
+            trCount.color = text.Length > 1 ? Theme.Primary : Theme.Text;
         }
 
         public void TravelProgress(float k, int chipsShown)
         {
+            if (trCount.gameObject.activeSelf)
+            {
+                float p = Mathf.Clamp01((Time.time - trCountAt) / 0.35f);
+                trCount.rectTransform.localScale = Vector3.one * (1f + 0.6f * (1f - p) * (1f - p) * (1f - p));
+            }
             UI.SetFill(trBar, k);
             for (int i = 0; i < 3; i++) chips[i].gameObject.SetActive(i < chipsShown);
         }
@@ -264,7 +312,7 @@ namespace AstroScout
             HideAll();
             summary.gameObject.SetActive(true); summary.SetAsLastSibling();
             sTitle.text = Loc.T("sum_title");
-            sWorld.text = w.def.name + "  ·  " + w.def.site;
+            sWorld.text = w.def.name + "  ·  " + w.def.site + (quizQs.Count > 0 ? "  ·  " + Loc.F("quiz_score", quizRight, quizQs.Count) : "");
             sMsg.text = reason != null ? Loc.T(reason) : (w.FoundCount() >= w.pois.Count ? Loc.T("sum_all") : "");
             sMsgImg.color = reason != null ? Theme.Danger : Theme.Good;
             sMsgImg.gameObject.SetActive(sMsg.text.Length > 0);
@@ -296,61 +344,76 @@ namespace AstroScout
         }
 
         // ================================================================ quiz
-        // One multiple-choice question about a discovery found this run, before the report.
+        // Up to 3 hand-written questions (Quiz.cs) about discoveries found this run, before the report.
         void BuildQuiz()
         {
             quiz = UI.Fill(UI.Root, "Quiz");
-            var pt = Modal(quiz, new Vector2(1160, 840));
-            qTitle = UI.Label(pt, "Title", "", TextStyle.H1, Theme.Primary, TextAnchor.MiddleCenter, TC, new Vector2(0, -72), new Vector2(1060, 80));
+            var pt = Modal(quiz, new Vector2(1160, 980));
+            qTitle = UI.Label(pt, "Title", "", TextStyle.H1, Theme.Primary, TextAnchor.MiddleCenter, TC, new Vector2(0, -70), new Vector2(1060, 76));
+            qTitle.fontSize = 50;
             qText = UI.Label(pt, "Question", "", TextStyle.Body, Theme.Text, TextAnchor.MiddleCenter, TC, new Vector2(0, -186), new Vector2(1040, 130));
             qText.fontSize = 34;
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
-                qOpts[i] = UI.Btn(pt, "Option", "", BtnStyle.Secondary, TC, new Vector2(0, -322 - i * 118), new Vector2(980, 96), () => Answer(idx), null, 32);
+                qOpts[i] = UI.Btn(pt, "Option", "", BtnStyle.Secondary, TC, new Vector2(0, -316 - i * 112), new Vector2(980, 92), () => Answer(idx), null, 32);
             }
-            qFeedback = UI.Label(pt, "Feedback", "", TextStyle.H2, Theme.Good, TextAnchor.MiddleCenter, BC, new Vector2(0, 182), new Vector2(1060, 50));
+            qFeedback = UI.Label(pt, "Feedback", "", TextStyle.H2, Theme.Good, TextAnchor.MiddleCenter, TC, new Vector2(0, -630), new Vector2(1060, 50));
             qFeedback.fontSize = 34;
-            qNext = UI.Btn(pt, "Next", "", BtnStyle.Primary, BC, new Vector2(0, 80), new Vector2(420, 100), null, "next", 36);
+            qWhy = UI.Label(pt, "Why", "", TextStyle.Body, Theme.TextDim, TextAnchor.UpperCenter, TC, new Vector2(0, -722), new Vector2(1040, 120));
+            qWhy.fontSize = 27;
+            qNext = UI.Btn(pt, "Next", "", BtnStyle.Primary, BC, new Vector2(0, 78), new Vector2(440, 100), NextQuestion, "next", 36);
         }
 
         public void ShowQuizThenSummary(WorldScene w, Mission m, bool[] got, string reason)
         {
             HideAll();
-            System.Action report = () => ShowSummary(w, m, got, reason);
-            var found = w.pois.FindAll(x => x.found);
-            if (found.Count < 2) { report(); return; }
-            var ask = found[Random.Range(0, found.Count)];
-            // answers: the right number plus two others from this world
-            var answers = new System.Collections.Generic.List<string> { ask.def.data };
-            var others = w.pois.FindAll(x => x != ask && (string)x.def.data != (string)ask.def.data);
-            while (answers.Count < 3 && others.Count > 0) { int k = Random.Range(0, others.Count); answers.Add(others[k].def.data); others.RemoveAt(k); }
-            for (int i = answers.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); var t = answers[i]; answers[i] = answers[j]; answers[j] = t; }
-            qRight = answers.IndexOf(ask.def.data);
-
+            quizReport = () => ShowSummary(w, m, got, reason);
+            // one question per found discovery, up to 3, in random order
+            quizQs.Clear(); quizRight = 0; quizIndex = -1;
+            var found = w.pois.FindAll(x => x.found && Quiz.For(w.def.id, x.def.kind) != null);
+            while (quizQs.Count < 3 && found.Count > 0)
+            {
+                int k = Random.Range(0, found.Count);
+                quizQs.Add(Quiz.For(w.def.id, found[k].def.kind)); found.RemoveAt(k);
+            }
+            if (quizQs.Count == 0) { quizReport(); return; }
             quiz.gameObject.SetActive(true); quiz.SetAsLastSibling();
-            qTitle.text = Loc.T("quiz_title");
-            qText.text = Loc.F("quiz_q", (string)ask.def.title);
-            qFeedback.text = "";
+            NextQuestion();
+        }
+
+        void NextQuestion()
+        {
+            quizIndex++;
+            if (quizIndex >= quizQs.Count) { quiz.gameObject.SetActive(false); quizReport(); return; }
+            var q = quizQs[quizIndex];
+            // shuffle the answers (True/False keeps its order)
+            qOrder.Clear(); for (int i = 0; i < q.answers.Length; i++) qOrder.Add(i);
+            if (q.answers.Length > 2)
+                for (int i = qOrder.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); int t = qOrder[i]; qOrder[i] = qOrder[j]; qOrder[j] = t; }
+            qRight = qOrder.IndexOf(q.right);
+
+            qTitle.text = Loc.F("quiz_title", quizIndex + 1, quizQs.Count);
+            qText.text = q.q;
+            qFeedback.text = ""; qWhy.text = "";
             for (int i = 0; i < 3; i++)
             {
-                bool has = i < answers.Count;
+                bool has = i < qOrder.Count;
                 qOpts[i].gameObject.SetActive(has);
                 if (!has) continue;
-                UI.SetLabel(qOpts[i], answers[i]);
+                UI.SetLabel(qOpts[i], q.answers[qOrder[i]]);
                 qOpts[i].interactable = true;
                 UI.SetBtnColor(qOpts[i], BtnStyle.Secondary);
             }
             qNext.gameObject.SetActive(false);
-            qNext.onClick.RemoveAllListeners();
-            qNext.onClick.AddListener(() => { Sfx.Click(); quiz.gameObject.SetActive(false); report(); });
-            UI.SetLabel(qNext, Loc.T("continue"));
+            UI.SetLabel(qNext, Loc.T(quizIndex + 1 < quizQs.Count ? "quiz_next" : "continue"));
             UI.Focus(qOpts[0]);
         }
 
         void Answer(int i)
         {
             bool right = i == qRight;
+            if (right) quizRight++;
             for (int k = 0; k < 3; k++)
             {
                 qOpts[k].interactable = false;
@@ -360,6 +423,7 @@ namespace AstroScout
             }
             qFeedback.text = Loc.T(right ? "quiz_right" : "quiz_wrong");
             qFeedback.color = right ? Theme.Good : Theme.Warn;
+            qWhy.text = quizQs[quizIndex].why;
             if (right) Sfx.Found(); else Sfx.Warn();
             qNext.gameObject.SetActive(true);
             UI.Focus(qNext);
@@ -428,6 +492,27 @@ namespace AstroScout
         {
             HideAll(); mapUi.gameObject.SetActive(true); Relabel();
             ShowPlanet(null);
+            RefreshMissions();
+        }
+
+        void RefreshMissions()
+        {
+            string next = SolarMap.NextMission();
+            for (int i = 0; i < mMis.Length; i++)
+            {
+                var w = Data.Worlds[i];
+                bool isNext = w.id == next, open = Data.Unlocked(w.id);
+                UI.SetLabel(mMis[i], isNext ? Loc.F("mis_next", w.name) : w.name);
+                // the next mission is the green one; locked worlds sink into the background but still explain how to unlock
+                if (isNext) UI.SetBtnColor(mMis[i], BtnStyle.Good);
+                else if (open) UI.SetBtnColor(mMis[i], BtnStyle.Secondary);
+                else UI.SetBtnColor(mMis[i], Theme.PanelLo, Theme.TextDim);
+                mMisFound[i].color = isNext ? Theme.Ink : Theme.TextDim;
+                mMis[i].interactable = true;
+                mMisFound[i].text = Save.FoundCount(w.id) + "/" + w.disc.Length;
+                int st = Save.Stars(w.id);
+                for (int k = 0; k < 3; k++) mMisStars[i * 3 + k].color = k < st ? Theme.Primary : Theme.PanelLo;
+            }
         }
 
         public void Relabel()
@@ -437,7 +522,7 @@ namespace AstroScout
             UI.SetLabel(tSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
             UI.SetLabel(tReal, Loc.T(Save.RealStorms ? "real_on" : "real_off"));
             tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_ai") + "   ·   " + Loc.T("credits_event");
-            mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mScale.text = Loc.T("map_scale");
+            mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mMisHead.text = Loc.T("missions"); mScale.text = Loc.T("map_scale");
             if (selected != null) ShowPlanet(selected);
             pTitle.text = Loc.T("paused");
             UI.SetLabel(pResume, Loc.T("resume")); UI.SetLabel(pMap, Loc.T("to_map")); UI.SetLabel(pTitleBtn, Loc.T("to_title"));

@@ -56,7 +56,8 @@ namespace AstroScout
         readonly Billboards bb = new Billboards();
         float yaw = 25f, pitch = 52f, dist = 120f, distTarget = 120f;
         Vector3 focus, focusTarget;
-        Body selected;
+        Body selected, next;
+        RectTransform pointer; Image pointerArrow; Text pointerLbl;   // edge arrow toward the next mission
         static readonly Vector3 Origin = new Vector3(0, 10000f, 0);
         const float SizeK = 1.8f;
 
@@ -122,6 +123,10 @@ namespace AstroScout
                 b.label = UI.Txt(labels, "Label", "", 26, Color.white, TextAnchor.MiddleCenter, new Vector2(0, 0), Vector2.zero, new Vector2(260, 40), UI.Black);
                 UI.Shade(b.label, 0.8f, 2f);
             }
+            pointer = UI.Box(labels, "Next pointer", Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80, 80));
+            pointerArrow = UI.Icon(pointer, "arrow", UI.Green, new Vector2(0.5f, 0.5f), Vector2.zero, 64);
+            pointerLbl = UI.Txt(pointer, "Lbl", "", 26, UI.Green, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(320, 40), UI.Black);
+            UI.Shade(pointerLbl, 0.8f, 2f);
             Show(false);
         }
 
@@ -136,7 +141,23 @@ namespace AstroScout
         {
             SpaceEnv.Apply(cam, sun);
             focus = focusTarget = Origin; distTarget = dist = 120f; selected = null;
-            foreach (var b in bodies) b.label.text = b.info.name;
+            string nextId = NextMission();
+            next = nextId != null ? bodies.Find(x => x.info.id == nextId) : null;
+            foreach (var b in bodies)
+            {
+                bool land = b.info.worldId != null;
+                b.label.text = b == next ? Loc.F("map_next", b.info.name) : b.info.name;
+                b.label.fontSize = land ? 30 : 22;
+                b.label.rectTransform.sizeDelta = new Vector2(460, 44);
+            }
+            if (next != null) pointerLbl.text = Loc.F("map_next", next.info.name);
+        }
+
+        // The mission to suggest: the first open world (in Data.Worlds order) without all 3 stars.
+        public static string NextMission()
+        {
+            foreach (var w in Data.Worlds) if (Data.Unlocked(w.id) && Save.Stars(w.id) < 3) return w.id;
+            return null;
         }
 
         public void Select(string id)
@@ -150,12 +171,25 @@ namespace AstroScout
             Sfx.Click();
         }
 
-        // Keyboard / gamepad: step through the planets and moons in order.
+        public bool HasSelection { get { return selected != null; } }
+
+        // Back to the whole-system view: drop the selection, hide the info panel, zoom out.
+        public void Deselect()
+        {
+            if (selected == null) return;
+            selected = null;
+            focusTarget = Origin; distTarget = 120f;
+            Game.I.screens.ShowPlanet(null);
+        }
+
+        // Keyboard / gamepad: step through the worlds you can land on.
         public void Cycle(int dir)
         {
-            int i = selected != null ? bodies.IndexOf(selected) : -1;
-            i = i < 0 ? (dir > 0 ? 0 : bodies.Count - 1) : (i + dir + bodies.Count) % bodies.Count;
-            Select(bodies[i].info.id);
+            // only the worlds you can land on: the rest are a tap away on the map
+            var land = bodies.FindAll(x => x.info.worldId != null);
+            int i = selected != null ? land.IndexOf(selected) : -1;
+            i = i < 0 ? (dir > 0 ? 0 : land.Count - 1) : (i + dir + land.Count) % land.Count;
+            Select(land[i].info.id);
         }
 
         public void Tick(float dt, Camera cam)
@@ -166,10 +200,13 @@ namespace AstroScout
                 b.t.Rotate(0, dt * 12f, 0, UnityEngine.Space.Self);
                 if (b.marker != null)
                 {
-                    float s = b.radius + 0.9f + Mathf.Sin(t * 3f) * 0.12f;
+                    // never smaller than a few pixels' worth of ring, so landable worlds stand out from the overview;
+                    // the next mission pulses harder
+                    float s = Mathf.Max(b.radius + 0.9f, dist * 0.024f) * (1f + Mathf.Sin(t * 3f) * (b == next ? 0.14f : 0.05f));
                     b.marker.localScale = Vector3.one * s;
                     b.marker.position = b.t.position;
-                    b.marker.rotation = Quaternion.Euler(70f, t * 30f, 0);
+                    // ring faces the camera (a tilted ring reads as a thin line from the overview), with a slight wobble
+                    b.marker.rotation = Quaternion.LookRotation(cam.transform.forward) * Quaternion.Euler(90f + Mathf.Sin(t * 1.3f) * 12f, 0, 0);
                 }
             }
             // camera
@@ -194,10 +231,11 @@ namespace AstroScout
                 bool vis = sp.z > 0;
                 b.label.gameObject.SetActive(vis);
                 if (vis) b.label.rectTransform.anchoredPosition = new Vector2(sp.x / scale, sp.y / scale - 16f);
-                b.label.color = b == selected ? UI.Yellow : (b.info.worldId != null ? UI.Cyan : Color.white);
+                b.label.color = b == selected ? UI.Yellow : b == next ? UI.Green : b.info.worldId != null ? UI.Cyan : new Color(1, 1, 1, 0.5f);
             }
+            TickPointer(cam, scale);
 
-            // picking
+            // picking (after the pointer, so a pick shows next frame)
             if (pad.clicked)
             {
                 pad.clicked = false;
@@ -212,7 +250,36 @@ namespace AstroScout
                     if (d < rad && d < bestD) { bestD = d; best = b; }
                 }
                 if (best != null) Select(best.info.id);
+                else Deselect();   // tap on empty space: back to the overview
             }
+        }
+
+        // Arrow on the screen edge toward the next mission while it is off screen (or behind the camera).
+        void TickPointer(Camera cam, float scale)
+        {
+            bool show = false;
+            if (next != null && next != selected)
+            {
+                Vector3 sp = cam.WorldToScreenPoint(next.t.position);
+                Vector2 size = new Vector2(Screen.width, Screen.height) / scale;
+                Vector2 p = new Vector2(sp.x, sp.y) / scale;
+                // free area: right of the mission list, below the header, left of the info panel when it is open
+                float x0 = 560f, x1 = size.x - (selected != null ? 760f : 90f), y0 = 90f, y1 = size.y - 240f;
+                bool onScreen = sp.z > 0 && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
+                if (!onScreen)
+                {
+                    Vector2 c = new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f), d = p - c;
+                    if (sp.z < 0) d = -d;                     // behind the camera: the projection is mirrored
+                    if (d.sqrMagnitude < 1f) d = Vector2.down;
+                    float k = Mathf.Min((x1 - x0) * 0.5f / Mathf.Max(1e-3f, Mathf.Abs(d.x)), (y1 - y0) * 0.5f / Mathf.Max(1e-3f, Mathf.Abs(d.y)));
+                    pointer.anchoredPosition = c + d * k;
+                    float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+                    pointerArrow.rectTransform.localRotation = Quaternion.Euler(0, 0, ang - 90f);   // the icon points up
+                    pointerLbl.rectTransform.anchoredPosition = -d.normalized * 70f;
+                    show = true;
+                }
+            }
+            if (pointer.gameObject.activeSelf != show) pointer.gameObject.SetActive(show);
         }
     }
 }

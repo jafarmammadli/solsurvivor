@@ -7,7 +7,7 @@ namespace AstroScout
     {
         public Camera cam;
         public float yaw = 0f, pitch = 16f, dist = 7.5f;
-        float idleTimer;
+        float idleTimer, curDist = 7.5f;   // curDist glides toward dist (scroll / pinch sets dist)
         Vector3 focus, focusVel;
         public bool cinematic;
 
@@ -17,7 +17,7 @@ namespace AstroScout
 
         public void Snap(Astronaut a, float yawDeg)
         {
-            yaw = yawDeg; focus = a.transform.position + Vector3.up * 1.4f; focusVel = Vector3.zero;
+            yaw = yawDeg; focus = a.transform.position + Vector3.up * 1.4f; focusVel = Vector3.zero; curDist = dist;
             Apply(null);
         }
 
@@ -30,7 +30,8 @@ namespace AstroScout
                 idleTimer = 0f;
             }
             else idleTimer += dt;
-            dist = Mathf.Clamp(dist + GameInput.Zoom * 6f, 3.5f, 16f);
+            dist = Mathf.Clamp(dist + GameInput.Zoom * 8f, 3f, 18f);   // ~1 m per mouse-wheel notch
+            curDist = Mathf.Lerp(curDist, dist, 1f - Mathf.Exp(-dt * 10f));
 
             // gently swing behind the astronaut while walking
             float sp = a.speed01;
@@ -48,7 +49,7 @@ namespace AstroScout
         void Apply(Land land)
         {
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
-            Vector3 pos = focus - rot * Vector3.forward * dist;
+            Vector3 pos = focus - rot * Vector3.forward * curDist;
             if (land != null)
             {
                 float g = land.Height(pos.x, pos.z) + 0.7f;
