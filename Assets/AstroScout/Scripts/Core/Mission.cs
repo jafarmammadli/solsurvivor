@@ -25,7 +25,7 @@ namespace AstroScout
         {
             o2 = 100f; power = 100f; dose = 0f; rescues = 0; newFinds = 0; elapsed = 0f;
             locked = false; scanning = false; over = false; stormActive = false; dustActive = false; hazardPhase = 0;
-            hazardTimer = w.def.hazard == Hazard.SolarStorm ? 75f : w.def.hazard == Hazard.DustStorm ? 95f : 9999f;
+            hazardTimer = w.def.hazard == Hazard.SolarStorm ? 95f : w.def.hazard == Hazard.DustStorm ? 95f : 9999f;
             fogNow = w.def.fogEnd;
             a.gravity = w.def.gravity; a.titanWings = w.def.id == "titan"; a.canJet = w.def.id != "titan";
             a.OnJump = () => { Sfx.Jump(); };
