@@ -368,7 +368,7 @@ namespace AstroScout
             if (returnMode && !saidReturn) { saidReturn = true; Say(Loc.T("bip_return"), true); Sfx.Warn(); }
             if (m.inBase) saidReturn = false;
             // solar storm coming or on: the compass points to the nearest shelter instead
-            bool shelterMode = !returnMode && world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && !m.sheltered;
+            bool shelterMode = !returnMode && world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2 && !m.sheltered;
             bool homeMode = returnMode || shelterMode;
             Vector3 home = shelterMode ? world.NearestShelter(a.transform.position) : Vector3.zero;
             Poi near = world.NearestUnfound(a.transform.position);
@@ -456,7 +456,7 @@ namespace AstroScout
             finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
 
             // real flare line: up for as long as the solar storm warning or the storm itself
-            bool flareOn = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1;
+            bool flareOn = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2;
             if (flareOn && (flareDirty || !flare.gameObject.activeSelf))
             {
                 flareDirty = false;

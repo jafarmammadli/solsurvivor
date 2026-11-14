@@ -66,13 +66,13 @@ SolSurvivor is a 3D exploration game that lets children feel real space science 
 
 **Detailed project description**
 
-What it does. The player picks a world on a solar system map, flies there, and explores on foot with a jetpack (wings on Titan). A compass points to the nearest discovery. Scanning it opens a card that explains the science with a short animation, shows one real number, and names the source. A visit ends at the base with a one-question quiz and a mission report with up to three stars.
+What it does. The player picks a world on a solar system map, flies there, and explores on foot with a jetpack (wings on Titan). A compass points to the nearest discovery. Scanning it opens a card that explains the science with a short animation, shows one real number, and names the source. Science points, combos, a "perfect scan" timing bonus and three bonus goals per world reward careful play. A visit ends at the base with a quiz of up to three questions and a mission report with up to three stars.
 
 How it teaches. The numbers are not decoration: they are the rules. Gravity is each world's real value, so jumps differ. Oxygen runs down faster when you run. Radiation dose climbs outside shelter, and a shield vest lowers it but slows you down. On Mars a dust storm dims the Sun and solar power refills slowly. Children learn by making the trade-offs real explorers make.
 
-Live space weather. At start-up the game requests the last 30 days from NASA DONKI and keeps the strongest solar flare. Its class scales the Moon storm's radiation and the warning time, and the warning shows the real event and date with a "LIVE NASA DATA" tag. Bip explains what flare classes mean. If there is no internet the game uses the last saved event, or a built-in real one (the X9.0 flare of 3 October 2024), and labels it "saved data".
+Live space weather. At start-up the game requests the last 30 days from NASA DONKI and keeps the strongest solar flare. Its class scales the Moon storm's radiation and the warning time, and the warning shows the real event and date with a "LIVE NASA DATA" tag. Bip explains what flare classes mean. If there is no internet the game uses the last saved event, or a built-in real one (the X9.0 flare of 3 October 2024), and labels it "saved data". During a storm a shelter panel points to the nearest base or cave and shows how much dose the shield saved. A "Real Sun" option replays every eruption of the last month with the real time between them (one real day = 20 seconds).
 
-How it is built. Unity 6 (URP), C#. Everything is generated from code at run time: terrain, models, textures, interface, sound effects and music. There are no imported art or audio assets apart from the open-source Nunito font. It runs with keyboard, gamepad and touch.
+How it is built. Unity 6 (URP), C#. Everything is generated from code at run time: terrain, models, textures, interface, sound effects and music. The only imported assets are the open-source Nunito font and NASA's star map. The rocket launch is modelled on NASA's Artemis I. It runs with keyboard, gamepad and touch.
 
 **Space agency data used**
 
@@ -83,6 +83,8 @@ How it is built. Unity 6 (URP), C#. Everything is generated from code at run tim
 - NASA Juno and Europa Clipper: Europa's ice shell, ocean, radiation and oxygen production.
 - NASA/ESA/ASI Cassini–Huygens: Titan's seas (Cassini radar) and ESA's Huygens landing, 14 January 2005.
 - NASA/JHU APL Dragonfly: flight on Titan.
+- NASA/Goddard Scientific Visualization Studio, Deep Star Maps 2020 (svs.gsfc.nasa.gov/4851; Hipparcos-2, Tycho-2, Gaia DR2 — Gaia: ESA/Gaia/DPAC): the night sky on the Moon and Europa.
+- NASA Artemis I (SLS on Mobile Launcher 1, Launch Complex 39B): reference for the rocket launch. [Seymur: confirm the exact source.]
 
 **Hackathon journey**
 
