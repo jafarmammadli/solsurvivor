@@ -98,6 +98,13 @@ namespace AstroScout
                         break;
                     }
                 case "selfcheck": SelfCheck.Run(); break;
+                case "photo": g.SetPhoto(a.Length < 2 || a[1] != "off"); break;     // photo on|off: free camera, HUD hidden (Seymur's screenshots)
+                case "fly": g.PhotoPlace(new Vector3(F(a, 1, 0), F(a, 2, 5), F(a, 3, 0)), F(a, 4, 0), F(a, 5, 10)); break;   // fly x y z yaw pitch (photo mode)
+#if ENABLE_INPUT_SYSTEM
+                case "key": StartCoroutine(Key(a[1], F(a, 2, 0.2f))); break;      // key W 1.5 : a real keyboard event through the Input System
+                case "tap": StartCoroutine(Tap(F(a, 1, 0.5f), F(a, 2, 0.5f))); break; // tap 0.5 0.5 : a real touch at screen fraction x,y
+#endif
+                case "bot": StopCoroutine("Bot"); StartCoroutine("Bot", a.Length > 1 ? a[1] : "careful"); break;
                 case "weather":
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
                               " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive +
@@ -121,7 +128,7 @@ namespace AstroScout
                     {
                         var p = g.astro != null ? g.astro.transform.position : Vector3.zero;
                         Debug.Log("[AstroScout] mode=" + g.mode + " pos=" + p + " o2=" + g.mission.o2.ToString("F1") + " power=" + g.mission.power.ToString("F1") + " dose=" + g.mission.dose.ToString("F1") +
-                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
+                                  " found=" + (g.world != null ? g.world.FoundCount() : 0) + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height);
                         break;
                     }
                 case "wait": break;
@@ -130,6 +137,150 @@ namespace AstroScout
             }
             return 0f;
         }
+
+        // ---------------------------------------------------------------- balance bot
+        // "bot careful": nearest-first tour, shelters from storms, vest on radiation worlds, goes home when O2 gets tight.
+        // "bot reckless": runs and jets nonstop, ignores O2, storms and vest. Logs mission time (cards pause it).
+        float botMinO2;
+
+        void Steer(Vector3 to, bool run)
+        {
+            var g = Game.I;
+            Vector3 d = to - g.astro.transform.position; d.y = 0f;
+            Vector3 f = g.rig.Forward; f.y = 0f; f.Normalize();
+            Vector3 r = Vector3.Cross(Vector3.up, f);
+            d.Normalize();
+            GameInput.DevStick = new Vector2(Vector3.Dot(d, r), Vector3.Dot(d, f));
+            GameInput.DevStickUntil = Time.unscaledTime + 0.15f; GameInput.DevRun = run;
+        }
+
+        static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
+
+        void BotLog(string what)
+        {
+            var m = Game.I.mission;
+            Debug.Log("[Bot] t=" + m.elapsed.ToString("F0") + " " + what + " o2=" + m.o2.ToString("F0") + " pow=" + m.power.ToString("F0") +
+                      " dose=" + m.dose.ToString("F0") + " found=" + Game.I.world.FoundCount() + " rescues=" + m.rescues + " minO2=" + botMinO2.ToString("F0"));
+        }
+
+        // walks to a spot; jumps when stuck. false if the mission ended or it took too long
+        IEnumerator Go(Vector3 to, bool run, float within, System.Func<bool> stop)
+        {
+            var g = Game.I; float stuckT = 0f; Vector3 last = g.astro.transform.position; float t0 = Time.time;
+            while (g.mode == Mode.World && Flat(g.astro.transform.position, to) > within)
+            {
+                if (g.card.IsOpen) { g.card.Close(); yield return null; continue; }
+                if (stop != null && stop()) yield break;
+                Steer(to, run);
+                botMinO2 = Mathf.Min(botMinO2, g.mission.o2);
+                stuckT += Time.deltaTime;
+                if (stuckT > 1.5f)
+                {
+                    if (Flat(g.astro.transform.position, last) < 1.5f) { GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + 0.5f; }
+                    stuckT = 0f; last = g.astro.transform.position;
+                }
+                if (Time.time - t0 > 90f) { BotLog("gave up walking to " + to); yield break; }
+                yield return null;
+            }
+        }
+
+        IEnumerator JetPulse()   // reckless: hold jump (jetpack / glide) about a third of the time
+        {
+            while (Game.I.mode == Mode.World)
+            {
+                GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + 1.2f;
+                yield return new WaitForSecondsRealtime(3.5f);
+            }
+        }
+
+        IEnumerator Bot(string style)
+        {
+            var g = Game.I; var m = g.mission; var w = g.world;
+            bool careful = style != "reckless";
+            botMinO2 = 100f; int lastRescues = 0;
+            BotLog("start " + style + " on " + w.def.id);
+            if (!careful) StartCoroutine(JetPulse());
+            if (careful && w.def.hazard == Hazard.Radiation) { yield return Go(g.world.Ground(w.vestPos.x, w.vestPos.y), false, 1.5f, null); m.ToggleVest(); }
+            // the jump / glide discovery
+            GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + (w.def.glide ? 3f : 0.6f);
+            Steer(g.astro.transform.position + g.rig.Forward * 10f, true);
+            yield return new WaitForSecondsRealtime(w.def.glide ? 4f : 3f);
+            while (g.mode == Mode.World && m.elapsed < 600f)
+            {
+                if (g.card.IsOpen) { g.card.Close(); yield return null; continue; }
+                if (m.rescues != lastRescues) { lastRescues = m.rescues; BotLog("RESCUED"); }
+                Vector3 p = g.astro.transform.position;
+                Vector3 home = w.Ground(w.padCenter.x, w.padCenter.y);
+                if (careful)
+                {
+                    if ((m.hazardPhase == 1 || m.hazardPhase == 2) && w.def.hazard == Hazard.SolarStorm)
+                    {
+                        BotLog("storm warning, to shelter");
+                        yield return Go(w.NearestShelter(p), true, 2f, null);
+                        BotLog("sheltered=" + m.sheltered);
+                        while (g.mode == Mode.World && m.hazardPhase != 0) yield return null;
+                        BotLog("storm over");
+                        continue;
+                    }
+                    float trip = Flat(p, home) / 7f * m.o2Back * 1.4f + 12f;   // O2 to run home, plus a margin
+                    bool lowPow = m.power < 12f && !w.def.glide;
+                    if (m.o2 < trip || (w.def.glide && m.power < 8f) || lowPow)
+                    {
+                        BotLog("going home to refill");
+                        yield return Go(home, true, 2f, null);
+                        while (g.mode == Mode.World && (m.o2 < 98f || m.power < 90f)) yield return null;
+                        BotLog("refilled");
+                        continue;
+                    }
+                }
+                Poi next = null; float best = float.MaxValue;
+                foreach (var poi in w.pois) { if (poi.found || poi.def.auto) continue; float d = Flat(p, poi.pos); if (d < best) { best = d; next = poi; } }
+                if (next == null && !careful) next = w.pois[Random.Range(1, w.pois.Count)];   // reckless keeps roaming
+                if (next == null) break;
+                yield return Go(next.pos, true, 3f, careful ? (System.Func<bool>)(() => (m.hazardPhase == 1 || m.hazardPhase == 2) && w.def.hazard == Hazard.SolarStorm) : null);
+                if (g.mode != Mode.World) break;
+                if (careful && (m.hazardPhase == 1 || m.hazardPhase == 2) && w.def.hazard == Hazard.SolarStorm) continue;
+                GameInput.DevStickUntil = 0f; yield return new WaitForSecondsRealtime(0.3f);   // let go of the stick, like a player
+                if (m.candidate == next)
+                {
+                    GameInput.DevScanTap = true; yield return null;
+                    while (m.scanning) yield return null;
+                }
+                else if (!careful) { GameInput.DevJumpTap = true; GameInput.DevJumpUntil = Time.unscaledTime + 0.8f; } // jet around
+                else { yield return Go(next.pos, false, 1.5f, null); GameInput.DevStickUntil = 0f; yield return new WaitForSecondsRealtime(0.3f); GameInput.DevScanTap = true; yield return null; while (m.scanning) yield return null; }
+            }
+            if (g.mode == Mode.World)
+            {
+                BotLog("all found, going home");
+                yield return Go(w.Ground(w.padCenter.x, w.padCenter.y), true, 2f, null);
+                BotLog("FINISH");
+                if (g.mode == Mode.World) g.FinishMission();
+            }
+            else BotLog("MISSION OVER (" + g.mode + ")");
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        IEnumerator Key(string name, float secs)
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            var k = (UnityEngine.InputSystem.Key)System.Enum.Parse(typeof(UnityEngine.InputSystem.Key), name, true);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState(k));
+            yield return new WaitForSecondsRealtime(secs);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(kb, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+        }
+
+        IEnumerator Tap(float x, float y)
+        {
+            bool added = UnityEngine.InputSystem.Touchscreen.current == null;
+            var ts = added ? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Touchscreen>() : UnityEngine.InputSystem.Touchscreen.current;
+            var pos = new Vector2(x * Screen.width, y * Screen.height);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(ts, new UnityEngine.InputSystem.LowLevel.TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = pos });
+            yield return new WaitForSecondsRealtime(0.15f);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(ts, new UnityEngine.InputSystem.LowLevel.TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = pos });
+            yield return new WaitForSecondsRealtime(0.15f);
+            if (added) UnityEngine.InputSystem.InputSystem.RemoveDevice(ts);
+        }
+#endif
 
         IEnumerator Shot(string name)
         {
