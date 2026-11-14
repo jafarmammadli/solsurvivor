@@ -183,9 +183,10 @@ namespace AstroScout
         }
 
         // Texture painted from a per-world color function: (x, z, height, normal) -> color.
+        // Painted in parallel: colorAt must be pure (read-only land/def data, no Unity objects).
         public Texture2D BuildTexture(int res, System.Func<float, float, float, Vector3, Color> colorAt)
         {
-            return Gfx.Tex(res, res, (px, py) =>
+            return Gfx.TexParallel(res, res, (px, py) =>
             {
                 float x = -Half + (px + 0.5f) / res * Size, z = -Half + (py + 0.5f) / res * Size;
                 float h = Height(x, z);

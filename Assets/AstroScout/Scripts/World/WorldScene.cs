@@ -28,14 +28,14 @@ namespace AstroScout
         public Pit pit; public Crater psr;
         public Renderer padRing; Material padRingMat;
         public Transform skyRoot, sunDisc;
-        Material skyMat;
+        Material skyMat; Cubemap reflCube;
         public Billboards bb = new Billboards();
         public Footprints prints;
         public StormStreaks streaks;
         readonly List<DustDevil> devils = new List<DustDevil>();
         readonly List<Plume> plumes = new List<Plume>();
         public RainCloud rain;
-        Transform rotorA, rotorB, spinner, lakeT; Material lakeMat;
+        Transform rotorA, rotorB, spinner, lakeT; Material lakeMat, terrainMat;
         public Lake lake;
 
         // ------------------------------------------------------------ build
@@ -62,7 +62,7 @@ namespace AstroScout
             long tLand = sw.ElapsedMilliseconds;
             var terrainTex = PaintTerrain();
             long tPaint = sw.ElapsedMilliseconds - tLand;
-            var terrainMat = Gfx.LitTex(terrainTex, Color.white, def.groundSmooth);
+            terrainMat = Gfx.LitTex(terrainTex, Color.white, def.groundSmooth);
             Gfx.MeshObj("Terrain", land.BuildMesh(), terrainMat, transform, Vector3.zero, Vector3.one, true, true);
 
             BuildBase();
@@ -175,16 +175,21 @@ namespace AstroScout
 
         // --------------------------------------------------------- painting
         // Painter colors as constants: Gfx.Hex parses a string, and the painters run per pixel.
+        static readonly Color SunCoreHdr = new Color(4f, 4f, 4f, 1f);                // brighter than white: stays pure white after tonemapping
         static readonly Color MoonShadowFloor = new Color(0.075f, 0.090f, 0.130f);   // cold blue-black
-        static readonly Color EarthGlow = new Color(0.40f, 0.65f, 1.00f, 0.28f);       // thin blue atmosphere halo
+        static readonly Color EarthGlow = new Color(0.40f, 0.65f, 1.00f, 0.35f);       // thin blue atmosphere halo
         static readonly Color MarsDeltaDark = new Color(0.541f, 0.290f, 0.173f);   // #8a4a2c
         static readonly Color MarsDeltaLight = new Color(0.851f, 0.627f, 0.439f);   // #d9a070
         static readonly Color EuropaRidge = new Color(0.604f, 0.376f, 0.251f);   // #9a6040
         static readonly Color EuropaRidgeCore = new Color(0.369f, 0.212f, 0.141f);   // #5e3624
         static readonly Color EuropaChaos = new Color(0.690f, 0.502f, 0.376f);   // #b08060
         static readonly Color EuropaSlope = new Color(0.788f, 0.847f, 0.910f);   // #c9d8e8
+        static readonly Color EuropaIce = new Color(0.72f, 0.85f, 1.00f);        // clean water ice reads blue-white
+        static readonly Color EuropaFrost = new Color(0.93f, 0.97f, 1.00f);      // fresh plume fallout
+        static readonly Vector2[] EuropaVents = { new Vector2(-95f, 62f), new Vector2(88f, 78f) };
         static readonly Color TitanWet = new Color(0.180f, 0.118f, 0.063f);   // #2e1e10
         static readonly Color TitanSeaDark = new Color(0.165f, 0.102f, 0.047f);   // #2a1a0c
+        static readonly Color TitanSeaTint = new Color(0.22f, 0.15f, 0.09f);
         static readonly Color TitanSeaLight = new Color(0.478f, 0.290f, 0.133f);   // #7a4a22
 
         Texture2D PaintTerrain()
@@ -216,30 +221,47 @@ namespace AstroScout
                             {
                                 // permanently shadowed crater: near-black floor with a cold blue tint, so it reads as "special"
                                 float pd = (new Vector2(x, z) - psr.c).magnitude / psr.r;
-                                float shade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.0f, pd));
-                                c = Color.Lerp(c, MoonShadowFloor, shade * 0.8f);
+                                // whole bowl stays dark (walls too: the low sun never reaches inside), only the rim stays lit
+                                float shade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1.02f, pd));
+                                c = Color.Lerp(c, MoonShadowFloor, shade * 0.85f);
                             }
                             break;
                         }
                     case "mars":
                         {
                             var f = land.fans[0]; Vector2 q = new Vector2(x, z) - f.c;
-                            if (q.magnitude < f.len && Vector2.Angle(f.dir, q) < 70f)
+                            float fanAng = Vector2.Angle(f.dir, q);
+                            if (q.magnitude < f.len && fanAng < 70f)
                             {
-                                float band = Mathf.Sin(h * 2.6f) * 0.5f + 0.5f;
-                                c = Color.Lerp(c, Color.Lerp(MarsDeltaDark, MarsDeltaLight, band), 0.65f);
+                                // sedimentary layers: alternating bands by height, thin dark line at each layer boundary
+                                float edge = (1f - Mathf.InverseLerp(50f, 70f, fanAng)) * (1f - Mathf.InverseLerp(0.8f * f.len, f.len, q.magnitude));
+                                float k = h / 0.6f; int layer = Mathf.FloorToInt(k); float t = k - layer;
+                                Color band = (layer & 1) == 0 ? MarsDeltaDark : MarsDeltaLight;
+                                if (t < 0.12f) band *= 0.75f;
+                                c = Color.Lerp(c, band, 0.8f * edge);
                             }
                             c = Color.Lerp(c, def.groundDark, Mathf.Clamp01(slope * 2.2f) * 0.4f);
+                            // wind ripples across the sand, perpendicular to the dune wind
+                            Vector2 wd = land.duneDir.normalized;
+                            float rip = Mathf.Sin((x * wd.x + z * wd.y) * (Mathf.PI * 2f / 2.4f) + fine * 6f);
+                            c *= 1f + rip * 0.06f * (1f - Mathf.Clamp01(slope * 3f));
                             break;
                         }
                     case "europa":
                         {
+                            c = Color.Lerp(c, EuropaIce, 0.7f);
                             float rd = land.RidgeDist(x, z);
                             if (rd < 1.6f) c = Color.Lerp(c, EuropaRidge, Mathf.Clamp01(1.6f - rd) * 0.75f);
                             if (rd < 0.35f) c = Color.Lerp(c, EuropaRidgeCore, 0.6f);
                             float chaos = Noise.Fbm2(x * 0.03f, z * 0.03f, 3, def.seed + 50);
                             if (chaos > 0.62f) c = Color.Lerp(c, EuropaChaos, (chaos - 0.62f) * 2.2f);
                             c = Color.Lerp(c, EuropaSlope, Mathf.Clamp01(slope * 3f) * 0.35f);
+                            // ice crystals fallen from the plumes: bright frost around each vent
+                            foreach (var v in EuropaVents)
+                            {
+                                float vd = (new Vector2(x, z) - v).magnitude;
+                                if (vd < 16f) c = Color.Lerp(c, EuropaFrost, (1f - vd / 16f) * (0.6f + 0.4f * fine));
+                            }
                             break;
                         }
                     case "titan":
@@ -380,7 +402,9 @@ namespace AstroScout
         {
             foreach (var p in pois) { p.found = false; p.firstTime = false; SetFoundLook(p); }
             if (prints != null) prints.Clear();
-            if (streaks != null) streaks.Set(false);
+            if (streaks != null) streaks.Clear();
+            dustLvl = 0f; wetK = 0f; ApplyWet();
+            if (def.hazard == Hazard.SolarStorm) { stormLvl = 0f; stormFlash = 0f; stormWas = false; ApplySolarStorm(SpaceWeather.Strength, 0f); }
             if (rain != null && rain.raining) rain.SetRain(false);
         }
 
@@ -448,8 +472,7 @@ namespace AstroScout
                     for (int i = 0; i < 2; i++) devils.Add(new DustDevil(transform, land, def.seed + i * 7, Gfx.Hex("#e3b58a")));
                     break;
                 case "europa":
-                    plumes.Add(new Plume(transform, Ground(-95f, 62f), bb, 3));
-                    plumes.Add(new Plume(transform, Ground(88f, 78f), bb, 4));
+                    for (int i = 0; i < EuropaVents.Length; i++) plumes.Add(new Plume(transform, Ground(EuropaVents[i].x, EuropaVents[i].y), bb, 3 + i));
                     break;
                 case "titan":
                     {
@@ -458,11 +481,12 @@ namespace AstroScout
                             float n = Noise.Fbm2(x * 0.15f, y * 0.15f, 3, 5);
                             return Color.Lerp(TitanSeaDark, TitanSeaLight, n * 0.9f);
                         }, true, TextureWrapMode.Repeat);
-                        lakeMat = Gfx.LitTex(tex, Gfx.Hex("#5a3c22"), 0.93f);
+                        lakeMat = Gfx.LitTex(tex, TitanSeaTint, 0.97f);   // dark liquid methane: mostly a mirror of the orange sky
                         lakeMat.SetTextureScale("_BaseMap", new Vector2(18f, 18f));
                         lakeT = Gfx.MeshObj("Methane sea", MeshKit.Disc(lake.r * 1.9f, 64), lakeMat, transform,
                             new Vector3(lake.c.x, land.seaLevel, lake.c.y), Vector3.one, false, false).transform;
                         rain = new RainCloud(transform, bb, 9);
+                        rain.avoid = InBase;   // puddles stay off the base pad
                         var rp = def.disc[3].pos; rain.root.position = Ground(rp.x, rp.y);
                         break;
                     }
@@ -474,38 +498,60 @@ namespace AstroScout
         {
             skyRoot = Gfx.Obj("Sky objects", transform, Vector3.zero).transform;
             Vector3 sunDir = SunDir();
-            if (def.stars)
+            if (def.stars && (def.starMap <= 0f || StarMapTex() == null))   // the real star map replaces the random dots
             {
                 var sm = Gfx.Unlit(Color.white, Blend.Add, Gfx.SoftDot(), 0, true, -50);
                 Gfx.MeshObj("Stars", MeshKit.Stars(1400, 1500f, def.seed, 2.2f), sm, skyRoot, Vector3.zero, Vector3.one, false, false);
             }
             // sun: disc + glow
-            float sunSize = def.id == "mars" ? 26f : def.id == "europa" ? 10f : def.id == "titan" ? 40f : 30f;
-            var glowMat = Gfx.Unlit(Gfx.A(def.sunColor, def.id == "titan" ? 0.35f : 0.9f), Blend.Add, Gfx.SoftDot(), 0, false, -40);
+            // Moon/Mars use the Sun's real angular size (the soft dot reads ~60% of its quad as the disc).
+            bool realSun = def.id == "moon" || def.id == "mars";
+            float sunSize = realSun ? 2f * 1450f * Mathf.Tan(def.sunDeg * 0.5f * Mathf.Deg2Rad) / 0.9f
+                          : def.id == "europa" ? 10f : def.id == "titan" ? 40f : 30f;
+            // Glow: Moon has no air, so only a small camera glare; Mars' aureole is drawn by the sky shader.
+            float glowA = def.id == "titan" ? 0.35f : def.id == "moon" ? 0.25f : def.id == "mars" ? 0.45f : 0.9f;
+            float glowK = def.id == "moon" ? 3f : def.id == "mars" ? 4f : 7f;
+            var glowMat = Gfx.Unlit(Gfx.A(def.sunColor, glowA), Blend.Add, Gfx.SoftDot(), 0, false, -40);
             var q = MeshKit.Quad();
             sunDisc = Gfx.Obj("Sun", skyRoot, sunDir * 1450f).transform;
-            var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : Color.white, Blend.Add, Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
-            Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * 7f, false, false);
+            var core = Gfx.MeshObj("Core", q, Gfx.Unlit(def.id == "titan" ? Gfx.A(def.sunColor, 0.6f) : realSun ? SunCoreHdr : Color.white, Blend.Add, realSun ? SunDiscTex() : Gfx.SoftDot(), 0, false, -39), sunDisc, Vector3.zero, Vector3.one * sunSize, false, false);
+            sunGlow = Gfx.MeshObj("Glow", q, glowMat, sunDisc, Vector3.zero, Vector3.one * sunSize * glowK, false, false).transform;
+            sunGlowMat = glowMat; sunGlowColor = Gfx.A(def.sunColor, glowA); sunGlowScale = sunGlow.localScale;
             bb.items.Add(sunDisc);
 
             if (def.id == "moon")
             {
                 var em = Gfx.LitTex(PlanetTex.Get("earth", 256), Color.white, 0.3f);
-                // Earth is the hero of the Moon sky: bigger, with a soft blue halo behind it
-                const float earthSize = 140f;
+                // Earth from the Moon: 1.9° wide (~4x the Moon seen from Earth), low on the south-pole horizon.
+                // Its phase comes out right by itself: the sphere is lit by the same Sun light.
+                float earthSize = 2f * 1400f * Mathf.Tan(0.95f * Mathf.Deg2Rad);
                 Vector3 earthPos = Dir(35f, 6f) * 1400f;
                 var e = Gfx.MeshObj("Earth", MeshKit.Sphere(32, 48), em, skyRoot, earthPos, Vector3.one * earthSize, false, false);
                 e.transform.rotation = Quaternion.Euler(10f, 40f, 15f);
-                var halo = Gfx.MeshObj("Earth glow", MeshKit.Quad(), Gfx.Unlit(EarthGlow, Blend.Add, Gfx.SoftDot(), 0, false, -38), skyRoot, earthPos, Vector3.one * earthSize * 2.4f, false, false);
-                bb.items.Add(halo.transform);   // always faces the camera; the opaque Earth hides its middle
+                var halo = Gfx.MeshObj("Earth glow", MeshKit.Quad(), Gfx.Unlit(EarthGlow, Blend.Add, Gfx.SoftDot(), 0, false, -38), skyRoot, earthPos, Vector3.one * earthSize * 1.35f, false, false);
+                bb.items.Add(halo.transform);   // thin atmosphere rim; the opaque Earth hides the middle
             }
             if (def.id == "europa")
             {
-                var jm = Gfx.LitTex(PlanetTex.Get("jupiter", 512), Color.white, 0.2f);
-                var j = Gfx.MeshObj("Jupiter", MeshKit.Sphere(48, 64), jm, skyRoot, Dir(-22f, 9f) * 1400f, Vector3.one * 300f, false, false);
+                // Jupiter from Europa is ~12° wide (24x the Moon from Earth) and never moves in the sky (tidally locked).
+                // Placed just left of the spawn view so it dominates the first look; Io (~0.8°) beside it.
+                var jm = Gfx.LitTex(PlanetTex.Get("jupiter", 512), new Color(1.7f, 1.7f, 1.7f), 0.2f);   // >1: Jupiter is bright (albedo ~0.5) next to Europa's dark sky
+                var j = Gfx.MeshObj("Jupiter", MeshKit.Sphere(48, 64), jm, skyRoot, Dir(2f, 15f) * 1400f, Vector3.one * 2f * 1400f * Mathf.Tan(6f * Mathf.Deg2Rad), false, false);
                 j.transform.rotation = Quaternion.Euler(0f, 20f, 3f);
-                var io = Gfx.LitTex(PlanetTex.Get("venus", 64), Gfx.Hex("#ffe08a"), 0.2f);
-                Gfx.MeshObj("Io", MeshKit.Sphere(16, 24), io, skyRoot, Dir(-30f, 40f) * 1400f, Vector3.one * 16f, false, false);
+                var io = Gfx.LitTex(PlanetTex.Get("io", 64), Color.white, 0.2f);
+                Gfx.MeshObj("Io", MeshKit.Sphere(16, 24), io, skyRoot, Dir(28f, 23f) * 1400f, Vector3.one * 2f * 1400f * Mathf.Tan(0.4f * Mathf.Deg2Rad), false, false);
+            }
+            if (def.id == "titan")
+            {
+                // Saturn (~5.5° from Titan) only shows faintly through the haze: unlit, mostly transparent, no fog.
+                Vector3 sp = Dir(150f, 28f) * 1400f;
+                float ss = 2f * 1400f * Mathf.Tan(2.75f * Mathf.Deg2Rad);
+                var sm = Gfx.Unlit(new Color(1f, 0.9f, 0.7f, 0.3f), Blend.Alpha, PlanetTex.Get("saturn", 256), 0, false, -42);
+                var sat = Gfx.MeshObj("Saturn", MeshKit.Sphere(32, 48), sm, skyRoot, sp, Vector3.one * ss, false, false);
+                sat.transform.rotation = Quaternion.Euler(0f, 0f, 18f);
+                var rm = Gfx.Unlit(new Color(1f, 0.92f, 0.75f, 0.16f), Blend.Alpha, PlanetTex.Rings(), 0, false, -41, CullMode.Off);
+                var ring = Gfx.MeshObj("Saturn rings", MeshKit.Ring(0.62f, 1.18f, 96), rm, sat.transform, Vector3.zero, Vector3.one, false, false);
+                ring.transform.localRotation = Quaternion.Euler(24f, 0f, 0f);
             }
             if (def.id == "mars")
             {
@@ -513,6 +559,43 @@ namespace AstroScout
                 var ph = Gfx.MeshObj("Phobos", MeshKit.Rock(5, 0.35f), pm, skyRoot, Dir(250f, 38f) * 1400f, new Vector3(16f, 12f, 13f), false, false);
                 ph.transform.rotation = Quaternion.Euler(30f, 10f, 0);
             }
+        }
+
+        // Real stars (NASA SVS Deep Star Maps 2020, see Resources/Sky/README.md), shared by every world.
+        static Texture2D starMapTex; static bool starMapTried;
+        static Texture2D StarMapTex()
+        {
+            if (!starMapTried) { starMapTried = true; starMapTex = Resources.Load<Texture2D>("Sky/starmap_2020"); }
+            return starMapTex;
+        }
+
+        // Turns the sky so this world's zenith points at (zenithRA, zenithDec) on the celestial sphere.
+        // Celestial axes in the shader: y = north celestial pole, x = RA 0h, z = RA 6h.
+        void ApplyStarMap(Material m)
+        {
+            var tex = def.starMap > 0f ? StarMapTex() : null;
+            m.SetFloat("_StarAmt", tex != null ? def.starMap : 0f);
+            if (tex == null) return;
+            m.SetTexture("_StarTex", tex);
+            float ra = def.zenithRA * Mathf.Deg2Rad, dec = def.zenithDec * Mathf.Deg2Rad;
+            var zenith = new Vector3(Mathf.Cos(dec) * Mathf.Cos(ra), Mathf.Sin(dec), Mathf.Cos(dec) * Mathf.Sin(ra));
+            var r = Matrix4x4.Rotate(Quaternion.FromToRotation(Vector3.up, zenith) * Quaternion.AngleAxis(def.skySpin, Vector3.up));
+            m.SetVector("_StarR0", r.GetRow(0)); m.SetVector("_StarR1", r.GetRow(1)); m.SetVector("_StarR2", r.GetRow(2));
+        }
+
+        // Hard-edged disc (solid to 90% radius): at the Sun's real size it is only ~10 px wide,
+        // and a soft dot would blur to grey instead of a blinding white disc.
+        static Texture2D sunDiscTex;
+        static Texture2D SunDiscTex()
+        {
+            if (sunDiscTex == null)
+                sunDiscTex = Gfx.Tex(32, 32, (x, y) =>
+                {
+                    float dx = (x + 0.5f) / 16f - 1f, dy = (y + 0.5f) / 16f - 1f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    return new Color(1, 1, 1, 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.9f, 1f, d)));
+                }, false);
+            return sunDiscTex;
         }
 
         static Vector3 Dir(float az, float el)
@@ -535,17 +618,38 @@ namespace AstroScout
             RenderSettings.fog = def.fog;
             RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = def.fogColor;
             RenderSettings.fogStartDistance = def.fogStart; RenderSettings.fogEndDistance = def.fogEnd;
-            if (skyMat == null) skyMat = Gfx.Sky(def.skyTop, def.skyHorizon, def.skyBottom, sd, def.skyGlow, def.glowStrength, def.skyExp);
+            if (skyMat == null)
+            {
+                skyMat = Gfx.Sky(def.skyTop, def.skyHorizon, def.skyBottom, sd, def.skyGlow, def.glowStrength, def.skyExp);
+                if (skyMat != null)
+                {
+                    skyMat.SetFloat("_GlowExp", def.glowExp); skyMat.SetFloat("_GlowMix", def.glowMix);
+                    skyMat.SetColor("_HazeColor", def.hazeColor); skyMat.SetFloat("_Haze", def.haze);
+                    ApplyStarMap(skyMat);
+                }
+            }
             if (skyMat != null) { RenderSettings.skybox = skyMat; cam.clearFlags = CameraClearFlags.Skybox; }
             else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = def.skyHorizon; }
-            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            // reflections: this world's own sky (see Gfx.SkyCube), built once per world
+            if (reflCube == null) reflCube = Gfx.SkyCube(def.skyTop, def.skyHorizon, def.skyBottom, def.skyExp, def.hazeColor, def.haze);
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = reflCube;
+            // Titan: at full strength the methane sea mirrors the bright haze and reads pale beige from the shore.
+            // Half keeps it a dark, glossy liquid that still stands apart from the wet sand.
+            RenderSettings.reflectionIntensity = def.id == "titan" ? 0.5f : 1f;
             DynamicGI.UpdateEnvironment();
             cam.farClipPlane = 4000f; cam.nearClipPlane = 0.1f; cam.fieldOfView = 55f;
             Sfx.Ambient(def.ambient, def.ambientVol);
         }
 
         // --------------------------------------------------------- runtime
-        public void SetFog(float end) { RenderSettings.fogEndDistance = end; }
+        // Linear fog breaks when start > end (everything near the camera turns solid fog, far things clear),
+        // so pull the start in with the end. The dust storm sets end to 55 m while Mars' start is 60 m.
+        public void SetFog(float end)
+        {
+            RenderSettings.fogEndDistance = end;
+            RenderSettings.fogStartDistance = Mathf.Min(def.fogStart, end * 0.2f);
+        }
 
         public void Collide(ref Vector3 p, float radius)
         {
@@ -583,12 +687,142 @@ namespace AstroScout
             if (padRingMat != null) Gfx.SetGlow(padRingMat, PadGlow, 1.4f + Mathf.Sin(t * 3f) * 0.6f);
             foreach (var d in devils) d.Tick(dt, land);
             foreach (var pl in plumes) pl.Tick(dt);
-            if (rain != null) rain.Tick(dt, land);
+            if (rain != null) { rain.Tick(dt, land); TickWet(dt); }
             if (rotorA != null) { rotorA.localRotation = Quaternion.Euler(0, t * 40f, 0); rotorB.localRotation = Quaternion.Euler(0, -t * 40f, 0); }
             if (spinner != null) spinner.localRotation = Quaternion.Euler(0, t * 120f, 0);
             if (lakeMat != null) lakeMat.SetTextureOffset("_BaseMap", new Vector2(t * 0.004f, t * 0.002f));
             if (prints != null) prints.Tick();
-            if (streaks != null) streaks.Tick(dt, playerPos, SunDir(), cam);
+            TickSolarStorm(dt, cam);
+            if (streaks != null) streaks.Tick(dt, playerPos, cam);
+            TintSkyForDust();
+        }
+
+        // Titan: ground darkens and turns glossy while the methane shower falls, dries slowly after.
+        float wetK, wetShown = -1f;
+        void TickWet(float dt)
+        {
+            if (terrainMat == null) return;
+            wetK = Mathf.MoveTowards(wetK, rain.raining ? 1f : 0f, dt / (rain.raining ? 4f : 12f));
+            ApplyWet();
+        }
+        void ApplyWet()
+        {
+            if (terrainMat == null || Mathf.Abs(wetK - wetShown) < 0.005f) return;
+            wetShown = wetK;
+            Gfx.SetBase(terrainMat, Color.Lerp(Color.white, new Color(0.62f, 0.58f, 0.55f), wetK));
+            if (terrainMat.HasProperty("_Smoothness")) terrainMat.SetFloat("_Smoothness", Mathf.Lerp(def.groundSmooth, 0.62f, wetK));
+        }
+
+        // --------------------------------------------------------- solar storm (Moon)
+        // Driven by the live NASA DONKI flare (SpaceWeather.Strength: C ~0.25, M ~0.55, X 0.8..1; the built-in
+        // or saved flare when offline, so it looks the same either way). Read every frame, so a live result
+        // that arrives mid-storm takes over at once.
+        //   C: faint violet sky tint.  M: stronger tint + particle streaks.  X: white-violet flash, heavy streaks, pulsing sun glow.
+        // Level creeps up during the warning, peaks in the storm, fades over 2.5 s after it.
+        Transform sunGlow, flashQuad; Material sunGlowMat, flashMat; Color sunGlowColor; Vector3 sunGlowScale;
+        float stormLvl, stormFlash, stormApplied = -1f, stormAppliedS; bool stormWas;
+        static readonly Color StormViolet = new Color(0.50f, 0.32f, 0.95f);      // weak flare: deep violet
+        static readonly Color StormWhite = new Color(0.86f, 0.82f, 1.00f);       // X flare: harsh white-violet
+        static readonly Color StreakWarm = new Color(1.00f, 0.85f, 0.62f);
+
+        void TickSolarStorm(float dt, Camera cam)
+        {
+            if (def.hazard != Hazard.SolarStorm) return;
+            var m = Game.I != null ? Game.I.mission : null;
+            bool mine = m != null && m.w == this;
+            bool active = mine && m.stormActive, warn = mine && m.hazardPhase == 1;
+            float s = Mathf.Clamp01(SpaceWeather.Strength);
+
+            float target = active ? 1f : warn ? 0.2f : 0f;
+            float rate = target < stormLvl ? 0.4f : active ? 1.5f : 0.012f;   // 2.5 s fade; fast onset; ~17 s creep in the warning
+            stormLvl = Mathf.MoveTowards(stormLvl, target, rate * dt);
+
+            if (active && !stormWas) stormFlash = s >= 0.78f ? Mathf.Lerp(0.75f, 1f, Mathf.InverseLerp(0.8f, 1f, s)) : 0f;   // X only
+            stormWas = active;
+            stormFlash = Mathf.MoveTowards(stormFlash, 0f, dt * 1.1f);
+
+            // X storms flicker: a short pulse every ~1.3 s while active
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 4.8f);
+            ApplySolarStorm(s, pulse);
+            if (cam != null) PlaceFlash(cam);
+        }
+
+        void ApplySolarStorm(float s, float pulse)
+        {
+            float lvl = stormLvl;
+            // sky + ambient tint (black sky, so "tint" means adding light)
+            if (skyMat != null && (Mathf.Abs(lvl - stormApplied) > 0.002f || s != stormAppliedS))
+            {
+                stormApplied = lvl; stormAppliedS = s;
+                Color tint = Color.Lerp(StormViolet, StormWhite, Mathf.InverseLerp(0.3f, 0.95f, s)) * (lvl * Mathf.Lerp(0.06f, 0.42f, s));
+                skyMat.SetColor("_Top", def.skyTop + tint * 0.45f);
+                skyMat.SetColor("_Horizon", def.skyHorizon + tint);
+                skyMat.SetColor("_Bottom", def.skyBottom + tint * 0.3f);
+                RenderSettings.ambientSkyColor = def.ambSky + tint * 0.5f;
+            }
+            // streaks: none for C, some for M, heavy for X
+            if (streaks != null)
+            {
+                streaks.driven = true;
+                streaks.Shape(-SunDir(), Mathf.Lerp(45f, 95f, s), 0f, 18f, Mathf.Lerp(2.5f, 6f, s), Mathf.Lerp(0.04f, 0.09f, s));
+                streaks.SetColor(Gfx.A(Color.Lerp(StreakWarm, StormWhite, Mathf.InverseLerp(0.5f, 1f, s)), 0.75f * Mathf.Clamp01(lvl * 1.5f)));
+                streaks.SetAmount(lvl * Mathf.InverseLerp(0.32f, 0.85f, s));
+            }
+            // sun glow swells with the flare; X pulses
+            if (sunGlow != null)
+            {
+                float xk = Mathf.InverseLerp(0.6f, 1f, s);
+                float grow = lvl * (s * 2.5f + xk * 4f * pulse);
+                sunGlow.localScale = sunGlowScale * (1f + grow);
+                Gfx.SetBase(sunGlowMat, Gfx.A(Color.Lerp(sunGlowColor, StormWhite, lvl * xk), Mathf.Min(1f, sunGlowColor.a + lvl * s * (0.35f + 0.3f * xk * pulse))));
+            }
+        }
+
+        // X-flare flash: a full-screen white-violet veil right in front of the camera
+        void PlaceFlash(Camera cam)
+        {
+            if (stormFlash <= 0.001f) { if (flashQuad != null && flashQuad.gameObject.activeSelf) flashQuad.gameObject.SetActive(false); return; }
+            if (flashQuad == null)
+            {
+                flashMat = Gfx.Unlit(Gfx.A(StormWhite, 0f), Blend.Add, null, 0, false, 900, CullMode.Off);
+                flashQuad = Gfx.MeshObj("Flare flash", MeshKit.Quad(), flashMat, transform, Vector3.zero, new Vector3(2f, 2f, 1f), false, false).transform;
+            }
+            flashQuad.gameObject.SetActive(true);
+            var ct = cam.transform;
+            flashQuad.SetPositionAndRotation(ct.position + ct.forward * (cam.nearClipPlane + 0.2f), ct.rotation);
+            float f = stormFlash * stormFlash;   // sharp attack, soft tail
+            Gfx.SetBase(flashMat, Gfx.A(StormWhite, f * 0.9f));
+        }
+
+        // Dust storm: Mission pulls the fog in (fogEnd -> 55 m) and dims the Sun; the sky follows the fog toward
+        // the dust color, and wind-blown dust streaks hug the ground. Visual level creeps in during the warning,
+        // peaks while the storm drags the player, fades over 2.5 s after. Fog start stays near the camera
+        // (SetFog), so the player and the beacons (fog-proof) stay readable.
+        float skyDust = -1f, dustLvl;
+        static readonly Color DustStreak = new Color(1.00f, 0.80f, 0.60f);
+        void TintSkyForDust()
+        {
+            if (skyMat == null || def.hazard != Hazard.DustStorm || !def.fog) return;
+            var m = Game.I != null ? Game.I.mission : null;
+            bool mine = m != null && m.w == this;
+            float target = mine && m.dustActive ? 1f : mine && m.hazardPhase == 1 ? 0.25f : 0f;
+            float rate = target < dustLvl ? 0.4f : target >= 1f ? 0.6f : 0.03f;
+            dustLvl = Mathf.MoveTowards(dustLvl, target, rate * Time.deltaTime);
+            if (streaks != null)
+            {
+                streaks.driven = true;
+                Vector2 wd = land.duneDir.normalized;
+                streaks.Shape(new Vector3(wd.x, -0.04f, wd.y), Mathf.Lerp(10f, 26f, dustLvl), 0.2f, Mathf.Lerp(2f, 7f, dustLvl), 2.2f, 0.07f);
+                streaks.SetColor(Gfx.A(DustStreak, 0.22f + 0.3f * dustLvl));
+                streaks.SetAmount(dustLvl * 0.85f);
+            }
+            float k = Mathf.Max(Mathf.Clamp01(Mathf.InverseLerp(def.fogEnd, 55f, RenderSettings.fogEndDistance)), dustLvl * 0.3f);
+            if (Mathf.Abs(k - skyDust) < 0.003f) return;
+            skyDust = k;
+            float w = k * 0.85f;
+            skyMat.SetColor("_Top", Color.Lerp(def.skyTop, def.fogColor * 0.8f, w));
+            skyMat.SetColor("_Horizon", Color.Lerp(def.skyHorizon, def.fogColor, w));
+            skyMat.SetColor("_Bottom", Color.Lerp(def.skyBottom, def.fogColor, w));
         }
 
         public DustDevil DevilAt(Vector3 p)

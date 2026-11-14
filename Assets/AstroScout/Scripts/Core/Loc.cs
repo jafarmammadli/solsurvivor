@@ -41,7 +41,11 @@ namespace AstroScout
 
             // map
             { "map_title", "Solar System" },
-            { "map_hint", "Tap a planet or a moon  ·  ←/→ to pick, Enter to launch" },
+            { "map_all", "All planets" },
+            { "map_hint", "Glowing rings mark worlds you can land on: pick one, then Launch!" },
+            { "map_next", "{0} · next mission" },
+            { "missions", "Missions" },
+            { "mis_next", "{0}  ← next" },
             { "locked", "Locked for now" },
             { "unlock_hint", "To unlock: find {1} discoveries on {0}." },
             { "map_scale", "Sizes and distances are not to scale" },
@@ -57,6 +61,7 @@ namespace AstroScout
             { "earth_g", "Earth × {0}" },
 
             // travel
+            { "liftoff", "Liftoff!" },
             { "t_distance", "Distance" },
             { "t_trip", "Real trip" },
             { "t_radio", "Radio signal" },
@@ -114,10 +119,11 @@ namespace AstroScout
             { "tip_compass", "Look at the compass at the top: the white dot is the nearest discovery." },
             { "tip_auto", "One discovery is hidden — you can't scan it. Hint: {0}" },
             { "power_bonus", "Power +15!" },
-            { "quiz_title", "Quick check!" },
-            { "quiz_q", "Which real number goes with this discovery?\n“{0}”" },
+            { "quiz_title", "Space quiz  ·  {0}/{1}" },
             { "quiz_right", "Correct! Great memory!" },
-            { "quiz_wrong", "Almost! The right answer is green." },
+            { "quiz_wrong", "Not quite! The right answer is green." },
+            { "quiz_next", "Next question" },
+            { "quiz_score", "Quiz: {0}/{1}" },
             { "rotate", "Turn your phone sideways" },
             { "new", "NEW!" },
             { "locked_card", "Not found yet" },

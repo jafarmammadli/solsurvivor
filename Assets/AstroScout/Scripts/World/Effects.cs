@@ -18,11 +18,19 @@ namespace AstroScout
             return t;
         }
 
-        static Color H(string s) { return Gfx.Hex(s); }
+        // Called per pixel, from several threads (TexParallel): parse each "#rrggbb" once, in plain C#
+        // (ColorUtility is a native call and dominated the Jupiter texture build).
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Color> hex = new System.Collections.Concurrent.ConcurrentDictionary<string, Color>();
+        static readonly System.Func<string, Color> parseHex = s =>
+        {
+            uint v = System.Convert.ToUInt32(s.Substring(s[0] == '#' ? 1 : 0, 6), 16);
+            return new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f, 1f);
+        };
+        static Color H(string s) { return hex.GetOrAdd(s, parseHex); }
 
         static Texture2D Make(string id, int w, int h)
         {
-            return Gfx.Tex(w, h, (x, y) =>
+            return Gfx.TexParallel(w, h, (x, y) =>   // pure per-pixel function (H is thread-safe)
             {
                 float lon = (x + 0.5f) / w * Mathf.PI * 2f, lat = ((y + 0.5f) / h - 0.5f) * Mathf.PI;
                 var p = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));
@@ -53,9 +61,13 @@ namespace AstroScout
                         }
                     case "jupiter":
                         {
+                            // cream zones and rust-brown belts with turbulent edges; a few thin dark belts
                             float warp = Noise.Fbm3(p * 3f, 4, 31) * 2.2f;
                             float b = Mathf.Sin(lat * 16f + warp);
-                            Color c = Color.Lerp(H("#a8774e"), H("#efe2c8"), b * 0.5f + 0.5f);
+                            Color c = Color.Lerp(H("#9a6440"), H("#f2e6cc"), Mathf.SmoothStep(0f, 1f, b * 0.5f + 0.5f));
+                            float thin = Mathf.Sin(lat * 41f + warp * 1.6f);
+                            if (thin > 0.85f) c = Color.Lerp(c, H("#6e4630"), (thin - 0.85f) * 3f);
+                            if (alat > 60f) c = Color.Lerp(c, H("#8a7c70"), Mathf.Clamp01((alat - 60f) / 20f));
                             c = Color.Lerp(c, H("#c99a6a"), Mathf.Clamp01(Noise.Fbm3(p * 8f, 3, 33) - 0.4f));
                             float dlon = Mathf.DeltaAngle(lon * Mathf.Rad2Deg, 60f) / 22f, dlat = (lat * Mathf.Rad2Deg + 22f) / 7f;
                             float spot = dlon * dlon + dlat * dlat;
@@ -102,6 +114,15 @@ namespace AstroScout
                             float l2 = Mathf.Abs(Noise.Fbm3(p * 6f, 3, 93) - 0.5f);
                             if (l1 < 0.025f) c = Color.Lerp(c, H("#8a5034"), 0.8f);
                             if (l2 < 0.018f) c = Color.Lerp(c, H("#9c6040"), 0.6f);
+                            return c;
+                        }
+                    case "io":
+                        {
+                            // sulfur yellow with orange flows and black volcano spots
+                            float n = Noise.Fbm3(p * 3f, 4, 95);
+                            Color c = Color.Lerp(H("#d9b23a"), H("#f4e88a"), n);
+                            c = Color.Lerp(c, H("#c8642a"), Mathf.Clamp01((Noise.Fbm3(p * 5f, 3, 96) - 0.55f) * 3f));
+                            if (Noise.Value3(p.x * 18f, p.y * 18f, p.z * 18f, 97) > 0.9f) c = Color.Lerp(c, H("#2a1a10"), 0.8f);
                             return c;
                         }
                     case "titan":
@@ -157,20 +178,45 @@ namespace AstroScout
         {
             rnd = new Rand(seed);
             root = Gfx.Obj("Dust devil", parent, Vector3.zero).transform;
+            // Two-tone swirl streaks (light dust / dark dust) so the funnel reads against both the butterscotch
+            // sky and the red ground. No fade inside the texture: each segment would leave a see-through gap.
+            Color light = Color.Lerp(dust, Color.white, 0.12f), dark = new Color(dust.r * 0.68f, dust.g * 0.55f, dust.b * 0.45f);   // warm, reddish shadow side
             var tex = Gfx.Tex(64, 64, (x, y) =>
             {
-                float s = 0.5f + 0.5f * Mathf.Sin(x / 64f * Mathf.PI * 2f * 5f + y * 0.15f);
-                float a = s * Mathf.Sin(y / 63f * Mathf.PI) * 0.8f;
-                return new Color(1, 1, 1, a);
+                float u = x / 64f * Mathf.PI * 2f;
+                float s = 0.5f + 0.5f * Mathf.Sin(u * 4f + y * 0.12f);
+                float s2 = 0.5f + 0.5f * Mathf.Sin(u * 9f - y * 0.2f + 1.3f);
+                Color c = Color.Lerp(dark, light, s * 0.7f + s2 * 0.3f);
+                c.a = 0.55f + 0.45f * Mathf.Max(s, s2);
+                return c;
             }, false, TextureWrapMode.Repeat);
-            var mat = Gfx.Unlit(Gfx.A(dust, 0.32f), Blend.Alpha, tex, 1, false, 10, UnityEngine.Rendering.CullMode.Off);
             h = rnd.R(22f, 34f);
-            rings = new Transform[5];
+            rings = new Transform[7];
             for (int i = 0; i < rings.Length; i++)
             {
-                float y0 = h * i / rings.Length, y1 = h * (i + 1) / rings.Length;
-                float r0 = 0.6f + Mathf.Pow(y0 / h, 1.6f) * 7f, r1 = 0.6f + Mathf.Pow(y1 / h, 1.6f) * 7f;
-                rings[i] = Gfx.MeshObj("Funnel", MeshKit.Cylinder(r0, r1, y1 - y0, 20, false, false), mat, root, new Vector3(0, y0, 0), Vector3.one, false, false).transform;
+                if (i == 0)
+                {
+                    // dust skirt: wide, dense debris cloud where the vortex lifts the dust off the ground
+                    // same streaks, but fading out toward the top so the skirt melts into the funnel (no hard rim)
+                    var skirtTex = Gfx.Tex(64, 64, (x, y) =>
+                    {
+                        float u = x / 64f * Mathf.PI * 2f, v = y / 63f;
+                        float s = 0.5f + 0.5f * Mathf.Sin(u * 4f + y * 0.12f);
+                        Color c = Color.Lerp(dark, light, s);
+                        c.a = (0.6f + 0.4f * s) * Mathf.Pow(1f - v, 1.4f);
+                        return c;
+                    }, false, TextureWrapMode.Repeat);
+                    var skirt = Gfx.Unlit(new Color(1f, 1f, 1f, 0.6f), Blend.Alpha, skirtTex, 1, false, 10, UnityEngine.Rendering.CullMode.Off);
+                    rings[0] = Gfx.MeshObj("Skirt", MeshKit.Cylinder(2.6f, 1.0f, 1.8f, 24, false, false), skirt, root, Vector3.zero, Vector3.one, false, false).transform;
+                    continue;
+                }
+                int k = i - 1, n = rings.Length - 1;
+                float y0 = h * k / n, y1 = h * (k + 1) / n;   // segments meet exactly: an overlap doubles the alpha into dark bands
+                float r0 = 0.9f + Mathf.Pow(y0 / h, 1.5f) * 7f, r1 = 0.9f + Mathf.Pow(Mathf.Min(1f, y1 / h), 1.5f) * 7f;
+                // densest near the ground, thinning out as the funnel widens
+                float a = Mathf.Lerp(0.85f, 0.22f, (float)k / (n - 1));
+                var mat = Gfx.Unlit(new Color(1f, 1f, 1f, a), Blend.Alpha, tex, 1, false, 10 + k, UnityEngine.Rendering.CullMode.Off);
+                rings[i] = Gfx.MeshObj("Funnel", MeshKit.Cylinder(r0, r1, y1 - y0, 24, false, false), mat, root, new Vector3(0, y0, 0), Vector3.one, false, false).transform;
             }
             var p = rnd.InCircle(80f);
             root.position = new Vector3(p.x, land.Height(p.x, p.y), p.y);
@@ -187,8 +233,8 @@ namespace AstroScout
             for (int i = 0; i < rings.Length; i++)
             {
                 rings[i].localRotation = Quaternion.Euler(0, t * (220f + i * 40f), 0);
-                float sway = Mathf.Sin(t * 0.8f + i * 0.6f) * i * 0.35f;
-                rings[i].localPosition = new Vector3(sway, rings[i].localPosition.y, Mathf.Cos(t * 0.7f + i) * i * 0.25f);
+                float sway = Mathf.Sin(t * 0.8f + i * 0.6f) * i * 0.18f;
+                rings[i].localPosition = new Vector3(sway, rings[i].localPosition.y, Mathf.Cos(t * 0.7f + i) * i * 0.13f);
             }
             cooldown -= dt;
         }
@@ -197,8 +243,9 @@ namespace AstroScout
     // Europa water-vapor plume: puffs rise from a vent and fade.
     public class Plume
     {
-        public Transform root; Transform[] puffs; float[] age; Vector3[] vel; Material mat; float timer, on;
+        public Transform root; Transform[] puffs; float[] age; Vector3[] vel; Material mat, glowMat; Transform glow; float timer, power;
         Rand rnd; public bool erupting;
+        static readonly Color PuffColor = new Color(0.85f, 0.93f, 1f);
 
         public Plume(Transform parent, Vector3 pos, Billboards bb, int seed)
         {
@@ -213,6 +260,10 @@ namespace AstroScout
                 age[i] = 99f; bb.items.Add(puffs[i]);
             }
             Gfx.MeshObj("Vent", MeshKit.Disc(2.2f, 20), Gfx.Lit(Gfx.Hex("#6a4a3a"), 0.2f), root, Vector3.up * 0.05f, Vector3.one, false);
+            // soft blue-white glow over the vent while it erupts (sunlit ice crystals)
+            glowMat = Gfx.Unlit(Gfx.A(PuffColor, 0f), Blend.Add, Gfx.SoftDot(), 0, false, 21);
+            glow = Gfx.MeshObj("Vent glow", q, glowMat, root, Vector3.up * 4f, Vector3.zero, false, false).transform;
+            bb.items.Add(glow);
             timer = rnd.R(2f, 8f);
         }
 
@@ -220,15 +271,24 @@ namespace AstroScout
         {
             timer -= dt;
             if (timer <= 0f) { erupting = !erupting; timer = erupting ? rnd.R(9f, 14f) : rnd.R(10f, 18f); }
+            // power ramps over ~3 s: the column grows taller and brighter, then sinks back when it stops
+            float was = power;
+            power = Mathf.MoveTowards(power, erupting ? 1f : 0f, dt / 3f);
+            if (power != was || power > 0f)
+            {
+                Gfx.SetBase(mat, Gfx.A(PuffColor, 0.22f + 0.2f * power));
+                Gfx.SetBase(glowMat, Gfx.A(PuffColor, 0.45f * power * (0.85f + 0.15f * Mathf.Sin(Time.time * 3f))));
+                glow.localScale = Vector3.one * (6f + 10f * power) * Mathf.Min(1f, power * 4f);
+            }
             for (int i = 0; i < puffs.Length; i++)
             {
                 age[i] += dt;
                 if (age[i] > 6f)
                 {
-                    if (erupting && rnd.F() < dt * 10f)
+                    if (power > 0.05f && rnd.F() < dt * 10f * power)
                     {
                         age[i] = 0f; puffs[i].localPosition = new Vector3(rnd.R(-0.6f, 0.6f), 0.5f, rnd.R(-0.6f, 0.6f));
-                        vel[i] = new Vector3(rnd.R(-1.2f, 1.2f), rnd.R(16f, 24f), rnd.R(-1.2f, 1.2f));
+                        vel[i] = new Vector3(rnd.R(-1.2f, 1.2f), rnd.R(16f, 24f) * Mathf.Lerp(0.45f, 1.25f, power), rnd.R(-1.2f, 1.2f));
                     }
                     else { puffs[i].localScale = Vector3.zero; continue; }
                 }
@@ -236,57 +296,6 @@ namespace AstroScout
                 puffs[i].localPosition += vel[i] * dt;
                 float k = age[i] / 6f, s = 2f + k * 16f;
                 puffs[i].localScale = Vector3.one * s * (1f - k * k);
-            }
-        }
-    }
-
-    // Titan rain: a slow methane shower under a cloud (drops fall at 1.6 m/s).
-    public class RainCloud
-    {
-        public Transform root; Transform[] drops; Transform cloud; Rand rnd; public bool raining; float timer;
-        const float FallSpeed = 1.6f, Radius = 16f, Top = 26f;
-
-        public RainCloud(Transform parent, Billboards bb, int seed)
-        {
-            rnd = new Rand(seed);
-            root = Gfx.Obj("Rain", parent, Vector3.zero).transform;
-            cloud = Gfx.Obj("Cloud", root, Vector3.up * (Top + 3f)).transform;
-            var cm = Gfx.Unlit(new Color(0.55f, 0.36f, 0.2f, 0.55f), Blend.Alpha, Gfx.SoftDot(), 1, false, 15);
-            var q = MeshKit.Quad();
-            for (int i = 0; i < 14; i++)
-            {
-                var p = rnd.InCircle(Radius * 0.9f);
-                var c = Gfx.MeshObj("Cloud puff", q, cm, cloud, new Vector3(p.x, rnd.R(-2f, 3f), p.y), Vector3.one * rnd.R(12f, 20f), false, false).transform;
-                bb.items.Add(c);
-            }
-            var dm = Gfx.Unlit(new Color(1f, 0.82f, 0.55f, 0.75f), Blend.Alpha, Gfx.SoftDot(), 1, false, 16);
-            drops = new Transform[220];
-            for (int i = 0; i < drops.Length; i++)
-            {
-                var p = rnd.InCircle(Radius);
-                drops[i] = Gfx.MeshObj("Drop", q, dm, root, new Vector3(p.x, rnd.R(0f, Top), p.y), new Vector3(0.12f, 0.45f, 1f), false, false).transform;
-                bb.items.Add(drops[i]);
-            }
-            SetRain(false);
-        }
-
-        public void SetRain(bool on)
-        {
-            raining = on;
-            foreach (var d in drops) d.gameObject.SetActive(on);
-        }
-
-        public void Tick(float dt, Land land)
-        {
-            if (!raining) return;
-            Vector3 c = root.position;
-            for (int i = 0; i < drops.Length; i++)
-            {
-                var lp = drops[i].localPosition;
-                lp.y -= FallSpeed * dt;
-                float g = land.Height(c.x + lp.x, c.z + lp.z) - c.y;
-                if (lp.y < g) { var p = rnd.InCircle(Radius); lp = new Vector3(p.x, Top, p.y); }
-                drops[i].localPosition = lp;
             }
         }
     }
@@ -345,32 +354,75 @@ namespace AstroScout
         }
     }
 
-    // Fast streaks during a solar storm (particles from the Sun).
+    // Fast streaks: particles from the Sun (solar storm) or blowing dust (Mars dust storm).
+    // The world drives them every frame with SetAmount so they can ramp in and fade out;
+    // Mission's Set(true/false) is ignored while driven (it would cut the fade short).
     public class StormStreaks
     {
-        readonly Transform root; readonly Transform[] s; readonly Rand rnd = new Rand(77);
+        public const int Max = 140;
+        readonly Transform root; readonly Transform[] s; readonly Material mat; readonly Rand rnd = new Rand(77);
+        int active; Color color = new Color(1f, 0.85f, 0.6f, 0.7f);
+        Vector3 dir = Vector3.down; float speed = 60f, yMin = 0f, yMax = 18f, len = 3.5f, width = 0.05f;
+        public bool driven;
         public StormStreaks(Transform parent)
         {
             root = Gfx.Obj("Storm streaks", parent, Vector3.zero).transform;
-            var m = Gfx.Unlit(new Color(1f, 0.85f, 0.6f, 0.7f), Blend.Add, Gfx.SoftDot(), 2, false, 25);
-            s = new Transform[60];
+            mat = Gfx.Unlit(color, Blend.Add, Gfx.SoftDot(), 2, false, 25);
+            s = new Transform[Max];
             var q = MeshKit.Quad();
-            for (int i = 0; i < s.Length; i++) s[i] = Gfx.MeshObj("Streak", q, m, root, Vector3.zero, new Vector3(0.05f, 3.5f, 1f), false, false).transform;
-            root.gameObject.SetActive(false);
-        }
-        public void Set(bool on) { root.gameObject.SetActive(on); }
-        public void Tick(float dt, Vector3 center, Vector3 sunDir, Camera cam)
-        {
-            if (!root.gameObject.activeSelf) return;
-            Vector3 dir = -sunDir.normalized;
             for (int i = 0; i < s.Length; i++)
             {
-                var p = s[i].position + dir * 60f * dt;
+                s[i] = Gfx.MeshObj("Streak", q, mat, root, Vector3.zero, new Vector3(width, len, 1f), false, false).transform;
+                s[i].gameObject.SetActive(false);
+            }
+            root.gameObject.SetActive(false);
+        }
+
+        public void Set(bool on) { if (!driven) SetAmount(on ? 0.6f : 0f); }
+        public void Clear() { SetAmount(0f); }
+
+        // How they fly: direction of travel, speed (m/s), spawn height band, streak length and width (m).
+        public void Shape(Vector3 travelDir, float spd, float y0, float y1, float length, float w)
+        {
+            dir = travelDir.normalized; speed = spd; yMin = y0; yMax = y1;
+            if (!Mathf.Approximately(length, len) || !Mathf.Approximately(w, width))
+            {
+                len = length; width = w;
+                for (int i = 0; i < s.Length; i++) s[i].localScale = new Vector3(width, len, 1f);
+            }
+        }
+
+        public void SetColor(Color c)
+        {
+            if (c == color) return;
+            color = c; Gfx.SetBase(mat, c);
+        }
+
+        // 0..1 share of the streaks that fly
+        public void SetAmount(float k)
+        {
+            int n = Mathf.RoundToInt(Mathf.Clamp01(k) * Max);
+            if (n == active) return;
+            for (int i = Mathf.Min(n, active); i < Mathf.Max(n, active); i++)
+            {
+                s[i].gameObject.SetActive(i < n);
+                if (i >= active) s[i].position = new Vector3(0f, -9999f, 0f);   // respawn next Tick
+            }
+            active = n;
+            root.gameObject.SetActive(n > 0);
+        }
+
+        public void Tick(float dt, Vector3 center, Camera cam)
+        {
+            if (active == 0) return;
+            Vector3 camPos = cam != null ? cam.transform.position : center + Vector3.back * 10f;
+            for (int i = 0; i < active; i++)
+            {
+                var p = s[i].position + dir * speed * dt;
                 if ((p - center).sqrMagnitude > 900f || Random.value < 0.002f)
-                    p = center + new Vector3(rnd.R(-25f, 25f), rnd.R(0f, 18f), rnd.R(-25f, 25f)) - dir * 20f;
+                    p = center + new Vector3(rnd.R(-25f, 25f), rnd.R(yMin, yMax), rnd.R(-25f, 25f)) - dir * 20f;
                 s[i].position = p;
-                Vector3 toCam = cam != null ? cam.transform.position - p : Vector3.back;
-                s[i].rotation = Quaternion.LookRotation(-toCam, dir);
+                s[i].rotation = Quaternion.LookRotation(p - camPos, dir);
             }
         }
     }
