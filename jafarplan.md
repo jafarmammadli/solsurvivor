@@ -81,7 +81,7 @@ Done when: online it shows a real recent flare, offline it plays the same with t
 
 ## Step 6: Pitch and submission (starts at +24 h, must be done before the final −2 h)
 
-- [ ] Add an English README section for the judges: what the game is, how to play, the real science used, the team, and the AI-use note. Update `README_AZ.md` to match.
+- [x] Add an English README section for the judges: what the game is, how to play, the real science used, the team, and the AI-use note. Update `README_AZ.md` to match.
 - [ ] Make a 30-second demo video (ask Seymur for good clips). Show the map → landing → scan → card → summary.
 - [ ] Make slides: problem → our game → real NASA/ESA data → live demo → team.
 - [ ] Fill in the Space Apps form, including the "Use of Artificial Intelligence" note (code and text were made with Claude).
