@@ -79,6 +79,21 @@ namespace AstroScout
         public const float ReplaySecPerDay = 20f;   // replay: one real day of the Sun = 20 s of mission
         public const float MinStormGap = 75f;       // replay: storms never overlap (warning + 22 s storm + all clear < 75 s)
 
+        // Sun to Earth / Moon, km. A CME cloud needs distance / speed to get here.
+        public const double SunDistKm = 1.5e8;
+        public static double TransitHours(float speed) { return SunDistKm / Math.Max(speed, 1f) / 3600.0; }
+
+        // Forecaster: every CME of the window with its speed (live or saved; the built-in events are flares only, so none offline at first)
+        public static List<Ev> Cmes = new List<Ev>();
+
+        // the fastest CME, false if there is none
+        public static bool ForecastCme(out Ev e)
+        {
+            e = default(Ev); bool found = false;
+            foreach (var x in Cmes) if (x.speed > 0f && (!found || x.speed > e.speed)) { e = x; found = true; }
+            return found;
+        }
+
         public static bool TryArriving(out Ev e)
         {
             e = default(Ev); bool found = false;
@@ -86,7 +101,7 @@ namespace AstroScout
             foreach (var x in Events)
             {
                 // flares: particles arrive within hours. CMEs: the cloud crosses ~150 million km at its own speed (1-3 days)
-                double h = (now - x.t).TotalHours - (x.flare ? 0 : 1.5e8 / Math.Max(x.speed, 1f) / 3600.0);
+                double h = (now - x.t).TotalHours - (x.flare ? 0 : TransitHours(x.speed));
                 if (x.s < 0.45f || h < 0 || h > LiveHours) continue;   // M class and stronger only
                 if (!found || x.s > e.s) { e = x; found = true; }
             }
@@ -154,11 +169,15 @@ namespace AstroScout
 
             string json = null;
             yield return Get(Api + "FLR" + q, r => json = r);
-            if (json != null && TryFlares(json)) { Done(); yield break; }
+            bool flares = json != null && TryFlares(json);
 
+            // CMEs are always fetched: the Forecaster needs their speeds even when the storm uses a flare
             json = null;
             yield return Get(Api + "CME" + q, r => json = r);
-            if (json != null && (TryCmeFlares(json) || TryCmes(json))) { Done(); yield break; }
+            var cmes = json != null ? CmeEvents(json) : null;
+            if (cmes != null && cmes.Count > 0) Cmes = cmes;
+            if (flares) { Done(); yield break; }
+            if (json != null && (TryCmeFlares(json) || Keep(cmes ?? new List<Ev>()))) { Done(); yield break; }
 
             Debug.Log("[SpaceWeather] offline, using " + (From == Origin.Saved ? "saved" : "built-in") + " event: " + Label);
         }
@@ -261,12 +280,12 @@ namespace AstroScout
             return Keep(evs);
         }
 
-        // every CME with a speed (uses the most accurate analysis when marked)
-        static bool TryCmes(string json)
+        // every CME with a speed (uses the most accurate analysis when marked), oldest first; null if unreadable
+        static List<Ev> CmeEvents(string json)
         {
             CmeList list;
-            try { list = Wrap<CmeList>(json); } catch { return false; }
-            if (list == null || list.items == null) return false;
+            try { list = Wrap<CmeList>(json); } catch { return null; }
+            if (list == null || list.items == null) return null;
             var evs = new List<Ev>();
             foreach (var c in list.items)
             {
@@ -278,7 +297,8 @@ namespace AstroScout
                 if (v <= 0f || !ParseTime(c.startTime, out t)) continue;
                 evs.Add(new Ev { flare = false, cls = "", speed = v, t = t, s = CmeStrength(v) });
             }
-            return Keep(evs);
+            evs.Sort((a, b) => a.t.CompareTo(b.t));
+            return evs;
         }
 
         // C = weak, M = medium, X = strong; the number nudges within the band. -1 if unreadable.
@@ -342,13 +362,20 @@ namespace AstroScout
             var sb = new System.Text.StringBuilder();
             foreach (var e in Events) sb.Append(Enc(e)).Append('\n');
             PlayerPrefs.SetString(CacheKey + "_all", sb.ToString());
+            sb.Length = 0;
+            foreach (var e in Cmes) sb.Append(Enc(e)).Append('\n');
+            PlayerPrefs.SetString(CacheKey + "_cme", sb.ToString());
             PlayerPrefs.Save();
         }
 
         static void LoadSaved()
         {
             var list = new List<Ev>(); Ev e;
+            var cmes = new List<Ev>();
+            foreach (var line in PlayerPrefs.GetString(CacheKey + "_cme", "").Split('\n')) if (Dec(line, out e) && !e.flare) cmes.Add(e);
+            if (cmes.Count > 0) Cmes = cmes;
             foreach (var line in PlayerPrefs.GetString(CacheKey + "_all", "").Split('\n')) if (Dec(line, out e)) list.Add(e);
+            if (Cmes.Count == 0) Cmes = list.FindAll(y => !y.flare);   // older saves: CMEs were in the main list
             if (list.Count == 0 && Dec(PlayerPrefs.GetString(CacheKey, ""), out e)) list.Add(e);   // saved by an older build
             if (list.Count == 0) return;
             list.Sort((a, b) => a.t.CompareTo(b.t));

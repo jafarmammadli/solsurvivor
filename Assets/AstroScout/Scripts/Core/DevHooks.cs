@@ -123,6 +123,19 @@ namespace AstroScout
                         SpaceWeather.Events.Add(e); SpaceWeather.Version++;
                         break;
                     }
+                case "cme": // cme 1240 : a made-up CME (labelled TEST, never "real") so the Forecaster panel shows offline; then "world moon"
+                    {
+                        var e = new SpaceWeather.Ev { flare = false, cls = "", speed = F(a, 1, 1240f), t = System.DateTime.UtcNow.AddHours(-2) };
+                        e.s = Mathf.Clamp01(SpaceWeather.CmeStrength(e.speed));
+                        SpaceWeather.Cmes.Add(e);
+                        SpaceWeather.IsFlare = false; SpaceWeather.ClassType = ""; SpaceWeather.CmeSpeed = e.speed; SpaceWeather.PeakUtc = e.t; SpaceWeather.Strength = e.s;
+                        SpaceWeather.IsTest = true;
+                        if (SpaceWeather.OnUpdated != null) SpaceWeather.OnUpdated();
+                        break;
+                    }
+                case "forecast": // forecast right|early|late : answer the Forecaster panel (truth, x0.5, x2)
+                    if (g.forecastOpen) g.CloseForecast(g.mission.fcTrueH * (a.Length > 1 && a[1] == "late" ? 2f : a.Length > 1 && a[1] == "early" ? 0.5f : 1f));
+                    break;
                 case "replay": // log the replay plan for the current event list
                     foreach (var kv in SpaceWeather.Replay(0f))
                         Debug.Log("[AstroScout] replay +" + kv.Key.ToString("F0") + "s " + kv.Value.Label + " " + kv.Value.t.ToString("u") + " s=" + kv.Value.s.ToString("F2"));
@@ -131,7 +144,7 @@ namespace AstroScout
                     Debug.Log("[AstroScout] weather label=" + SpaceWeather.Label + " class=" + SpaceWeather.ClassType + " peak=" + SpaceWeather.PeakUtc.ToString("u") +
                               " strength=" + SpaceWeather.Strength.ToString("F2") + " from=" + SpaceWeather.From + " live=" + SpaceWeather.IsLive + " test=" + SpaceWeather.IsTest +
                               " radMult=" + SpaceWeather.StormRadMult.ToString("F1") + " warn=" + SpaceWeather.StormWarnTime.ToString("F1") +
-                              " events=" + SpaceWeather.Events.Count + " realSun=" + Save.RealStorms + " now=" + SpaceWeather.ArrivingNow);
+                              " events=" + SpaceWeather.Events.Count + " cmes=" + SpaceWeather.Cmes.Count + " realSun=" + Save.RealStorms + " now=" + SpaceWeather.ArrivingNow);
                     break;
                 case "set":
                     if (a[1] == "o2") g.mission.o2 = F(a, 2, 100);
@@ -228,6 +241,7 @@ namespace AstroScout
             var g = Game.I; var m = g.mission; var w = g.world;
             bool careful = style != "reckless";
             botMinO2 = 100f; int lastRescues = 0;
+            if (g.forecastOpen) g.CloseForecast(m.fcTrueH);   // the bot forecasts right
             BotLog("start " + style + " on " + w.def.id);
             int id = ++botRun;
             if (!careful) StartCoroutine(JetPulse(id));

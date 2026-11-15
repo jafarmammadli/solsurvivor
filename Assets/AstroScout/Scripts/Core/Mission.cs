@@ -42,6 +42,42 @@ namespace AstroScout
         // the action melts ice only when it would help; otherwise it falls through to the suit mod (so the shield still toggles in the crater)
         public bool IceNow { get { return AtIce && iceCd <= 0f && o2 < 95f; } }
 
+        // Forecaster (Moon): you predict when a real DONKI CME reaches you; the storm then comes at the real time.
+        // Guess too late and the warning shrinks to FcLateWarn; guess too early and you shelter for nothing.
+        public bool forecastNeeded; public SpaceWeather.Ev fcEv; public float fcTrueH, fcGuessH = -1f;
+        float fcGuessAt, fcWarn; bool fcSet, fcPending;
+        public const float FcLateWarn = 6f, FcTolerance = 0.25f;
+        // ponytail: linear hours -> mission seconds, clamped so every CME lands in a 1-2.5 min visit; tune here
+        static float FcSec(float h) { return Mathf.Clamp(45f + h * 1.2f, 60f, 150f); }
+        public bool FcGood { get { return Mathf.Abs(fcGuessH - fcTrueH) <= fcTrueH * FcTolerance; } }
+        // seconds until YOUR forecast says the storm hits (NaN when no forecast is running)
+        public float ForecastEta { get { return fcPending && hazardPhase == 0 ? fcGuessAt - elapsed : float.NaN; } }
+
+        public float[] ForecastOptions()
+        {
+            var o = new[] { fcTrueH, fcTrueH * 0.5f, fcTrueH * 2f };
+            for (int i = o.Length - 1; i > 0; i--) { int j = Random.Range(0, i + 1); float t = o[i]; o[i] = o[j]; o[j] = t; }
+            return o;
+        }
+
+        public void SetForecast(float h)
+        {
+            fcGuessH = h; fcSet = true; fcPending = true;
+            SpaceWeather.Use(fcEv);   // this CME sets the storm's strength and the HUD line
+            fcWarn = h > fcTrueH * (1f + FcTolerance) ? FcLateWarn : SpaceWeather.StormWarnTime;
+            hazardTimer = Mathf.Max(5f, FcSec(fcTrueH) - fcWarn);   // the storm hits at the real time either way
+            fcGuessAt = elapsed + FcSec(h);
+            hud.Say(Loc.T("fc_set"));
+        }
+
+        void ForecastReveal()
+        {
+            fcPending = false;
+            string speed = Mathf.RoundToInt(fcEv.speed).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            hud.Say(Loc.F(FcGood ? "fc_good" : "fc_off", Mathf.RoundToInt(fcGuessH), Loc.Num(fcTrueH, 1), speed), true);
+            if (FcGood) Award(300, "pts_forecast");
+        }
+
         public System.Action<Poi> OnDiscover;
         public System.Action OnDoseFull, OnRescueLimit;
 
@@ -56,7 +92,13 @@ namespace AstroScout
             // Moon's storm stays late (>= 90 s) so the first world still feels like a tutorial.
             hazardTimer = w.def.hazard == Hazard.SolarStorm ? Random.Range(90f, 110f) : w.def.hazard == Hazard.DustStorm ? Random.Range(80f, 115f) : 9999f;
             saidReal = false;
+            forecastNeeded = fcSet = fcPending = false; fcGuessH = -1f;
             if (w.def.hazard == Hazard.SolarStorm) PlanStorms(true);
+            if (w.def.hazard == Hazard.SolarStorm && !Save.RealStorms && SpaceWeather.ForecastCme(out fcEv))
+            {
+                forecastNeeded = true;   // Game shows the forecast panel; SetForecast starts the clock
+                fcTrueH = (float)SpaceWeather.TransitHours(fcEv.speed);
+            }
             rainTimer = Random.Range(35f, 55f);
             fogNow = w.def.fogEnd;
             a.gravity = w.def.gravity; a.titanWings = w.def.glide; a.canJet = !w.def.glide;
@@ -142,6 +184,7 @@ namespace AstroScout
         {
             public string utc, world, outcome, mods; public float gravity, seconds; public int found, total, rescues, stormsSurvived, iceExtracts;
             public float stormSec, stormShelterSec, doseSaved, dose, shieldSec, armorSec, moxieO2;
+            public float forecastH = -1f, trueH = -1f;   // Forecaster: the child's CME arrival guess vs distance / speed
             public string[] standards = { "MS-PS4-2: shielding against solar radiation (pit / shield / vault)", "MS-ETS1-1: trading power for oxygen or protection", "MS-ESS1-2: moving under each world's real gravity" };
         }
 
@@ -153,7 +196,8 @@ namespace AstroScout
                 utc = System.DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture), world = w.def.id, outcome = failed ? "failed" : "finished",
                 mods = string.Join(",", mods.ToArray()), gravity = w.def.gravity, seconds = elapsed, found = w.FoundCount(), total = w.pois.Count, rescues = rescues,
                 stormsSurvived = stormsSurvived, iceExtracts = iceExtracts, stormSec = stormSecTotal, stormShelterSec = stormShelterTotal, doseSaved = doseSaved, dose = dose,
-                shieldSec = shieldSec, armorSec = armorSec, moxieO2 = moxieO2 }));
+                shieldSec = shieldSec, armorSec = armorSec, moxieO2 = moxieO2,
+                forecastH = fcSet ? fcGuessH : -1f, trueH = fcSet ? fcTrueH : -1f }));
         }
 
         // Shelter panel numbers
@@ -165,6 +209,7 @@ namespace AstroScout
             get
             {
                 if (w.def.hazard != Hazard.SolarStorm && w.def.hazard != Hazard.DustStorm) return -1f;
+                if (hazardPhase == 0 && fcPending) return Mathf.Max(0f, fcGuessAt - elapsed);   // your forecast, not the truth
                 if (hazardPhase == 0) return hazardTimer + (w.def.hazard == Hazard.SolarStorm ? SpaceWeather.StormWarnTime : 15f);
                 return hazardPhase == 1 ? hazardTimer : -1f;
             }
@@ -391,7 +436,7 @@ namespace AstroScout
         void PlanStorms(bool begin)
         {
             realMode = Save.RealStorms; planVersion = SpaceWeather.Version; plan = null; planIdx = 0; liveNow = false;
-            if (!realMode) { SpaceWeather.Use(SpaceWeather.Strongest); return; }
+            if (!realMode) { SpaceWeather.Use(fcSet ? fcEv : SpaceWeather.Strongest); return; }
             if (SpaceWeather.TryArriving(out liveEv))
             {
                 // the particles are reaching the Moon right now: storm a bit sooner, after the first tips
@@ -427,7 +472,7 @@ namespace AstroScout
                 case Hazard.SolarStorm:
                     if (hazardPhase == 0 && (realMode != Save.RealStorms || planVersion != SpaceWeather.Version)) PlanStorms(false);
                     hazardTimer -= dt;
-                    if (hazardPhase == 0 && hazardTimer <= 0f) { StartStormEvent(); hazardPhase = 1; hazardTimer = SpaceWeather.StormWarnTime; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
+                    if (hazardPhase == 0 && hazardTimer <= 0f) { StartStormEvent(); hazardPhase = 1; hazardTimer = fcPending ? fcWarn : SpaceWeather.StormWarnTime; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
                     else if (hazardPhase == 1)
                     {
                         hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), Theme.Warn);
@@ -441,7 +486,8 @@ namespace AstroScout
                         {
                             hazardPhase = 3; hazardTimer = ClearTime; stormActive = false; w.streaks.Set(false);
                             if (stormTime > 1f && stormShelter >= stormTime * 0.6f) { stormsSurvived++; Award(300, "pts_storm"); Goal("storm_shelter"); if (SpaceWeather.IsFlare) Save.SetBestFlare(SpaceWeather.Label, SpaceWeather.PeakUtc, SpaceWeather.Strength); }
-                            hud.SetBanner(Data.AllClear, AllClearCol); hud.Say(Data.BipStormEnd);
+                            hud.SetBanner(Data.AllClear, AllClearCol);
+                            if (fcPending) ForecastReveal(); else hud.Say(Data.BipStormEnd);   // the forecast check is the storm's last word
                         }
                     }
                     else if (hazardPhase == 3 && hazardTimer <= 0f) { hazardPhase = 0; hazardTimer = NextStormIn(); hud.SetBanner(null, Color.clear); }

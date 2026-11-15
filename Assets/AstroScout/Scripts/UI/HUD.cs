@@ -22,7 +22,7 @@ namespace AstroScout
         RectTransform keys; CanvasGroup keysGroup; string keysShown;
         // alert slot: storm banner with the real-flare strip under it
         RectTransform banner; Text bannerText; Image bannerImg;
-        RectTransform flare; Text flareText, flareTag; Image flareTagImg; bool flareDirty = true, saidFlare;
+        RectTransform flare; Text flareText, flareTag; Image flareTagImg; bool flareDirty = true, saidFlare; int fcShown = int.MinValue;
         public Image fade;
         // score pill, discovery pop, points floaters, bonus goals
         Text scoreText; Image scoreImg; float scoreShown; int scoreInt = -1; float scoreBump;
@@ -467,7 +467,22 @@ namespace AstroScout
 
             // real flare line: up for as long as the solar storm warning or the storm itself
             bool flareOn = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2;
-            if (flareOn && (flareDirty || !flare.gameObject.activeSelf))
+            // Forecaster: before the storm the same strip counts down to the child's own forecast
+            float fcEta = m.ForecastEta;
+            bool fcOn = world.def.hazard == Hazard.SolarStorm && !float.IsNaN(fcEta);
+            if (fcOn)
+            {
+                int s = Mathf.CeilToInt(fcEta);
+                if (s != fcShown || !flare.gameObject.activeSelf)
+                {
+                    fcShown = s; flareDirty = true;   // the real line comes back when the warning starts
+                    flareText.text = s > 0 ? Loc.F("fc_strip", Clock(fcEta)) : Loc.T("fc_strip_due");
+                    flareTag.text = Loc.T(SpaceWeather.IsTest ? "tag_test" : SpaceWeather.IsLive ? "tag_live" : "tag_saved");
+                    flareTagImg.color = SpaceWeather.IsTest ? Theme.Warn : SpaceWeather.IsLive ? Theme.Good : Theme.TextDim;
+                    UI.FitPill(flareTagImg, flareTag, 14f);
+                }
+            }
+            else if (flareOn && (flareDirty || !flare.gameObject.activeSelf))
             {
                 flareDirty = false;
                 // a dev "flare" with a made-up class is labelled as a test, never as NASA data
@@ -477,10 +492,10 @@ namespace AstroScout
                 flareTagImg.color = SpaceWeather.IsTest ? Theme.Warn : SpaceWeather.IsLive ? Theme.Good : Theme.TextDim;
                 UI.FitPill(flareTagImg, flareTag, 14f);
             }
-            if (flare.gameObject.activeSelf != flareOn) flare.gameObject.SetActive(flareOn);
+            if (flare.gameObject.activeSelf != (flareOn || fcOn)) flare.gameObject.SetActive(flareOn || fcOn);
             // the flare strip tucks under the banner when both are up
             flare.anchoredPosition = new Vector2(0, banner.gameObject.activeSelf ? banner.anchoredPosition.y - banner.sizeDelta.y - 14f : banner.anchoredPosition.y);
-            if (flareOn && !saidFlare) { saidFlare = true; Say(Loc.T(SpaceWeather.IsFlare ? "flare_classes" : "cme_what")); }
+            if ((flareOn || fcOn) && !saidFlare) { saidFlare = true; Say(Loc.T(SpaceWeather.IsFlare ? "flare_classes" : "cme_what")); }
 
             if (tut < 4) Tutorial(m, a, found);
 

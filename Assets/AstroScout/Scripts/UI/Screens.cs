@@ -34,13 +34,15 @@ namespace AstroScout
         readonly System.Collections.Generic.List<int> qOrder = new System.Collections.Generic.List<int>();
         int quizIndex, quizRight; System.Action quizReport;
         Text rotTxt;
+        // forecast (Moon): predict when the real CME arrives
+        RectTransform forecast; Text fcTitle, fcBody, fcHint, fcTag; Image fcTagImg; readonly Button[] fcOpts = new Button[3]; float[] fcVals; System.Action<float> fcPick;
 
         static readonly Vector2 TL = new Vector2(0, 1), TC = new Vector2(0.5f, 1), C = new Vector2(0.5f, 0.5f), BL = new Vector2(0, 0), BC = new Vector2(0.5f, 0), BR = new Vector2(1, 0), TR = new Vector2(1, 1);
 
         public void Build(Game game)
         {
             g = game;
-            BuildTitle(); BuildMap(); BuildTravel(); BuildPause(); BuildSummary(); BuildQuiz(); BuildJournal(); BuildRotate();
+            BuildTitle(); BuildMap(); BuildTravel(); BuildPause(); BuildSummary(); BuildQuiz(); BuildForecast(); BuildJournal(); BuildRotate();
             Relabel();
             HideAll();
         }
@@ -509,6 +511,54 @@ namespace AstroScout
             UI.Focus(qNext);
         }
 
+        // ================================================================ forecast
+        // Lands on the Moon: a real DONKI CME, three arrival times; the pick becomes the countdown under the compass.
+        void BuildForecast()
+        {
+            forecast = UI.Fill(UI.Root, "Forecast");
+            var pt = Modal(forecast, new Vector2(1160, 900));
+            fcTitle = UI.Label(pt, "Title", "", TextStyle.H1, Theme.Primary, TextAnchor.MiddleCenter, TC, new Vector2(0, -70), new Vector2(1060, 76));
+            fcTitle.fontSize = 50;
+            fcTagImg = UI.Pill(pt, "Tag", "", Theme.Good, Theme.Ink, TC, new Vector2(0.5f, 0.5f), new Vector2(0, -136), 40, 0, out fcTag, 20);
+            fcBody = UI.Label(pt, "Body", "", TextStyle.Body, Theme.Text, TextAnchor.MiddleCenter, TC, new Vector2(0, -250), new Vector2(1040, 170));
+            fcBody.fontSize = 32;
+            var hb = UI.Surface(pt, "Hint", PanelStyle.Paper, TC, TC, new Vector2(0, -350), new Vector2(1000, 100), null, Theme.RadiusSm);
+            UI.Icon(hb.transform, "info", Theme.Ink, new Vector2(0, 0.5f), new Vector2(36, 0), 40);
+            fcHint = UI.TxtOn(UI.Fill(hb.transform, "T", 70, 10, 20, 10), "", 26, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
+            fcHint.resizeTextForBestFit = true; fcHint.resizeTextMinSize = 18; fcHint.resizeTextMaxSize = 26;
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                fcOpts[i] = UI.Btn(pt, "Forecast", "", BtnStyle.Secondary, TC, new Vector2(0, -540 - i * 112), new Vector2(760, 92), () => PickForecast(idx), "clock", 32);
+            }
+        }
+
+        public void ShowForecast(Mission m, System.Action<float> pick)
+        {
+            fcPick = pick; fcVals = m.ForecastOptions();
+            forecast.gameObject.SetActive(true); forecast.SetAsLastSibling();
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            string speed = Mathf.RoundToInt(m.fcEv.speed).ToString("N0", ci);
+            fcTitle.text = Loc.T("fc_title");
+            fcBody.text = Loc.F("fc_body", m.fcEv.t.ToString("d MMM yyyy, HH:mm 'UTC'", ci), speed);
+            fcHint.text = Loc.F("fc_hint", speed, Mathf.RoundToInt(m.fcEv.speed * 3600f).ToString("N0", ci));
+            fcTag.text = Loc.T(SpaceWeather.IsTest ? "tag_test" : SpaceWeather.IsLive ? "tag_live" : "tag_saved");
+            fcTagImg.color = SpaceWeather.IsTest ? Theme.Warn : SpaceWeather.IsLive ? Theme.Good : Theme.PanelHi;
+            fcTag.color = SpaceWeather.IsLive || SpaceWeather.IsTest ? Theme.Ink : Theme.Text;
+            UI.FitPill(fcTagImg, fcTag);
+            for (int i = 0; i < 3; i++) UI.SetLabel(fcOpts[i], Loc.F("fc_opt", Mathf.RoundToInt(fcVals[i])));
+            UI.Focus(fcOpts[0]);
+        }
+
+        void PickForecast(int i)
+        {
+            if (fcPick == null) return;
+            var p = fcPick; fcPick = null;
+            Sfx.Click();
+            forecast.gameObject.SetActive(false);
+            p(fcVals[i]);
+        }
+
         // ================================================================ journal
         void BuildJournal()
         {
@@ -564,6 +614,7 @@ namespace AstroScout
         {
             title.gameObject.SetActive(false); mapUi.gameObject.SetActive(false); travelUi.gameObject.SetActive(false);
             pause.gameObject.SetActive(false); summary.gameObject.SetActive(false); journal.gameObject.SetActive(false); quiz.gameObject.SetActive(false);
+            forecast.gameObject.SetActive(false); fcPick = null;
         }
 
         public void ShowTitle() { HideAll(); title.gameObject.SetActive(true); Relabel(); RefreshSuit(); UI.Focus(tPlay); }

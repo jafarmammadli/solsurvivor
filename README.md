@@ -11,6 +11,7 @@ A 3D exploration game for kids. A junior astronaut and the robot Bip walk on the
 - Four worlds you can walk on: the Moon, Mars (Jezero crater), Europa and Titan. Each one uses its real gravity, so a jump on the Moon really is six times higher than on Earth.
 - 24 discoveries. Scan one and you get a card: a short animation that explains it, one real number, and the source it came from.
 - Mission pressure that teaches planning: oxygen, power and radiation dose. Go far and you find more, but you must return to base in time. Bip carries you back if you run out, but the third rescue ends the mission.
+- **Forecaster: predict a real solar storm.** When you land on the Moon, Bip shows the fastest CME (a cloud of solar plasma) that NASA DONKI recorded in the last 30 days, with its real speed and date, and asks how long it takes to cross the 150 million km to you. Your answer becomes the countdown under the compass. The storm then arrives at the real time, distance ÷ speed. If you guessed too late you get only 6 seconds of warning; if you guessed too early you wait in the shelter for nothing. After the storm, Bip shows the maths. A forecast within 25% scores a bonus.
 - Each world has its own hazard: solar storms on the Moon, dust storms on Mars, Jupiter's radiation on Europa, cold and methane rain on Titan.
 - Science points with combos, a "perfect scan" timing bonus, and three bonus goals per world (for example "Ride out a storm in shelter").
 - A shelter panel during storms shows the nearest base or cave and how much dose the shield saved you.
@@ -29,7 +30,7 @@ A 3D exploration game for kids. A junior astronaut and the robot Bip walk on the
   | Titan | Glide (Dragonfly) | The wings sink slower |
 
   The mission report lists your suit mods and the strongest real flare you have ridden out in shelter.
-- For teachers: every visit appends one line of JSON to `ngss_telemetry/<date>.jsonl` in the game's data folder (`Application.persistentDataPath`). It records the survival decisions behind MS-PS4-2 (shielding), MS-ETS1-1 (trading power for oxygen or protection) and MS-ESS1-2 (real gravity), for example seconds spent in shelter during a storm, oxygen made with MOXIE and ice melted.
+- For teachers: every visit appends one line of JSON to `ngss_telemetry/<date>.jsonl` in the game's data folder (`Application.persistentDataPath`). It records the survival decisions behind MS-PS4-2 (shielding), MS-ETS1-1 (trading power for oxygen or protection) and MS-ESS1-2 (real gravity), for example seconds spent in shelter during a storm, oxygen made with MOXIE and ice melted, and the child's CME arrival forecast next to the real distance ÷ speed answer.
 - The trip starts with a rocket launch modelled on NASA's Artemis I (SLS on Mobile Launcher 1 at pad 39B).
 - A quiz of up to three questions and a three-star mission report at the end of every visit.
 
@@ -56,7 +57,9 @@ A gamepad works too. The first mission has a four-step tutorial.
 - the storm warning shows the event, for example "Real flare: M3.5 on 5 Nov 2026 (NASA DONKI)", with a "LIVE NASA DATA" tag;
 - Bip explains what flare classes mean (A, B, C, M, X, each ten times stronger than the one before).
 
-**Real Sun option.** Turn it on and storms follow the Sun itself: every eruption from the last month, replayed with the real time between them (one real day = 20 seconds of mission).
+The game also keeps every CME from that window with its speed (DONKI's most accurate analysis) for the Forecaster, saved for offline use. Until one online run has saved CMEs, the Moon has no forecast panel and the storm comes at a random time as before.
+
+**Real Sun option.** Turn it on (no forecast panel in this mode) and storms follow the Sun itself: every eruption from the last month, replayed with the real time between them (one real day = 20 seconds of mission).
 
 The game never waits for the network. Offline it uses the last result it saved, and on a first run with no internet a built-in real event (the X9.0 flare of 3 October 2024). The tag then reads "saved data".
 

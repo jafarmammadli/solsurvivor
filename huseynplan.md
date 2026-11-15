@@ -19,6 +19,13 @@ Everything of yours is merged: the QA pass, the UI restyle and `huseyn/juice`. F
 - [ ] **Check the "fast" goal and the storm on the Moon by hand.** "Back at base under 3:00" with half the finds, while the first storm comes at 90–110 s and lasts about 45 s with its warning. Make sure both can happen in one human run; change only numbers.
 - [ ] **Q&A:** you answer the DONKI questions. The five bullets below (§0) go into Jafar's Q&A sheet as they are. Add one line on the Real Sun option (what "replay" means, one real day = how many seconds).
 
+**Heads-up (15 Nov, Jafar, branch `jafar/scan-to-survive`): Forecaster.** You and Seymur were away, so Jafar (with Claude) edited your files for the new core mechanic. When you land on the Moon (Real Sun off), a panel shows the fastest real DONKI CME of the last 30 days and asks how long it takes to reach the Moon: 3 choices, the truth, half and double. Your answer becomes the countdown under the compass. The storm then hits at the real time (distance ÷ speed, mapped to 60–150 s of mission). A late guess cuts the warning to 6 s. After All clear, Bip shows the maths, and a forecast within 25% earns +300. Changes:
+- `SpaceWeather.cs`: `SunDistKm`, `TransitHours()` (now also used by `TryArriving`), `Cmes` list plus `ForecastCme()`. The CME list is now always fetched, even when FLR works, and saved under `astroscout_spaceweather_cme`.
+- `Mission.cs`: forecast fields, `ForecastOptions/SetForecast/ForecastReveal`, `ForecastEta`; `HazardEta`, the warning length and the All-clear line use them. NGSS log: `forecastH`, `trueH`.
+- `Game.cs`: `forecastOpen`, `CloseForecast()`; Esc does nothing while the panel is open.
+- `DevHooks.cs`: `cme <km/s>` (a TEST CME, for offline rehearsal), `forecast right|early|late`; `bot` answers right; `weather` logs `cmes=`.
+- Real Sun on: no panel, the old replay. No CME saved yet (first run offline): no panel, the old random 90–110 s storm.
+
 **Heads-up (15 Nov, Jafar, branch `jafar/scan-to-survive`):** Jafar edited your files for Scan-to-Survive. Changes:
 - `Data.cs`: `DiscoveryDef.mod/o2Gain/powGain`, `WorldDef.tool`, `Data.Mods`.
 - `Mission.cs`: suit mods, `Action()`, `NearestShelter()`, NGSS log in `Finish`.
@@ -340,3 +347,8 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 - **Don't touch `SampleScene.unity`** — everything is built in code. No scene commits.
 - **Branch**: work on `huseyn/<topic>`, merge to `main` only after pressing Play with no console errors.
 - **Demo device**: before the final submit, test on a real Android or iPhone if possible. Device Simulator is not a substitute.
+
+## Cross-owner change from Jafar (15 Nov, `jafar/scan-to-survive`)
+- `Player/CameraRig.cs`: new `indoor` flag; inside a habitat the camera tilts to at least 50° and comes in to 7 m so the walls never block the view.
+- `Core/Game.cs`: one line sets `rig.indoor = world.Indoors(...)` before `rig.Tick`.
+- Standing inside a habitat counts as `InBase` (shelter and refill). Bot careful on the Moon still finishes 6/6 with 0 rescues; Self Check passes.

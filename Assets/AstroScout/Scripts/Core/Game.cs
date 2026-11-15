@@ -177,7 +177,20 @@ namespace AstroScout
             hud.Bind(world); hud.Show(true);
             screens.HideAll();
             mode = Mode.World;
+            forecastOpen = false;
             mission.Begin();
+            // Forecaster: the game waits while the player predicts when the real CME arrives
+            if (mission.forecastNeeded) { forecastOpen = true; paused = true; Time.timeScale = 0f; screens.ShowForecast(mission, CloseForecast); }
+        }
+
+        public bool forecastOpen;
+
+        public void CloseForecast(float hours)
+        {
+            if (!forecastOpen) return;
+            forecastOpen = false; paused = false; Time.timeScale = 1f;
+            screens.HideAll();
+            mission.SetForecast(hours);
         }
 
         // ---------------------------------------------------------------- update
@@ -214,12 +227,13 @@ namespace AstroScout
                     break;
                 case Mode.World:
                     if (photoMode) { if (GameInput.PauseDown) { SetPhoto(false); break; } PhotoCam(Time.unscaledDeltaTime); bip.Tick(dt, astro, cam.transform.position); world.Tick(dt, cam, astro.transform.position); break; }
-                    if (GameInput.PauseDown && !card.IsOpen) { if (paused) ClosePause(); else OpenPause(); }
+                    if (GameInput.PauseDown && !card.IsOpen && !forecastOpen) { if (paused) ClosePause(); else OpenPause(); }
                     if (paused || card.IsOpen) { hud.Tick(mission, astro, rig); break; }
                     astro.Tick(dt, rig.Forward, world, mission.power > 0f);
                     mission.Tick(dt);
                     world.refilling = mission.inBase && (mission.o2 < 99.5f || mission.power < 99.5f);
                     world.shield = mission.stormActive ? 1f : 0f;
+                    rig.indoor = world.Indoors(astro.transform.position);
                     rig.Tick(dt, astro, world.land);
                     var nearPoi = world.NearestUnfound(astro.transform.position);
                     bip.lookTarget = nearPoi != null ? nearPoi.root : null;

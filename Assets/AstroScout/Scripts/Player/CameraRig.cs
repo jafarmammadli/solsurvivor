@@ -9,7 +9,7 @@ namespace AstroScout
         public float yaw = 0f, pitch = 16f, dist = 7.5f;
         float idleTimer, curDist = 7.5f;   // curDist glides toward dist (scroll / pinch sets dist)
         Vector3 focus, focusVel;
-        public bool cinematic;
+        public bool cinematic, indoor;
         float punch, punchShown;   // FOV kick on a discovery, added on top of whatever FOV the camera has
 
         public void Punch(float k) { punch = Mathf.Max(punch, k); }
@@ -34,7 +34,9 @@ namespace AstroScout
             }
             else idleTimer += dt;
             dist = Mathf.Clamp(dist + GameInput.Zoom * 8f, 3f, 18f);   // ~1 m per mouse-wheel notch
-            curDist = Mathf.Lerp(curDist, dist, 1f - Mathf.Exp(-dt * 10f));
+            // inside a habitat (roof hidden) look down from above so the walls never block the view
+            if (indoor) pitch = Mathf.MoveTowards(pitch, Mathf.Max(pitch, 50f), dt * 120f);
+            curDist = Mathf.Lerp(curDist, indoor ? Mathf.Min(dist, 7f) : dist, 1f - Mathf.Exp(-dt * 10f));
 
             // gently swing behind the astronaut while walking
             float sp = a.speed01;

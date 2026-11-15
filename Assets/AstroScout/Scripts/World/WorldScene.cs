@@ -128,6 +128,15 @@ namespace AstroScout
             }
             // flat areas: base and discovery sites
             land.AddFlat(new Vector2(-3, 2), 17f, 8f);
+            // Moon and Mars bases are full size: a bigger habitat, and the big lander sets down on its own
+            // field away from the habitat (real plans do this so the engine blast does not sandblast the base).
+            if (def.id == "moon" || def.id == "mars")
+            {
+                domeCenter = def.id == "moon" ? new Vector2(-19f, 6f) : new Vector2(-20f, 5f);
+                domeZone = def.id == "moon" ? 9f : 8.5f;
+                land.AddFlat(domeCenter, 10f, 6f);
+                land.AddFlat(LandingField, 10f, 8f);
+            }
             foreach (var d in def.disc)
             {
                 if (d.auto) continue;
@@ -295,18 +304,46 @@ namespace AstroScout
             var bt = Gfx.Obj("Base", transform, Ground(0, 0)).transform;
             Models.RefillPad(bt, out padRing);
             padRingMat = padRing.sharedMaterial = Gfx.Emissive(Gfx.Hex("#4cc9f0"), Gfx.Hex("#4cc9f0"), 2f);
-            var lander = Models.Lander(bt, def.accent);
-            lander.localPosition = new Vector3(-4f, 0, -2f);
-            lander.localRotation = Quaternion.Euler(0, 160f, 0);
-            blockers.Add(new Blocker { c = new Vector2(-4f, -2f), r = 2.3f, top = 6f });
-
-            var dome = Models.Dome(transform, def.accent);
-            dome.position = Ground(domeCenter.x, domeCenter.y) - Vector3.up * 0.3f;
-            dome.rotation = Quaternion.Euler(0, -90f, 0);
-            blockers.Add(new Blocker { c = domeCenter, r = 4.1f, top = 3.2f });
+            // each base follows the real NASA plan or concept for its world
+            // Near real size (1 unit = 1 m). The habitat door faces the pad.
+            Models.Hab h; Vector3 shieldSize = new Vector3(13f, 10f, 13f);
+            Vector2 c = domeCenter;
+            switch (def.id)
+            {
+                case "moon":   // Artemis Base Camp: crew lander, surface habitat, solar mast, terrain vehicle, fission power
+                    Prop(Models.MoonLander(transform, def.accent), LandingField, 49f, 6.6f, 51f);
+                    h = Models.MoonHab(transform, def.accent, def.ground);
+                    shieldSize = new Vector3(21f, 12f, 14f);
+                    Prop(Models.SolarMast(transform), new Vector2(-14f, -6f), 30f, 1.2f, 19f);
+                    Prop(Models.Rover(transform, def.accent), new Vector2(-6f, 14f), 70f, 2.2f, 2.6f);
+                    Prop(Models.FissionPower(transform), new Vector2(-22f, 38f), 0f, 2.8f, 11f);
+                    break;
+                case "mars":   // crewed Mars Ascent Vehicle, Mars Dune Alpha (CHAPEA), solar field
+                    Prop(Models.MarsMav(transform, def.accent), LandingField, 50f, 6.2f, 15f);
+                    h = Models.DuneAlpha(transform, def.accent);
+                    shieldSize = new Vector3(16f, 11f, 17f);
+                    var field = new Vector2(-4f, -18f);
+                    Prop(Models.SolarField(transform), field, 0f, 2.8f, 2f);
+                    blockers.Add(new Blocker { c = field + new Vector2(-4.5f, 0), r = 2.8f, top = 2f });
+                    blockers.Add(new Blocker { c = field + new Vector2(4.5f, 0), r = 2.8f, top = 2f });
+                    break;
+                case "europa": // Europa Lander concept on the pad
+                    OnPad(Models.EuropaLander(bt, def.accent), 3.5f);
+                    h = Models.DomeHab(transform, def.accent);
+                    break;
+                case "titan":  // Dragonfly rotorcraft on the pad
+                    OnPad(Models.Dragonfly(bt, def.accent), 2f);
+                    h = Models.DomeHab(transform, def.accent);
+                    break;
+                default:
+                    OnPad(Models.Lander(bt, def.accent), 6f);
+                    h = Models.DomeHab(transform, def.accent);
+                    break;
+            }
+            PlaceHab(h, c);
             // storm shield over the habitat: hidden until particles hit
             shieldMat = Gfx.Hologram(Gfx.Hex("#4cc9f0"), 1.6f, 22f);
-            shieldT = Gfx.MeshObj("Shield", MeshKit.Sphere(24, 32), shieldMat, transform, Ground(domeCenter.x, domeCenter.y), new Vector3(11f, 8.6f, 11f), false, false).transform;
+            shieldT = Gfx.MeshObj("Shield", MeshKit.Sphere(24, 32), shieldMat, transform, Ground(c.x, c.y), shieldSize, false, false).transform;
             shieldT.gameObject.SetActive(false);
 
             // the shield vest only matters where radiation is the hazard
@@ -317,10 +354,79 @@ namespace AstroScout
             blockers.Add(new Blocker { c = vestPos, r = 0.5f, top = 2.2f });
         }
 
+        // Moon and Mars: the big lander's own field, about 45 m from the pad
+        static readonly Vector2 LandingField = new Vector2(-40f, -12f);
+
+        void OnPad(Transform lander, float top)
+        {
+            lander.localPosition = new Vector3(-4f, 0, -2f);
+            lander.localRotation = Quaternion.Euler(0, 160f, 0);
+            blockers.Add(new Blocker { c = new Vector2(-4f, -2f), r = 2.3f, top = top });
+            StaticBatchingUtility.Combine(lander.gameObject);
+        }
+
+        void Prop(Transform t, Vector2 at, float yaw, float r, float top)
+        {
+            t.position = Ground(at.x, at.y);
+            t.rotation = Quaternion.Euler(0, yaw, 0);
+            blockers.Add(new Blocker { c = at, r = r, top = top });
+            StaticBatchingUtility.Combine(t.gameObject);
+        }
+
+        // ---- walk-in habitat: walls from the outline, furniture as blockers, roof hides and door slides while you are near
+        struct Wall { public Vector2 a, b; public float top; }
+        readonly List<Wall> walls = new List<Wall>();
+        Models.Hab hab; Vector3 doorShut, doorLocal; float doorK; bool roofHidden;
+
+        void PlaceHab(Models.Hab h, Vector2 c)
+        {
+            hab = h;
+            h.root.position = Ground(c.x, c.y) - Vector3.up * 0.3f;
+            h.root.rotation = Quaternion.Euler(0, -90f, 0);   // the door (local -z) faces the pad
+            float top = h.root.position.y + h.wallTop;
+            for (int i = 0; i < h.poly.Length; i++)
+            {
+                if (i == h.doorEdge) continue;
+                walls.Add(new Wall { a = Flat(h.root.TransformPoint(X0Z(h.poly[i]))), b = Flat(h.root.TransformPoint(X0Z(h.poly[(i + 1) % h.poly.Length]))), top = top });
+            }
+            foreach (var p in h.props) blockers.Add(new Blocker { c = Flat(h.root.TransformPoint(new Vector3(p.x, 0, p.y))), r = p.z, top = 2.2f });
+            var d = (h.poly[h.doorEdge] + h.poly[h.doorEdge + 1]) * 0.5f; doorLocal = new Vector3(d.x, 0, d.y);
+            // the door moves, so it leaves the static batch
+            h.door.SetParent(transform, true); doorShut = h.door.position;
+            StaticBatchingUtility.Combine(h.root.gameObject);
+        }
+
+        static Vector3 X0Z(Vector2 v) { return new Vector3(v.x, 0, v.y); }
+        static Vector2 Flat(Vector3 v) { return new Vector2(v.x, v.z); }
+
+        // inside the habitat outline (airlock included) and under its roof
+        public bool Indoors(Vector3 p)
+        {
+            if (hab == null) return false;
+            var l = hab.root.InverseTransformPoint(p);
+            if (l.y > hab.wallTop) return false;
+            bool inside = false; var poly = hab.poly;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                if ((poly[i].y > l.z) != (poly[j].y > l.z) && l.x < (poly[j].x - poly[i].x) * (l.z - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x) inside = !inside;
+            return inside;
+        }
+
+        void TickHab(float dt, Vector3 player)
+        {
+            if (hab == null) return;
+            bool inside = Indoors(player);
+            if (inside != roofHidden) { roofHidden = inside; hab.roof.gameObject.SetActive(!inside); }
+            var l = hab.root.InverseTransformPoint(player);
+            bool near = (new Vector2(l.x - doorLocal.x, l.z - doorLocal.z)).magnitude < 3.5f && l.y < hab.wallTop;
+            if (near && doorK <= 0f) Sfx.Whoosh();
+            doorK = Mathf.MoveTowards(doorK, near ? 1f : 0f, dt * 2.5f);
+            hab.door.position = doorShut + Vector3.up * (Mathf.SmoothStep(0f, 1f, doorK) * 2.3f);
+        }
+
         public bool InBase(Vector3 p)
         {
             var q = new Vector2(p.x, p.z);
-            return (q - padCenter).magnitude < padR || (q - domeCenter).magnitude < domeZone;
+            return (q - padCenter).magnitude < padR || (q - domeCenter).magnitude < domeZone || Indoors(p);
         }
 
         bool HasVest { get { return def.hazard == Hazard.Radiation; } }
@@ -672,6 +778,17 @@ namespace AstroScout
                     p.x = b.c.x + n.x * min; p.z = b.c.y + n.y * min;
                 }
             }
+            // habitat walls: push out of a thin segment on whichever side you are
+            for (int i = 0; i < walls.Count; i++)
+            {
+                var w = walls[i]; if (p.y >= w.top) continue;
+                Vector2 q = new Vector2(p.x, p.z), ab = w.b - w.a;
+                Vector2 near = w.a + ab * Mathf.Clamp01(Vector2.Dot(q - w.a, ab) / ab.sqrMagnitude);
+                Vector2 d = q - near; float min = radius + 0.1f;
+                if (d.sqrMagnitude >= min * min) continue;
+                Vector2 n = d.sqrMagnitude > 1e-8f ? d.normalized : new Vector2(-ab.y, ab.x).normalized;
+                p.x = near.x + n.x * min; p.z = near.y + n.y * min;
+            }
             Vector2 flat = new Vector2(p.x, p.z);
             if (flat.magnitude > 128f) { flat = flat.normalized * 128f; p.x = flat.x; p.z = flat.y; }
         }
@@ -712,6 +829,7 @@ namespace AstroScout
             if (lakeMat != null) lakeMat.SetTextureOffset("_BaseMap", new Vector2(t * 0.004f, t * 0.002f));
             if (prints != null) prints.Tick();
             TickSolarStorm(dt, cam);
+            TickHab(dt, playerPos);
             if (streaks != null) streaks.Tick(dt, playerPos, cam);
             TintSkyForDust();
         }

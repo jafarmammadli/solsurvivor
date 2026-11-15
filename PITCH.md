@@ -19,19 +19,21 @@ Drafts for the slides, the 30-second video and the Space Apps form. Things in [s
 - You are a junior astronaut with a robot friend, Bip. Walk on the Moon, Mars, Europa and Titan.
 - Find 24 real discoveries. Each one gives a card: a short animation, one real number, the source.
 - Oxygen, power and radiation make you plan: go far to find more, but get home in time.
+- **Forecaster (the core idea):** you land on the Moon and Bip shows a real CME that NASA recorded this month: its date and its speed. You predict how long it takes to reach you (distance ÷ speed). Your forecast becomes your countdown, and the real physics decides when the storm hits. Guess too late and you get 6 seconds of warning. Afterwards Bip shows the maths. Kids don't read about space weather; they forecast it, the way NOAA's forecasters do.
 - **Scan-to-Survive:** every discovery is also a survival tool. Scan the LRO pit and the cave is pinned as a storm shelter. Scan the polar ice and you get oxygen, and can melt more in the dark crater. Scan MOXIE and you can turn power into air.
 - Picture: the solar system map next to a discovery card.
 
 **3. Real NASA and ESA data, and live DONKI**
 - Every card names its source: NASA fact sheets, LRO, Perseverance, MOXIE, Ingenuity, Juno, Europa Clipper, Cassini, ESA Huygens.
 - Each world uses its real gravity. You feel the difference when you jump.
-- **Live:** the Moon's solar storm is a real flare from NASA DONKI, fetched when the game starts. Today's is [M3.5, 5 Nov 2026 — check on the day]. A stronger flare means more radiation in the game.
+- **Live:** the Forecaster question uses the fastest real CME from NASA DONKI in the last 30 days, with DONKI's measured speed. The storm's strength comes from a real flare from NASA DONKI, fetched when the game starts. Today's is [M3.5, 5 Nov 2026 — check on the day]. A stronger flare means more radiation in the game.
 - Offline it falls back to saved data and says so on screen. We never fake the "LIVE" tag.
 - Picture: the storm warning with "Real flare: M3.5 on 5 Nov 2026 (NASA DONKI)" and the LIVE NASA DATA tag.
 
 **4. Live demo (60 to 90 seconds)**
-- Map → launch to the Moon → walk and jump → scan one discovery → card.
-- Trigger the storm, point at the real flare line, run to shelter.
+- Map → launch to the Moon → **Forecast panel: read the real CME speed out loud, pick the right answer** → walk and jump → scan one discovery → card.
+- Point at the countdown under the compass ("that is my forecast"), trigger the storm, run to shelter. After All clear, Bip shows distance ÷ speed and "Good forecast +300".
+- Real Sun must be OFF for the panel (title screen button). Before the demo, press Play once with Wi-Fi so the CMEs are saved. If the venue has no internet and no CME is saved, the panel is skipped; do not use the `cme` dev command on stage, because it is labelled TEST.
 - Return to base → quiz → mission report with stars.
 - Backup: the 30-second video, in case the laptop or the network fails. Test the venue Wi-Fi first; if DONKI is unreachable the tag will read "saved data", and we say that out loud.
 
@@ -63,7 +65,7 @@ Clips to ask Seymur for: title orbit, map and launch, travel and landing, a Moon
 
 **High-level summary (about 100 words)**
 
-SolSurvivor is a 3D exploration game that lets children feel real space science instead of reading it. A junior astronaut and the robot Bip walk on the Moon, Mars, Europa and Titan under each world's real gravity, and scan 24 discoveries. Each discovery opens a card with a short animation, one real number and its NASA or ESA source. Oxygen, power and radiation make the player plan every trip. The Moon's solar storm is driven by a real solar flare fetched live from NASA's DONKI space-weather database, so the danger in the game changes with the real Sun.
+SolSurvivor is a 3D exploration game that lets children feel real space science instead of reading it. A junior astronaut and the robot Bip walk on the Moon, Mars, Europa and Titan under each world's real gravity, and scan 24 discoveries. Each discovery opens a card with a short animation, one real number and its NASA or ESA source. Oxygen, power and radiation make the player plan every trip. On the Moon, children become space weather forecasters: they take a real coronal mass ejection fetched live from NASA's DONKI database, work out from its measured speed when it will arrive, and bet their walk on that forecast.
 
 **Detailed project description**
 
@@ -71,13 +73,15 @@ What it does. The player picks a world on a solar system map, flies there, and e
 
 How it teaches. The numbers are not decoration: they are the rules. Gravity is each world's real value, so jumps differ. Oxygen runs down faster when you run. Radiation dose climbs outside shelter, and a shield vest lowers it but slows you down. On Mars a dust storm dims the Sun and solar power refills slowly. Children learn by making the trade-offs real explorers make. With Scan-to-Survive, each discovery also changes the rules: the LRO pit becomes a pinned storm shelter, polar ice and MOXIE make oxygen at a power cost, and Europa Clipper's vault becomes armour. Every visit writes one line of NGSS learning evidence (MS-PS4-2, MS-ETS1-1, MS-ESS1-2) to a local file for teachers.
 
+Forecaster. On landing, Bip shows the fastest CME that DONKI recorded in the last 30 days: when it left the Sun and its measured speed. The child picks how long it needs to cross 150 million km (three choices; a tip gives the distance it covers per hour). That answer becomes the countdown on screen, but the storm arrives at the real time, distance ÷ speed. A forecast that is too late leaves only 6 seconds to reach shelter, and one that is too early wastes exploring time. After the storm Bip shows the calculation, and the guess and the true value go into the teachers' NGSS log.
+
 Live space weather. At start-up the game requests the last 30 days from NASA DONKI and keeps the strongest solar flare. Its class scales the Moon storm's radiation and the warning time, and the warning shows the real event and date with a "LIVE NASA DATA" tag. Bip explains what flare classes mean. If there is no internet the game uses the last saved event, or a built-in real one (the X9.0 flare of 3 October 2024), and labels it "saved data". During a storm a shelter panel points to the nearest base or cave and shows how much dose the shield saved. A "Real Sun" option replays every eruption of the last month with the real time between them (one real day = 20 seconds).
 
 How it is built. Unity 6 (URP), C#. Everything is generated from code at run time: terrain, models, textures, interface, sound effects and music. The only imported assets are the open-source Nunito font and NASA's star map. The rocket launch is modelled on NASA's Artemis I. It runs with keyboard, gamepad and touch.
 
 **Space agency data used**
 
-- NASA DONKI (Space Weather Database Of Notifications, Knowledge, Information), via api.nasa.gov: solar flares and coronal mass ejections, fetched live.
+- NASA DONKI (Space Weather Database Of Notifications, Knowledge, Information), via api.nasa.gov: solar flares and coronal mass ejections (start time and measured speed) fetched live.
 - NASA Planetary Fact Sheets (Moon, Mars, Jupiter and Saturn systems): gravity, distances, temperatures, day lengths.
 - NASA Lunar Reconnaissance Orbiter: temperatures in lunar pits. NASA/JPL: water ice at the lunar poles.
 - NASA/JPL Mars 2020: Perseverance (Jezero lake delta), MOXIE (oxygen from CO₂), Ingenuity (72 flights).

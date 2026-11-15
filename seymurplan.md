@@ -170,3 +170,7 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 - [ ] Map shows unlocked / completed worlds (locked state not needed while `UnlockAll` is on).
 - [ ] Travel shows the destination system and is skippable.
 - [ ] No Console errors from my files. Screenshots and clips delivered to Jafar.
+
+## Cross-owner change from Jafar (15 Nov, `jafar/scan-to-survive`)
+- `World/Models.cs`: habitats are walk-in now (`Models.Hab`: `MoonHab`, `DuneAlpha`, `DomeHab` replaces `Dome`). Hollow walls, floor, furniture, a sliding airlock door and a `roof` group that hides while you are inside. Fixed: Dune Alpha vaults stuck out past the walls, the HLS steel blew out to white, the Moon berm sphere left dark shards, the Dragonfly power unit was a black blob.
+- `World/WorldScene.cs`: `PlaceHab`, wall segments in `Collide`, `Indoors(p)`, `TickHab` (roof + door). `InBase` also counts `Indoors`.
