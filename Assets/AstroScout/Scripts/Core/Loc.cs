@@ -39,7 +39,6 @@ namespace AstroScout
             { "close", "Close" },
             { "skip", "Skip" },
             { "back", "Back" },
-            { "credits_ai", "Code and text written with AI help (Claude). Facts come from NASA, ESA and science papers." },
 
             // map
             { "map_title", "Solar System" },

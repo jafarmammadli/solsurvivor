@@ -653,7 +653,7 @@ namespace AstroScout
             UI.SetLabel(tPlay, Loc.T("play")); UI.SetLabel(tJournal, Loc.T("journal"));
             UI.SetLabel(tSound, Loc.T(Save.Sound ? "sound_on" : "sound_off"));
             UI.SetLabel(tReal, Loc.T(Save.RealStorms ? "real_on" : "real_off"));
-            tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_ai") + "   ·   " + Loc.T("credits_event");
+            tSuit.text = Loc.T("suit"); tCredits.text = Loc.T("credits_event");
             mTitle.text = Loc.T("map_title"); mHint.text = Loc.T("map_hint"); mMisHead.text = Loc.T("missions"); mScale.text = Loc.T("map_scale");
             if (selected != null) ShowPlanet(selected);
             pTitle.text = Loc.T("paused");
