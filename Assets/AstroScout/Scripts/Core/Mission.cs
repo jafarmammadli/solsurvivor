@@ -472,7 +472,7 @@ namespace AstroScout
                 case Hazard.SolarStorm:
                     if (hazardPhase == 0 && (realMode != Save.RealStorms || planVersion != SpaceWeather.Version)) PlanStorms(false);
                     hazardTimer -= dt;
-                    if (hazardPhase == 0 && hazardTimer <= 0f) { StartStormEvent(); hazardPhase = 1; hazardTimer = fcPending ? fcWarn : SpaceWeather.StormWarnTime; beepTimer = 4f; hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }
+                    if (hazardPhase == 0 && hazardTimer <= 0f) { StartStormEvent(); hazardPhase = 1; hazardTimer = fcPending ? fcWarn : SpaceWeather.StormWarnTime; beepTimer = 4f; if (!sheltered) hud.Say(Data.BipStormWarn, true); Sfx.Warn(); }   // already safe: no "run to the base!" under a "You are sheltered" banner
                     else if (hazardPhase == 1)
                     {
                         hud.SetBanner(Loc.F("storm_in", Mathf.CeilToInt(hazardTimer)), Theme.Warn);

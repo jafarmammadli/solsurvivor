@@ -182,13 +182,9 @@ Done and verified in the Editor (self check passes, all 4 worlds load, bot loop 
 - Key hints fade out 20 s into a mission once the tutorial is seen (`UI/HUD.cs`).
 - **Cross-owner, your file:** `Models.FloorLight` takes an intensity; the Moon habitat lamp is 7 (was 2.2) because the room was near black.
 
-Left, found in the screenshot sweep (`DevBridge/shots/p_*`, `q_*`, `r_*`), most visible first:
-- [ ] Look inside the Mars, Europa and Titan habitats and tune their `FloorLight` the same way if they read dark at other Sun angles. Only the Moon was changed.
-- [ ] Moon: shadow edges on the flat-shaded terrain are jagged in wide shots (`real_moon_wide.png`). Shadow distance or cascade settings in `/Assets/Settings`.
-- [ ] The suit-tool button ("Mini-MOXIE: OFF [E]") is large and sits just under the screen centre all mission (`r_bot1.png`). Smaller, or only while it can be used. It is in `UI/HUD.cs` (Jafar's file, go ahead).
-- [ ] Quiz panel: the lower third is empty until an answer is picked (`r_summary_full.png`). Shrink the panel or centre the answers (`UI/Screens.cs`).
-- [ ] Bip's bubble can be stale: it still says "run to the base" under a "You are sheltered" banner (`p_storm.png`). Clear the bubble when the banner turns Good (`UI/HUD.cs`).
-- [ ] Map: the hint line under "Solar System" runs into the Uranus label at some orbit positions (`p_select.png`).
-- [ ] The journal opened with the `journal` dev command over a world shows the HUD through the scrim (`p_journal.png`). Check it from the title and the map, where players open it.
-- [ ] Nobody has listened to the game yet (music loop, find chime, storm warning). Not checkable from here.
-- [ ] Touch: only one Europa frame was checked (`q_touch.png`, looks fine). The 15-minute Device Simulator check is still open.
+Second pass (Jafar, same day): the "left" list is closed, nothing here waits for you.
+- Done: suit-tool button is smaller (380x72, `UI/HUD.cs`); map hint is one short line (`Loc.cs`); Bip no longer says "run to the base" when the storm warning starts while you are already sheltered (`Mission.cs`, Huseyn's file).
+- Checked, no change needed: Mars, Europa and Titan habitat interiors read fine; the journal is fine from the title and the map (the HUD showing through was only the dev command opening it over a world).
+- Left as they are: the zigzag crater rims in wide Moon shots are the low-poly terrain itself, not a shadow setting (the terrain mesh rewrite is on the Cut list); the quiz panel keeps its size so nothing jumps when the answer text appears.
+- Verified: bot full loop on all 4 worlds, 0 Console errors.
+- Still open, needs a person: listen to the audio once; the 15-minute touch check in the Device Simulator.

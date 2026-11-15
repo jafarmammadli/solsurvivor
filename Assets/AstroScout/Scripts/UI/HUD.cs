@@ -185,7 +185,7 @@ namespace AstroScout
             vestBtn = UI.Btn(root, "Vest", "", BtnStyle.Secondary, new Vector2(0.5f, 0), new Vector2(-270, 330), new Vector2(500, 92), onVest, "shield", 30);
             finishBtn = UI.Btn(root, "Finish", "", BtnStyle.Good, new Vector2(0.5f, 0), new Vector2(270, 330), new Vector2(500, 92), onFinish, "check", 30);
             // suit mod / ice extraction (Scan-to-Survive): same slot as the vest button, which only shows inside the base
-            toolBtn = UI.Btn(root, "Tool", "", BtnStyle.Secondary, new Vector2(0.5f, 0), new Vector2(-270, 330), new Vector2(500, 92), onTool, "shield", 30);
+            toolBtn = UI.Btn(root, "Tool", "", BtnStyle.Secondary, new Vector2(0.5f, 0), new Vector2(-330, 316), new Vector2(380, 72), onTool, "shield", 26);   // up all mission: kept small so the centre stays clear
             vestBtn.gameObject.SetActive(false); finishBtn.gameObject.SetActive(false); toolBtn.gameObject.SetActive(false);
 
             // ---- touch controls: bottom-left stick, bottom-right jump + scan

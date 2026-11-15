@@ -352,3 +352,6 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 - `Player/CameraRig.cs`: new `indoor` flag; inside a habitat the camera tilts to at least 50° and comes in to 7 m so the walls never block the view.
 - `Core/Game.cs`: one line sets `rig.indoor = world.Indoors(...)` before `rig.Tick`.
 - Standing inside a habitat counts as `InBase` (shelter and refill). Bot careful on the Moon still finishes 6/6 with 0 rescues; Self Check passes.
+
+## Cross-owner change from Jafar (15 Nov, polish pass)
+- `Core/Mission.cs`: the storm warning line only makes Bip speak when the player is not already sheltered (`if (!sheltered) hud.Say(Data.BipStormWarn, true)`). The warning sound and the banner are unchanged.

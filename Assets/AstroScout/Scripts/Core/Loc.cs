@@ -44,7 +44,7 @@ namespace AstroScout
             // map
             { "map_title", "Solar System" },
             { "map_all", "All planets" },
-            { "map_hint", "Glowing rings mark worlds you can land on: pick one, then Launch!" },
+            { "map_hint", "Pick a glowing world, then Launch!" },
             { "map_next", "{0} · next mission" },
             { "missions", "Missions" },
             { "mis_next", "{0}  ← next" },
