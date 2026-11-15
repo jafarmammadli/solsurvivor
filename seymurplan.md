@@ -174,3 +174,21 @@ Per-world look is driven by `WorldDef` fields in `Data.cs:17-37` (Huseyn's file)
 ## Cross-owner change from Jafar (15 Nov, `jafar/scan-to-survive`)
 - `World/Models.cs`: habitats are walk-in now (`Models.Hab`: `MoonHab`, `DuneAlpha`, `DomeHab` replaces `Dome`). Hollow walls, floor, furniture, a sliding airlock door and a `roof` group that hides while you are inside. Fixed: Dune Alpha vaults stuck out past the walls, the HLS steel blew out to white, the Moon berm sphere left dark shards, the Dragonfly power unit was a black blob.
 - `World/WorldScene.cs`: `PlaceHab`, wall segments in `Collide`, `Indoors(p)`, `TickHab` (roof + door). `InBase` also counts `Indoors`.
+
+## Polish pass by Jafar (15 Nov, `jafar/scan-to-survive`): what is done and what is left for you
+Done and verified in the Editor (self check passes, all 4 worlds load, bot loop on the Moon and Mars, 0 Console errors):
+- Mission report: the lesson box no longer clips (`UI/Screens.cs`).
+- Short buttons keep their label on one line (`BtnLayout.Apply` in `UI/UIKit.cs`); fixes "Real Sun: on" on the title and pause screens.
+- Key hints fade out 20 s into a mission once the tutorial is seen (`UI/HUD.cs`).
+- **Cross-owner, your file:** `Models.FloorLight` takes an intensity; the Moon habitat lamp is 7 (was 2.2) because the room was near black.
+
+Left, found in the screenshot sweep (`DevBridge/shots/p_*`, `q_*`, `r_*`), most visible first:
+- [ ] Look inside the Mars, Europa and Titan habitats and tune their `FloorLight` the same way if they read dark at other Sun angles. Only the Moon was changed.
+- [ ] Moon: shadow edges on the flat-shaded terrain are jagged in wide shots (`real_moon_wide.png`). Shadow distance or cascade settings in `/Assets/Settings`.
+- [ ] The suit-tool button ("Mini-MOXIE: OFF [E]") is large and sits just under the screen centre all mission (`r_bot1.png`). Smaller, or only while it can be used. It is in `UI/HUD.cs` (Jafar's file, go ahead).
+- [ ] Quiz panel: the lower third is empty until an answer is picked (`r_summary_full.png`). Shrink the panel or centre the answers (`UI/Screens.cs`).
+- [ ] Bip's bubble can be stale: it still says "run to the base" under a "You are sheltered" banner (`p_storm.png`). Clear the bubble when the banner turns Good (`UI/HUD.cs`).
+- [ ] Map: the hint line under "Solar System" runs into the Uranus label at some orbit positions (`p_select.png`).
+- [ ] The journal opened with the `journal` dev command over a world shows the HUD through the scrim (`p_journal.png`). Check it from the title and the map, where players open it.
+- [ ] Nobody has listened to the game yet (music loop, find chime, storm warning). Not checkable from here.
+- [ ] Touch: only one Europa frame was checked (`q_touch.png`, looks fine). The 15-minute Device Simulator check is still open.

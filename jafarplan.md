@@ -33,6 +33,9 @@ Only I can do these (not Claude):
 
 ---
 
+## Polish pass (15 Nov, `jafar/scan-to-survive`)
+Done: Forecaster panel and walk-in habitats committed and verified; mission report lesson box, one-line button labels, key hints fade, brighter Moon habitat. The list of what is left is at the end of `seymurplan.md`; Seymur continues from there. Note: the Editor save was reset during testing (`reset` dev command), so the map shows fresh progress; `mod all` was run again.
+
 ## Where the game stands
 
 - Unity 6000.3.22f1 (URP). The whole game builds itself from code (`Boot` in `Game.cs`). There are no prefabs.
