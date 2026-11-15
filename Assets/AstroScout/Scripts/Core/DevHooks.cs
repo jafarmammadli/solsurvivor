@@ -262,6 +262,7 @@ namespace AstroScout
                     {
                         BotLog("storm warning, to shelter");
                         yield return Go(w.NearestShelter(p), true, 2f, null);
+                        if (!m.sheltered) yield return Go(w.HabInside, false, 1.5f, null);   // through the airlock
                         BotLog("sheltered=" + m.sheltered);
                         while (g.mode == Mode.World && m.hazardPhase != 0) { if (g.card.IsOpen) g.card.Close(); yield return null; }
                         BotLog("storm over");

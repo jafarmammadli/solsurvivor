@@ -26,6 +26,8 @@ namespace AstroScout
         Text sTitle, sWorld, sMsg, sDose, sRescue, sLesson; Image sMsgImg; Text[] sRows; Image[] sIcons;
         Text sScore, sBestTxt; Image sBest; readonly Image[] sGoalIcons = new Image[3]; readonly Text[] sGoalTxt = new Text[3]; RectTransform sConfetti; Coroutine sAnim;
         readonly Image[] sStars = new Image[3], sMini = new Image[3]; readonly Text[] sStarTxt = new Text[3]; Button sMap, sAgain;
+        // submit (student side of the classroom link): name + class code, then the report goes to the clipboard as JSON
+        RectTransform submit; InputField subName, subClass; Text subPreview, subStatus; Image subStatusImg; Button subSend; WorldScene sumW; Mission sumM; bool[] sumGot;
         // journal
         Text jTitle; Button jClose; RectTransform jGrid;
         // quiz
@@ -42,7 +44,7 @@ namespace AstroScout
         public void Build(Game game)
         {
             g = game;
-            BuildTitle(); BuildMap(); BuildTravel(); BuildPause(); BuildSummary(); BuildQuiz(); BuildForecast(); BuildJournal(); BuildRotate();
+            BuildTitle(); BuildMap(); BuildTravel(); BuildPause(); BuildSummary(); BuildSubmit(); BuildQuiz(); BuildForecast(); BuildJournal(); BuildRotate();
             Relabel();
             HideAll();
         }
@@ -308,7 +310,8 @@ namespace AstroScout
             }
             sDose = UI.Label(pt, "Dose", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(colR + colW * 0.5f, -458), new Vector2(colW, 34));
             sRescue = UI.Label(pt, "Rescue", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(colR + colW * 0.5f, -492), new Vector2(colW, 34));
-            var lb = UI.Surface(pt, "Lesson", PanelStyle.Paper, TL, TL, new Vector2(colR, -522), new Vector2(colW, 164), null, Theme.RadiusSm);
+            var lb = UI.Surface(pt, "Lesson", PanelStyle.Paper, TL, TL, new Vector2(colR, -522), new Vector2(colW, 140), null, Theme.RadiusSm);
+            UI.Btn(pt, "Send", Loc.T("sub_open"), BtnStyle.Ghost, TL, new Vector2(colR + colW * 0.5f, -706), new Vector2(colW, 64), ShowSubmit, "radio", 26);
             UI.Icon(lb.transform, "info", Theme.Ink, new Vector2(0, 0.5f), new Vector2(36, 0), 40);
             sLesson = UI.TxtOn(UI.Fill(lb.transform, "T", 70, 6, 20, 6), "", 24, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
             sLesson.resizeTextForBestFit = true; sLesson.resizeTextMinSize = 19; sLesson.resizeTextMaxSize = 24;
@@ -336,6 +339,7 @@ namespace AstroScout
         public void ShowSummary(WorldScene w, Mission m, bool[] got, string reason)
         {
             HideAll();
+            sumW = w; sumM = m; sumGot = got;
             summary.gameObject.SetActive(true); summary.SetAsLastSibling();
             sTitle.text = Loc.T("sum_title");
             sWorld.text = w.def.name + "  ·  " + w.def.site + (quizQs.Count > 0 ? "  ·  " + Loc.F("quiz_score", quizRight, quizQs.Count) : "");
@@ -424,6 +428,91 @@ namespace AstroScout
                     var f = c.gameObject.AddComponent<Confetti>(); f.vel = new Vector2(Random.Range(-160f, 160f), Random.Range(-60f, 120f)); f.spin = Random.Range(-400f, 400f);
                 }
             }
+        }
+
+        // ================================================================ submit
+        // Student side of the classroom link. There is no server: "Send" copies the report as one line of JSON,
+        // and the teacher page (classroom/teacher.html) takes it by paste. Name and class code are remembered.
+        [System.Serializable] class ClassReport
+        {
+            public string app = "solsurvivor", student, classCode, utc, world, site;
+            public int found, total, stars, score, quizRight, quizTotal, rescues, stormsSurvived;
+            public float dose, doseSaved, seconds;
+            public string[] discoveries;
+        }
+
+        const string PrefName = "astroscout_student", PrefClass = "astroscout_class";
+
+        void BuildSubmit()
+        {
+            submit = UI.Fill(UI.Root, "Submit");
+            const float pw = 1000f, pad = 56f, iw = pw - pad * 2, nameW = 540f;
+            var pt = Modal(submit, new Vector2(pw, 820));
+            var t = UI.Label(pt, "Title", Loc.T("sub_title"), TextStyle.H1, Theme.Text, TextAnchor.MiddleCenter, TC, new Vector2(0, -70), new Vector2(iw, 76));
+            t.fontSize = 50;
+            UI.Label(pt, "Hint", Loc.T("sub_hint"), TextStyle.Small, Theme.TextDim, TextAnchor.MiddleCenter, TC, new Vector2(0, -128), new Vector2(iw, 40));
+            subName = Field(pt, Loc.T("sub_name"), new Vector2(pad, -206), nameW, 32);
+            subClass = Field(pt, Loc.T("sub_class"), new Vector2(pad + nameW + Theme.S3, -206), iw - nameW - Theme.S3, 12);
+            subClass.onValidateInput = (s, i, ch) => char.IsLetterOrDigit(ch) || ch == '-' ? char.ToUpperInvariant(ch) : '\0';
+            var box = UI.Surface(pt, "Preview", PanelStyle.Paper, TL, TL, new Vector2(pad, -316), new Vector2(iw, 220), null, Theme.RadiusSm);
+            subPreview = UI.TxtOn(UI.Fill(box.transform, "T", 28, 10, 28, 10), "", 28, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
+            subStatusImg = UI.Pill(pt, "Status", "", Theme.Good, Theme.Ink, TC, C, new Vector2(0, -590), 46, 0, out subStatus, 22);
+            subSend = UI.Btn(pt, "Submit", Loc.T("sub_send"), BtnStyle.Primary, BR, new Vector2(-pad - 220, 76), new Vector2(440, 100), SendReport, "radio", 34);
+            UI.Btn(pt, "Cancel", Loc.T("back"), BtnStyle.Secondary, BR, new Vector2(-pad - 440 - Theme.S3 - 150, 76), new Vector2(300, 100), () => submit.gameObject.SetActive(false), "back", 32);
+        }
+
+        // A labelled one-line text box (the only typed input in the game).
+        static InputField Field(Transform parent, string label, Vector2 topLeft, float width, int limit)
+        {
+            UI.Label(parent, "Tag", label.ToUpperInvariant(), TextStyle.Tag, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(topLeft.x + width * 0.5f, topLeft.y + 22), new Vector2(width, 30));
+            var box = UI.Surface(parent, "Field", PanelStyle.Inset, TL, TL, topLeft, new Vector2(width, 76), null, Theme.RadiusSm, true);
+            var f = box.gameObject.AddComponent<InputField>();
+            f.textComponent = UI.TxtOn(UI.Fill(box.transform, "T", 22, 6, 22, 6), "", 30, Theme.Text, TextAnchor.MiddleLeft, UI.Bold);
+            f.textComponent.supportRichText = false;
+            f.targetGraphic = box; f.characterLimit = limit; f.customCaretColor = true; f.caretColor = Theme.Text; f.selectionColor = Gfx.A(Theme.Brand, 0.5f);
+            return f;
+        }
+
+        void ShowSubmit()
+        {
+            if (sumW == null) return;
+            submit.gameObject.SetActive(true); submit.SetAsLastSibling();
+            subName.text = PlayerPrefs.GetString(PrefName, ""); subClass.text = PlayerPrefs.GetString(PrefClass, "");
+            var r = Report();
+            subPreview.text = r.world + "  ·  " + r.site + "\n" + Loc.F("sub_line1", r.found, r.total, r.stars, r.score.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)) + "\n" +
+                Loc.F("sub_line2", r.quizRight, r.quizTotal, Mathf.RoundToInt(r.dose), r.rescues);
+            subStatusImg.gameObject.SetActive(false);
+            UI.Focus(subName.text.Length == 0 ? subName : subClass.text.Length == 0 ? subClass : (Selectable)subSend);
+        }
+
+        ClassReport Report()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var p in sumW.pois) if (p.found) names.Add((string)p.def.title);
+            int stars = 0; foreach (var b in sumGot) if (b) stars++;
+            return new ClassReport
+            {
+                student = subName.text.Trim(), classCode = subClass.text.Trim(), utc = System.DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                world = sumW.def.name, site = sumW.def.site, found = sumW.FoundCount(), total = sumW.pois.Count, stars = stars, score = sumM.score,
+                quizRight = quizRight, quizTotal = quizQs.Count, rescues = sumM.rescues, stormsSurvived = sumM.stormsSurvived,
+                dose = sumM.dose, doseSaved = sumM.doseSaved, seconds = sumM.elapsed, discoveries = names.ToArray()
+            };
+        }
+
+        void SendReport()
+        {
+            var r = Report();
+            bool ok = r.student.Length > 0 && r.classCode.Length > 0;
+            if (ok)
+            {
+                PlayerPrefs.SetString(PrefName, r.student); PlayerPrefs.SetString(PrefClass, r.classCode); PlayerPrefs.Save();
+                GUIUtility.systemCopyBuffer = JsonUtility.ToJson(r);
+                Sfx.Perfect();
+            }
+            subStatus.text = Loc.T(ok ? "sub_done" : "sub_need");
+            subStatusImg.color = ok ? Theme.Good : Theme.Warn;
+            subStatusImg.gameObject.SetActive(true);
+            UI.FitPill(subStatusImg, subStatus);
         }
 
         // ================================================================ quiz
@@ -616,6 +705,7 @@ namespace AstroScout
             title.gameObject.SetActive(false); mapUi.gameObject.SetActive(false); travelUi.gameObject.SetActive(false);
             pause.gameObject.SetActive(false); summary.gameObject.SetActive(false); journal.gameObject.SetActive(false); quiz.gameObject.SetActive(false);
             forecast.gameObject.SetActive(false); fcPick = null;
+            submit.gameObject.SetActive(false);
         }
 
         public void ShowTitle() { HideAll(); title.gameObject.SetActive(true); Relabel(); RefreshSuit(); UI.Focus(tPlay); }

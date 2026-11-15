@@ -311,15 +311,15 @@ namespace AstroScout
             switch (def.id)
             {
                 case "moon":   // Artemis Base Camp: crew lander, surface habitat, solar mast, terrain vehicle, fission power
-                    Prop(Models.MoonLander(transform, def.accent), LandingField, 49f, 6.6f, 51f);
+                    Prop(Models.MoonLander(transform, def.accent), LandingField, 49f, 6.6f, 51f, "hw_hls");
                     h = Models.MoonHab(transform, def.accent, def.ground);
                     shieldSize = new Vector3(21f, 12f, 14f);
-                    Prop(Models.SolarMast(transform), new Vector2(-14f, -6f), 30f, 1.2f, 19f);
-                    Prop(Models.Rover(transform, def.accent), new Vector2(-6f, 14f), 70f, 2.2f, 2.6f);
-                    Prop(Models.FissionPower(transform), new Vector2(-22f, 38f), 0f, 2.8f, 11f);
+                    Prop(Models.SolarMast(transform), new Vector2(-14f, -6f), 30f, 1.2f, 19f, "hw_vsat");
+                    Prop(Models.Rover(transform, def.accent), new Vector2(-6f, 14f), 70f, 2.2f, 2.6f, "hw_ltv");
+                    Prop(Models.FissionPower(transform), new Vector2(-22f, 38f), 0f, 2.8f, 11f, "hw_fsp");
                     break;
                 case "mars":   // crewed Mars Ascent Vehicle, Mars Dune Alpha (CHAPEA), solar field
-                    Prop(Models.MarsMav(transform, def.accent), LandingField, 50f, 6.2f, 15f);
+                    Prop(Models.MarsMav(transform, def.accent), LandingField, 50f, 6.2f, 15f, "hw_mav");
                     h = Models.DuneAlpha(transform, def.accent);
                     shieldSize = new Vector3(16f, 11f, 17f);
                     var field = new Vector2(-4f, -18f);
@@ -328,11 +328,11 @@ namespace AstroScout
                     blockers.Add(new Blocker { c = field + new Vector2(4.5f, 0), r = 2.8f, top = 2f });
                     break;
                 case "europa": // Europa Lander concept on the pad
-                    OnPad(Models.EuropaLander(bt, def.accent), 3.5f);
+                    OnPad(Models.EuropaLander(bt, def.accent), 3.5f, "hw_eul");
                     h = Models.DomeHab(transform, def.accent);
                     break;
                 case "titan":  // Dragonfly rotorcraft on the pad
-                    OnPad(Models.Dragonfly(bt, def.accent), 2f);
+                    OnPad(Models.Dragonfly(bt, def.accent), 2f, "hw_df");
                     h = Models.DomeHab(transform, def.accent);
                     break;
                 default:
@@ -340,7 +340,7 @@ namespace AstroScout
                     h = Models.DomeHab(transform, def.accent);
                     break;
             }
-            PlaceHab(h, c);
+            PlaceHab(h, c, def.id == "moon" ? "hw_moonhab" : def.id == "mars" ? "hw_dune" : null);
             // storm shield over the habitat: hidden until particles hit
             shieldMat = Gfx.Hologram(Gfx.Hex("#4cc9f0"), 1.6f, 22f);
             shieldT = Gfx.MeshObj("Shield", MeshKit.Sphere(24, 32), shieldMat, transform, Ground(c.x, c.y), shieldSize, false, false).transform;
@@ -357,28 +357,40 @@ namespace AstroScout
         // Moon and Mars: the big lander's own field, about 45 m from the pad
         static readonly Vector2 LandingField = new Vector2(-40f, -12f);
 
-        void OnPad(Transform lander, float top)
+        void OnPad(Transform lander, float top, string key = null)
         {
             lander.localPosition = new Vector3(-4f, 0, -2f);
             lander.localRotation = Quaternion.Euler(0, 160f, 0);
             blockers.Add(new Blocker { c = new Vector2(-4f, -2f), r = 2.3f, top = top });
             StaticBatchingUtility.Combine(lander.gameObject);
+            Mark(lander.position, top, key);
         }
 
-        void Prop(Transform t, Vector2 at, float yaw, float r, float top)
+        void Prop(Transform t, Vector2 at, float yaw, float r, float top, string key = null)
         {
             t.position = Ground(at.x, at.y);
             t.rotation = Quaternion.Euler(0, yaw, 0);
             blockers.Add(new Blocker { c = at, r = r, top = top });
             StaticBatchingUtility.Combine(t.gameObject);
+            Mark(t.position, top, key);
+        }
+
+        // real NASA hardware: the HUD tags it and Bip says one sourced line when you first walk near
+        public struct Landmark { public Vector3 pos; public string key; }
+        public readonly List<Landmark> landmarks = new List<Landmark>();
+        void Mark(Vector3 ground, float top, string key)
+        {
+            if (key != null) landmarks.Add(new Landmark { pos = ground + Vector3.up * (Mathf.Min(top, 6f) + 1f), key = key });
         }
 
         // ---- walk-in habitat: walls from the outline, furniture as blockers, roof hides and door slides while you are near
         struct Wall { public Vector2 a, b; public float top; }
         readonly List<Wall> walls = new List<Wall>();
         Models.Hab hab; Vector3 doorShut, doorLocal; float doorK; bool roofHidden;
+        // storm shelter targets: 1.5 m outside the airlock door, and the middle of the habitat
+        public Vector3 HabDoor, HabInside;
 
-        void PlaceHab(Models.Hab h, Vector2 c)
+        void PlaceHab(Models.Hab h, Vector2 c, string key)
         {
             hab = h;
             h.root.position = Ground(c.x, c.y) - Vector3.up * 0.3f;
@@ -394,6 +406,9 @@ namespace AstroScout
             // the door moves, so it leaves the static batch
             h.door.SetParent(transform, true); doorShut = h.door.position;
             StaticBatchingUtility.Combine(h.root.gameObject);
+            var out1 = h.root.TransformPoint(doorLocal + Vector3.back * 1.5f);
+            HabDoor = Ground(out1.x, out1.z); HabInside = Ground(c.x, c.y);
+            Mark(HabInside, 4f, key);
         }
 
         static Vector3 X0Z(Vector2 v) { return new Vector3(v.x, 0, v.y); }
@@ -417,9 +432,12 @@ namespace AstroScout
             bool inside = Indoors(player);
             if (inside != roofHidden) { roofHidden = inside; hab.roof.gameObject.SetActive(!inside); }
             var l = hab.root.InverseTransformPoint(player);
-            bool near = (new Vector2(l.x - doorLocal.x, l.z - doorLocal.z)).magnitude < 3.5f && l.y < hab.wallTop;
+            // outside it opens as you walk up; inside only right by the door, so it shuts behind you as you go in
+            bool near = (new Vector2(l.x - doorLocal.x, l.z - doorLocal.z)).magnitude < (inside ? 2f : 3.5f) && l.y < hab.wallTop;
             if (near && doorK <= 0f) Sfx.Whoosh();
+            float was = doorK;
             doorK = Mathf.MoveTowards(doorK, near ? 1f : 0f, dt * 2.5f);
+            if (was > 0f && doorK <= 0f && inside) Sfx.Land(0.8f);   // sealed in
             hab.door.position = doorShut + Vector3.up * (Mathf.SmoothStep(0f, 1f, doorK) * 2.3f);
         }
 
@@ -447,14 +465,14 @@ namespace AstroScout
             return false;
         }
 
-        public bool Sheltered(Vector3 p) { return InBase(p) || InPit(p); }
+        public bool Sheltered(Vector3 p) { return Indoors(p) || InPit(p); }   // only walls and rock block radiation; the pad just refills
 
         // Base or cave, whichever is closer (for the storm compass).
         public Vector3 NearestShelter(Vector3 p)
         {
             var q = new Vector2(p.x, p.z);
-            Vector2 s = pit != null && (pit.c - q).sqrMagnitude < (padCenter - q).sqrMagnitude ? pit.c : padCenter;
-            return Ground(s.x, s.y);
+            if (pit != null && (pit.c - q).sqrMagnitude < (Flat(HabDoor) - q).sqrMagnitude) return Ground(pit.c.x, pit.c.y);
+            return HabDoor;
         }
 
         // --------------------------------------------------------- discoveries

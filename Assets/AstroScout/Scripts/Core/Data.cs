@@ -436,7 +436,7 @@ namespace AstroScout
         public static readonly string BipLakeRescue = "You almost fell into the sea! I carried you back to the shore.";
         public static readonly string BipDustDevil = "A dust devil! The wind blew the dust off — power +15. In 2009 wind cleaned the Spirit rover's solar panels the same way.";
         public static readonly string BipPlume = "Look! A water vapor plume! Scientists think Europa might have plumes like this.";
-        public static readonly string BipStormWarn = "An explosion on the Sun! Particles will arrive soon — run to the base or a cave!";
+        public static readonly string BipStormWarn = "An explosion on the Sun! Particles will arrive soon — run inside the habitat or into a cave!";
         public static readonly string AllClear = "All clear!";   // hazard banner for a few seconds after a storm ends
         public static readonly string BipStormEnd = "The storm is over. We can keep exploring!";
         public static readonly string BipDustWarn = "A dust storm is coming! Charge your power at the base before the Sun goes dim.";

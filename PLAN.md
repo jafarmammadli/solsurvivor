@@ -108,7 +108,7 @@ Jafar himself (not Claude):
 - [ ] Make the GitHub repo public before submitting. This also publishes our NASA API key, so make a new key after the event.
 - [ ] Confirm the exact deadline time with the team.
 
-Cut: new UI screens, new features, full `README_AZ.md` rewrite.
+Cut: new UI screens, new features, full `README_AZ.md` rewrite. One exception, Jafar's call on 15 Nov: the classroom link (a "Send to teacher" panel on the mission report in `Screens.cs`, and `classroom/teacher.html`). No server; the report travels by copy and paste. It is a "what is next" slide, not part of the live demo.
 
 ---
 

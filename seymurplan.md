@@ -188,3 +188,8 @@ Second pass (Jafar, same day): the "left" list is closed, nothing here waits for
 - Left as they are: the zigzag crater rims in wide Moon shots are the low-poly terrain itself, not a shadow setting (the terrain mesh rewrite is on the Cut list); the quiz panel keeps its size so nothing jumps when the answer text appears.
 - Verified: bot full loop on all 4 worlds, 0 Console errors.
 - Still open, needs a person: listen to the audio once; the 15-minute touch check in the Device Simulator.
+
+## Cross-owner change from Jafar (15 Nov, habitat shelter and hardware tags), your file `World/WorldScene.cs`
+- `Sheltered` is now `Indoors || InPit`: only walls and rock block radiation, the pad just refills. New `HabDoor` and `HabInside` points; `NearestShelter` returns the door.
+- The airlock door opens from 3.5 m outside but only 2 m inside, so it shuts behind the player, with a seal sound.
+- `Prop`, `OnPad` and `PlaceHab` take an optional `hw_*` key and fill a `landmarks` list; the HUD tags the real hardware and Bip says one line near it.

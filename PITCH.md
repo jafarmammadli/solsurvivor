@@ -42,6 +42,10 @@ Drafts for the slides, the 30-second video and the Space Apps form. Things in [s
 - Built in Unity; the whole game is generated from code, including sound and music.
 - Code and text were written with Claude (AI); we checked the facts against the sources.
 - Next: more worlds, more DONKI events (geomagnetic storms, solar particles), [Azerbaijani language].
+- **Next: the classroom link.** A school does not need a new system to use the game. The student presses "Send to teacher" on the mission report, types a name and a class code, and the report (discoveries, stars, quiz, dose, rescues) goes to the teacher. The teacher page shows the class in one table and suggests a mark on the Lithuanian 10-point scale (quiz 40%, discoveries 30%, low dose 20%, no rescues 10%). The teacher decides the grade.
+- What is real today: the student panel is in the game and `classroom/teacher.html` opens in any browser, with the suggested mark. There is no server yet, so the report travels by copy and paste, and the first rows are samples (marked "sample"). Say this out loud. Next step: sign-in with school accounts, then the mark goes into the e-diary the school already uses (TAMO, Mano Dienynas, EDUKA; these are private companies, not government systems).
+- The teacher page is a demo concept. It follows the public look of Lithuanian government sites (smsm.lrv.lt) but is not an official page, and we have not talked to the ministry, NŠA or the e-diary companies. Do not say or imply otherwise. The topic list on the page is not yet mapped to exact lines of the Bendrosios programos.
+- Picture: the student panel next to the teacher table.
 
 ## 30-second video script
 

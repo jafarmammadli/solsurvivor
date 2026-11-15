@@ -355,3 +355,8 @@ Port already covers (check off / don't redo): 3-rescue limit (§4), `Data.MaxDis
 
 ## Cross-owner change from Jafar (15 Nov, polish pass)
 - `Core/Mission.cs`: the storm warning line only makes Bip speak when the player is not already sheltered (`if (!sheltered) hud.Say(Data.BipStormWarn, true)`). The warning sound and the banner are unchanged.
+
+## Cross-owner change from Jafar (15 Nov, habitat shelter and classroom link)
+- `Core/Mission.cs`: before the cave is pinned, `NearestShelter` points the storm compass at the habitat door (`w.HabDoor`), not the pad centre.
+- `Core/Data.cs`: `BipStormWarn` now says "run inside the habitat or into a cave", because the open pad no longer shelters.
+- `Core/DevHooks.cs`: the bot walks on to `w.HabInside` through the airlock if the shelter target did not shelter it.

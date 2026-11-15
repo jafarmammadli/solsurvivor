@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolSurvivor Classroom</title>
+<!--
+  Teacher side of the SolSurvivor classroom link. DEMO CONCEPT for the pitch, not an official page.
+  No server: a student presses "Send report" in the game (the report is copied as one line of JSON)
+  and the teacher pastes it here. Reports stay in this browser (localStorage).
+  The look follows the public style of Lithuanian government sites (smsm.lrv.lt: Public Sans, navy and blue
+  on a pale blue-grey page, pill buttons); it carries no ministry name, logo or emblem on purpose.
+  The suggested mark (10-point scale) is a proposal for the teacher, never a final grade: see mark().
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --text: #141414; --dim: #747779; --navy: #091a5a; --accent: #1e5aae; --accent-soft: #b4d5fc; --accent-pale: #e5ebf8;
+    --ok: #14855f; --warn: #b07b20; --red: #e32b24; --bg: #f3f6f9; --card: #fff; --line: #e6e6e6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Public Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+  .strip { background: var(--navy); color: #fff; font-size: 13px; }
+  .strip .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 6px; padding-bottom: 6px; }
+  header { background: var(--card); box-shadow: 0 4px 30px rgba(9,26,90,.08); position: relative; }
+  header .wrap { display: flex; align-items: center; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  .mark { width: 46px; height: 46px; border-radius: 50%; background: var(--navy); display: grid; place-items: center; flex: none; }
+  .mark::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 14px -12px 0 -5px #fff; }
+  .brand b { display: block; font-size: 20px; line-height: 1.2; color: var(--navy); }
+  .brand span { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+  nav { margin-left: auto; display: flex; gap: 22px; font-weight: 600; font-size: 15px; }
+  nav a { color: var(--text); text-decoration: none; padding-bottom: 4px; border-bottom: 2px solid transparent; }
+  nav a.on, nav a:hover { color: var(--accent); border-color: var(--accent); }
+  h1 { font-size: 30px; margin: 32px 0 4px; font-weight: 700; color: var(--navy); }
+  h2 { font-size: 18px; margin: 0 0 12px; font-weight: 700; color: var(--navy); }
+  .sub { color: var(--dim); margin: 0 0 20px; }
+  .bar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 20px; }
+  label { font-size: 13px; color: var(--dim); display: block; margin-bottom: 4px; }
+  select, textarea, button { font: inherit; color: inherit; border-radius: 4px; }
+  select, textarea { border: 1px solid var(--accent-soft); background: #fff; padding: 8px 10px; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; font-family: Consolas, monospace; font-size: 13px; }
+  button { border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 9px 22px; font-weight: 500; cursor: pointer; border-radius: 30px; }
+  button.ghost { background: #fff; color: var(--accent); border-color: var(--accent); }
+  button:hover { filter: brightness(1.1); }
+  :focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .tile, .card { background: var(--card); border-radius: 10px; box-shadow: 0 4px 30px rgba(9,26,90,.06); }
+  .tile { padding: 18px 20px; }
+  .tile b { display: block; font-size: 32px; font-weight: 700; line-height: 1.2; color: var(--navy); }
+  .tile span { color: var(--dim); font-size: 14px; }
+  .card { padding: 20px; margin-bottom: 24px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 880px; }
+  th { text-align: left; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--navy); border-bottom: 2px solid var(--accent-soft); padding: 8px 10px; white-space: nowrap; }
+  td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: var(--accent-pale); }
+  .found { color: var(--dim); font-size: 13px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 1rem; background: var(--accent-pale); color: var(--accent); border: 1px solid var(--accent-soft); margin-left: 6px; }
+  .stars { color: var(--warn); letter-spacing: 2px; white-space: nowrap; }
+  .stars i { color: var(--line); font-style: normal; }
+  #msg { font-size: 14px; margin: 8px 0 0; min-height: 21px; }
+  #msg.bad { color: var(--red); } #msg.ok { color: var(--ok); }
+  ul.std { margin: 0; padding-left: 20px; } ul.std li { margin-bottom: 6px; }
+  ul.std b { color: var(--navy); }
+  .mark10 { display: inline-block; min-width: 34px; text-align: center; padding: 2px 8px; border-radius: 30px; font-weight: 700; color: #fff; background: var(--ok); cursor: help; }
+  .mark10.mid { background: var(--warn); } .mark10.low { background: var(--red); }
+  .note { color: var(--dim); font-size: 14px; margin: 14px 0 0; }
+  footer { background: var(--navy); color: #d6e0f5; font-size: 13px; margin-top: 40px; }
+  footer .wrap { padding-top: 18px; padding-bottom: 18px; }
+  @media (max-width: 640px) { nav { margin-left: 0; width: 100%; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<div class="strip"><div class="wrap"><span>Demo concept · not an official page</span><span>Reports stay in this browser</span></div></div>
+<header><div class="wrap">
+  <div class="mark" aria-hidden="true"></div>
+  <div class="brand"><b>SolSurvivor Classroom</b><span>Teacher view</span></div>
+  <nav><a class="on" href="#reports">Reports</a><a href="#add">Add report</a><a href="#standards">Standards</a></nav>
+</div></header>
+
+<main class="wrap">
+  <h1>Mission reports</h1>
+  <p class="sub">Each row is one mission a student finished and sent from the game.</p>
+
+  <div class="bar">
+    <div><label for="cls">Class code</label><select id="cls"></select></div>
+    <button class="ghost" id="clear" type="button">Remove pasted reports</button>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card" id="reports">
+    <h2>Reports</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Student</th><th>World</th><th class="n">Found</th><th>Stars</th><th class="n">Quiz</th><th class="n">Dose</th><th class="n">Rescues</th><th class="n">Score</th><th class="n">Suggested mark</th><th>Sent</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="note">Suggested mark, 10-point scale: quiz 40%, discoveries 30%, low radiation dose 20%, no rescues 10%. Hover a mark to see why. It is a proposal: the teacher decides the grade.</p>
+  </section>
+
+  <section class="card" id="add">
+    <h2>Add a student's report</h2>
+    <label for="paste">In the game: Mission report → Send to teacher → Send report. Then paste here.</label>
+    <textarea id="paste" placeholder='{"app":"solsurvivor","student":"…","classCode":"…", …}'></textarea>
+    <p id="msg" role="status"></p>
+    <button id="addBtn" type="button">Add report</button>
+  </section>
+
+  <section class="card" id="standards">
+    <h2>What the missions practise</h2>
+    <p class="sub">Topic areas of the national general programmes (Bendrosios programos), grades 5–8. The exact programme lines are still to be mapped with a teacher.</p>
+    <ul class="std">
+      <li><b>Radiation and shielding</b> (Fizika): the student chooses a pit, a shield or a vault when a solar storm arrives. Evidence: dose, storms survived.</li>
+      <li><b>Energy and resources</b> (Gamtos mokslai): trading power for oxygen or protection. Evidence: rescues, suit tools used.</li>
+      <li><b>Gravity and motion</b> (Fizika): moving under each world's real gravity. Evidence: discoveries found, mission time.</li>
+    </ul>
+  </section>
+</main>
+
+<footer><div class="wrap">SolSurvivor · NASA Space Apps prototype. Sample rows are invented for the demo. Flare data in the game comes from NASA DONKI.</div></footer>
+
+<script>
+const KEY = "solsurvivor_reports";
+const TITLES = {
+  "The Moon": ["Low gravity on the Moon", "A radio message to Earth", "Ice in eternal shadow", "A Moon pit — a natural shelter", "Moon dust is sharp as glass", "Why so many craters?"],
+  "Mars": ["Gravity on Mars", "Talking to Mars is slow", "Why is Mars red?", "A lake once filled this crater", "Oxygen from Martian air", "First flight on another planet"],
+  "Europa": ["Gravity on Europa", "Radio from Jupiter", "An ocean under the ice", "Reddish-brown cracks", "Radiation makes oxygen", "Giant Jupiter and strong radiation"],
+  "Titan": ["Flying is easy on Titan", "Radio from Saturn", "A methane sea bigger than the Caspian", "Slow methane rain", "Orange haze", "Where Huygens landed"],
+};
+const SAMPLE = [
+  ["Aylin M.", "7A-2026", "The Moon", 6, 3, 3, 22, 0, 4850, "2026-11-13T08:12:00Z"],
+  ["Tural H.", "7A-2026", "The Moon", 4, 2, 2, 41, 1, 3100, "2026-11-13T08:15:00Z"],
+  ["Nigar A.", "7A-2026", "Mars", 5, 2, 3, 35, 0, 3920, "2026-11-14T09:40:00Z"],
+  ["Emil R.", "7A-2026", "The Moon", 3, 1, 1, 78, 2, 1740, "2026-11-14T09:44:00Z"],
+  ["Leyla S.", "7B-2026", "Europa", 6, 3, 2, 30, 0, 4410, "2026-11-14T10:05:00Z"],
+  ["Kamran B.", "7B-2026", "Titan", 4, 2, 2, 12, 1, 2980, "2026-11-14T10:09:00Z"],
+].map(([student, classCode, world, found, stars, quizRight, dose, rescues, score, utc]) =>
+  ({ app: "solsurvivor", student, classCode, world, found, total: 6, stars, quizRight, quizTotal: 3, dose, rescues, score, utc, discoveries: TITLES[world].slice(0, found), sample: true }));
+
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const int = (v, max) => Math.min(max, Math.max(0, Math.round(Number(v)) || 0));
+const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
+
+// Pasted text is untrusted: accept only the game's shape, clamp every field, and render with textContent only.
+function parseReport(text) {
+  let r; try { r = JSON.parse(text); } catch (e) { return null; }
+  if (!r || r.app !== "solsurvivor") return null;
+  const total = int(r.total, 12), quizTotal = int(r.quizTotal, 10), t = Date.parse(r.utc);
+  const out = {
+    app: "solsurvivor", student: str(r.student, 32), classCode: str(r.classCode, 12).toUpperCase(), world: str(r.world, 24),
+    found: int(r.found, total), total, stars: int(r.stars, 3), quizRight: int(r.quizRight, quizTotal), quizTotal,
+    dose: int(r.dose, 100), rescues: int(r.rescues, 9), score: int(r.score, 999999),
+    utc: isNaN(t) ? new Date().toISOString() : new Date(t).toISOString(),
+    discoveries: Array.isArray(r.discoveries) ? r.discoveries.slice(0, 12).map(d => str(d, 48)) : [],
+  };
+  return out.student && out.classCode && out.world && total ? out : null;
+}
+
+// Suggested mark on the 10-point scale. Parts are 0..1; with no quiz the other weights are scaled up.
+function mark(r) {
+  const parts = [
+    ["quiz", r.quizTotal ? r.quizRight / r.quizTotal : null, 0.4],
+    ["discoveries", r.found / r.total, 0.3],
+    ["low dose", 1 - r.dose / 100, 0.2],
+    ["no rescues", Math.max(0, 1 - r.rescues / 3), 0.1],
+  ].filter(p => p[1] != null);
+  const w = parts.reduce((s, p) => s + p[2], 0), score = parts.reduce((s, p) => s + p[1] * p[2], 0) / w;
+  return { value: Math.max(1, Math.round(score * 10)), why: parts.map(p => p[0] + " " + Math.round(p[1] * 100) + "%").join(" · ") };
+}
+function markCell(r) {
+  const m = mark(r), td = el("td", null, "n"), b = el("span", m.value, "mark10" + (m.value < 4 ? " low" : m.value < 7 ? " mid" : ""));
+  b.title = m.why; b.setAttribute("aria-label", m.value + " out of 10: " + m.why); td.append(b); return td;
+}
+
+let pasted = [];
+try { pasted = (JSON.parse(localStorage.getItem(KEY)) || []).map(r => parseReport(JSON.stringify(r))).filter(Boolean); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pasted)); } catch (e) {} };
+const all = () => SAMPLE.concat(pasted);
+
+function render(keep) {
+  const cls = $("cls"), want = keep || cls.value, codes = [...new Set(all().map(r => r.classCode))].sort();
+  cls.replaceChildren(...codes.map(c => el("option", c)));
+  cls.value = codes.includes(want) ? want : codes[0];
+  const list = all().filter(r => r.classCode === cls.value).sort((a, b) => b.utc.localeCompare(a.utc));
+  const avg = f => list.length ? list.reduce((s, r) => s + f(r), 0) / list.length : 0;
+  const quizzed = list.filter(r => r.quizTotal > 0);
+  const tiles = [
+    [new Set(list.map(r => r.student)).size, "students sent a report"],
+    [Math.round(avg(r => r.found / r.total) * 100) + "%", "of discoveries found, on average"],
+    [quizzed.length ? Math.round(quizzed.reduce((s, r) => s + r.quizRight / r.quizTotal, 0) / quizzed.length * 100) + "%" : "–", "quiz answers right"],
+    [list.length ? avg(r => mark(r).value).toFixed(1) : "–", "average suggested mark, out of 10"],
+  ];
+  $("tiles").replaceChildren(...tiles.map(([v, t]) => { const d = el("div", null, "tile"); d.append(el("b", v), el("span", t)); return d; }));
+  $("rows").replaceChildren(...list.map(r => {
+    const tr = el("tr"), who = el("td", r.student), world = el("td", r.world), stars = el("td", "★".repeat(r.stars), "stars");
+    if (r.sample) who.append(el("span", "sample", "tag"));
+    if (r.discoveries.length) world.append(el("div", r.discoveries.join(", "), "found"));
+    stars.append(el("i", "★".repeat(3 - r.stars))); stars.setAttribute("aria-label", r.stars + " of 3 stars");
+    tr.append(who, world, el("td", r.found + "/" + r.total, "n"), stars, el("td", r.quizTotal ? r.quizRight + "/" + r.quizTotal : "–", "n"),
+      el("td", r.dose + "%", "n"), el("td", r.rescues, "n"), el("td", r.score.toLocaleString("en"), "n"), markCell(r),
+      el("td", new Date(r.utc).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
+    return tr;
+  }));
+}
+
+function say(text, ok) { $("msg").textContent = text; $("msg").className = ok ? "ok" : "bad"; }
+
+$("addBtn").onclick = () => {
+  const r = parseReport($("paste").value);
+  if (!r) return say("This is not a SolSurvivor report. Press Send report in the game, then paste again.");
+  if (pasted.some(p => p.student === r.student && p.utc === r.utc)) return say("This report is already in the list.");
+  pasted.push(r); save(); $("paste").value = ""; render(r.classCode);
+  say("Added " + r.student + " to class " + r.classCode + ".", true);
+};
+$("clear").onclick = () => { pasted = []; save(); render(); say("Pasted reports removed. Sample rows stay.", true); };
+$("cls").onchange = () => render();
+
+// self-check: the parser takes the game's shape and refuses everything else
+console.assert(parseReport('{"app":"solsurvivor","student":"A","classCode":"7a","world":"Moon","found":9,"total":6,"stars":5}').found === 6, "clamp");
+console.assert(parseReport('{"app":"other","student":"A"}') === null && parseReport("<img onerror=1>") === null, "reject");
+console.assert(mark({ quizRight: 3, quizTotal: 3, found: 6, total: 6, dose: 0, rescues: 0 }).value === 10 && mark({ quizTotal: 0, found: 0, total: 6, dose: 100, rescues: 3 }).value === 1, "mark");
+render();
+</script>
+</body>
+</html>

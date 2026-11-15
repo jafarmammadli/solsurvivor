@@ -245,7 +245,7 @@ namespace AstroScout
         // where the storm compass points: the cave only once the LRO pit discovery has pinned it
         public Vector3 NearestShelter(Vector3 p)
         {
-            return w.pit == null || Save.HasMod("pin") ? w.NearestShelter(p) : w.Ground(w.padCenter.x, w.padCenter.y);
+            return w.pit == null || Save.HasMod("pin") ? w.NearestShelter(p) : w.HabDoor;
         }
 
         public void ToggleVest()

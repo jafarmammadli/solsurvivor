@@ -33,7 +33,8 @@ namespace AstroScout
         float pingT, pingPulse;
         // shelter: side panel while inside, tags over the base and the cave outside
         RectTransform shelter; Image shHead; Text shTitle, shFact; readonly Text[] shRows = new Text[4]; float shelterK; string shKey;
-        Image baseTag, caveTag; Text baseTagT, caveTagT;
+        Image baseTag, caveTag, hwTag; Text baseTagT, caveTagT, hwTagT;
+        readonly HashSet<string> hwSaid = new HashSet<string>();
         Rect safe;
         WorldScene world;
         // last values shown, so text is only rebuilt when it changes (no per-frame garbage)
@@ -129,7 +130,8 @@ namespace AstroScout
             shelter.gameObject.SetActive(false);
             baseTag = UI.Pill(root, "Base tag", "", Theme.Panel, Theme.Text, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, 42, 0, out baseTagT, 20);
             caveTag = UI.Pill(root, "Cave tag", "", Theme.Panel, Theme.Text, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, 42, 0, out caveTagT, 20);
-            baseTag.gameObject.SetActive(false); caveTag.gameObject.SetActive(false);
+            hwTag = UI.Pill(root, "Hardware tag", "", Theme.Panel, Theme.Text, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, 42, 0, out hwTagT, 20);
+            baseTag.gameObject.SetActive(false); caveTag.gameObject.SetActive(false); hwTag.gameObject.SetActive(false);
 
             // ---- alert slot under the compass: storm banner, then the real NASA flare strip
             bannerImg = UI.Surface(root, "Banner", PanelStyle.Card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(AlertW, 68), Theme.Danger);
@@ -292,6 +294,7 @@ namespace AstroScout
             goalsCard.gameObject.SetActive(w.def.goals != null);
             shelterK = 0f; shKey = null; shelter.gameObject.SetActive(false);
             caveTagT.text = Loc.T("shelter_cave"); UI.FitPill(caveTag, caveTagT);
+            hwSaid.Clear(); hwTag.gameObject.SetActive(false);
             Relabel();
         }
 
@@ -611,12 +614,13 @@ namespace AstroScout
                 shelter.anchoredPosition = new Vector2(Mathf.Lerp(-560f, M, e), -238f);
                 bool storm = m.stormActive;
                 float eta = m.HazardEta;
-                string key = (cave ? "c" : "b") + (storm ? "s" : "") + Mathf.RoundToInt(m.O2Refill) + "|" + Mathf.RoundToInt(m.PowRefill) + "|" + (eta >= 0f ? Mathf.CeilToInt(eta) : -1) + "|" + Mathf.RoundToInt(m.doseSaved * 10f);
+                bool safe = m.sheltered;   // on the pad you refill, but only inside blocks radiation
+                string key = (cave ? "c" : "b") + (storm ? "s" : "") + (safe ? "!" : "") + Mathf.RoundToInt(m.O2Refill) + "|" + Mathf.RoundToInt(m.PowRefill) + "|" + (eta >= 0f ? Mathf.CeilToInt(eta) : -1) + "|" + Mathf.RoundToInt(m.doseSaved * 10f);
                 if (key != shKey)
                 {
                     shKey = key;
-                    shTitle.text = (cave ? Loc.T("shelter_cave") : Loc.T("shelter_base")) + "  ·  " + Loc.T("storm_safe");
-                    shHead.color = storm ? Theme.Warn : Theme.Good;
+                    shTitle.text = (cave ? Loc.T("shelter_cave") : Loc.T("shelter_base")) + (safe ? "  ·  " + Loc.T("storm_safe") : "");
+                    shHead.color = storm || !safe ? Theme.Warn : Theme.Good;
                     UI.FitPill(shHead, shTitle);
                     if (cave) { shRows[0].text = Loc.T("sh_cave"); }
                     else
@@ -625,7 +629,7 @@ namespace AstroScout
                         shRows[1].text = m.PowRefill > 0f ? Loc.F("sh_pow", Mathf.RoundToInt(m.PowRefill)) : Loc.T("sh_pow_full");
                     }
                     shRows[0].color = cave ? Theme.TextDim : Theme.Brand; shRows[1].color = Theme.Primary;
-                    shRows[2].text = Loc.T("sh_rad"); shRows[2].color = Theme.Good;
+                    shRows[2].text = Loc.T(safe ? "sh_rad" : "sh_rad_out"); shRows[2].color = safe ? Theme.Good : Theme.Warn;
                     if (storm) { shRows[3].text = Loc.F("sh_saved", Loc.Num(m.doseSaved, 1)); shRows[3].color = Theme.Warn; }
                     else if (eta >= 0f) { shRows[3].text = Loc.F(world.def.hazard == Hazard.DustStorm ? "sh_eta_dust" : "sh_eta", Clock(eta)); shRows[3].color = m.hazardPhase == 1 ? Theme.Warn : Theme.Text; }
                     else if (m.doseSaved > 0.05f) { shRows[3].text = Loc.F("sh_saved", Loc.Num(m.doseSaved, 1)); shRows[3].color = Theme.Text; }
@@ -641,9 +645,26 @@ namespace AstroScout
 
             // tags over the base and the cave: always within 70 m, orange when a storm is coming or on
             bool alarm = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2;
-            Tag(baseTag, baseTagT, world.Ground(world.padCenter.x, world.padCenter.y) + Vector3.up * 3.2f, a, alarm, m.inBase, alarm ? Loc.T("shelter").ToUpperInvariant() : Loc.T("shelter_base"));
+            // in a storm the tag sits over the habitat door: that is where safety is
+            if (alarm) Tag(baseTag, baseTagT, world.HabDoor + Vector3.up * 3.2f, a, true, m.sheltered, Loc.T("shelter").ToUpperInvariant());
+            else Tag(baseTag, baseTagT, world.Ground(world.padCenter.x, world.padCenter.y) + Vector3.up * 3.2f, a, false, m.inBase, Loc.T("shelter_base"));
+            Hardware(a);
             if (world.pit != null && Save.HasMod("pin")) Tag(caveTag, caveTagT, world.Ground(world.pit.c.x, world.pit.c.y) + Vector3.up * (world.pit.depth + 2f), a, alarm, cave, null);
             else caveTag.gameObject.SetActive(false);
+        }
+
+        // real NASA hardware: name tag on the nearest piece within 25 m, one sourced Bip line the first time you come within 10 m
+        void Hardware(Astronaut a)
+        {
+            Vector3 p = a.transform.position; WorldScene.Landmark best = default(WorldScene.Landmark); float bd = 25f;
+            foreach (var l in world.landmarks)
+            {
+                float d = Vector2.Distance(new Vector2(l.pos.x, l.pos.z), new Vector2(p.x, p.z));
+                if (d < bd) { bd = d; best = l; }
+                if (d < 10f && hwSaid.Add(l.key)) Say(Loc.T(l.key + "_fact"));
+            }
+            if (best.key == null || world.Indoors(p)) { hwTag.gameObject.SetActive(false); return; }
+            Tag(hwTag, hwTagT, best.pos, a, false, bd < 4f, Loc.T(best.key));
         }
 
         void Tag(Image tag, Text t, Vector3 wpos, Astronaut a, bool alarm, bool inside, string text)
