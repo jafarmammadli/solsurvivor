@@ -46,3 +46,8 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/
+
+# Unity scene recovery and graphify output (local only)
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+/graphify-out/
