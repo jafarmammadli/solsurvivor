@@ -19,6 +19,7 @@ Drafts for the slides, the 30-second video and the Space Apps form. Things in [s
 - You are a junior astronaut with a robot friend, Bip. Walk on the Moon, Mars, Europa and Titan.
 - Find 24 real discoveries. Each one gives a card: a short animation, one real number, the source.
 - Oxygen, power and radiation make you plan: go far to find more, but get home in time.
+- **Scan-to-Survive:** every discovery is also a survival tool. Scan the LRO pit and the cave is pinned as a storm shelter. Scan the polar ice and you get oxygen, and can melt more in the dark crater. Scan MOXIE and you can turn power into air.
 - Picture: the solar system map next to a discovery card.
 
 **3. Real NASA and ESA data, and live DONKI**
@@ -68,7 +69,7 @@ SolSurvivor is a 3D exploration game that lets children feel real space science 
 
 What it does. The player picks a world on a solar system map, flies there, and explores on foot with a jetpack (wings on Titan). A compass points to the nearest discovery. Scanning it opens a card that explains the science with a short animation, shows one real number, and names the source. Science points, combos, a "perfect scan" timing bonus and three bonus goals per world reward careful play. A visit ends at the base with a quiz of up to three questions and a mission report with up to three stars.
 
-How it teaches. The numbers are not decoration: they are the rules. Gravity is each world's real value, so jumps differ. Oxygen runs down faster when you run. Radiation dose climbs outside shelter, and a shield vest lowers it but slows you down. On Mars a dust storm dims the Sun and solar power refills slowly. Children learn by making the trade-offs real explorers make.
+How it teaches. The numbers are not decoration: they are the rules. Gravity is each world's real value, so jumps differ. Oxygen runs down faster when you run. Radiation dose climbs outside shelter, and a shield vest lowers it but slows you down. On Mars a dust storm dims the Sun and solar power refills slowly. Children learn by making the trade-offs real explorers make. With Scan-to-Survive, each discovery also changes the rules: the LRO pit becomes a pinned storm shelter, polar ice and MOXIE make oxygen at a power cost, and Europa Clipper's vault becomes armour. Every visit writes one line of NGSS learning evidence (MS-PS4-2, MS-ETS1-1, MS-ESS1-2) to a local file for teachers.
 
 Live space weather. At start-up the game requests the last 30 days from NASA DONKI and keeps the strongest solar flare. Its class scales the Moon storm's radiation and the warning time, and the warning shows the real event and date with a "LIVE NASA DATA" tag. Bip explains what flare classes mean. If there is no internet the game uses the last saved event, or a built-in real one (the X9.0 flare of 3 October 2024), and labels it "saved data". During a storm a shelter panel points to the nearest base or cave and shows how much dose the shield saved. A "Real Sun" option replays every eruption of the last month with the real time between them (one real day = 20 seconds).
 

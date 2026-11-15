@@ -64,7 +64,7 @@ namespace AstroScout
             rig = new CameraRig(cam);
             mission = new Mission();
 
-            hud = new HUD(); hud.Build(OpenPause, () => mission.ToggleVest(), FinishMission);
+            hud = new HUD(); hud.Build(OpenPause, () => mission.ToggleVest(), FinishMission, () => mission.Action());
             card = new CardUI(); card.Build();
             map = new SolarMap(); map.Build();
             travel = new Travel(); travel.Build();

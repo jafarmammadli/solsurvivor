@@ -14,6 +14,22 @@ A 3D exploration game for kids. A junior astronaut and the robot Bip walk on the
 - Each world has its own hazard: solar storms on the Moon, dust storms on Mars, Jupiter's radiation on Europa, cold and methane rain on Titan.
 - Science points with combos, a "perfect scan" timing bonus, and three bonus goals per world (for example "Ride out a storm in shelter").
 - A shelter panel during storms shows the nearest base or cave and how much dose the shield saved you.
+- **Scan-to-Survive:** a discovery is also a survival tool. Scanning it helps you right away and unlocks a suit mod that stays for every later visit. Press E away from the base (or tap the tool button) to use it:
+
+  | World | Scan | You get |
+  | --- | --- | --- |
+  | Moon | LRO pit | The cave is pinned on the storm compass. Inside, the heater and lamp barely drain (the pit floor stays near +17 °C) |
+  | Moon | Polar ice | +25 oxygen. In the dark crater, press E to melt ice into oxygen (costs power, 20 s cooldown) |
+  | Moon | Moon dust | Regolith shield: halves radiation, drains power |
+  | Mars | MOXIE | +20 oxygen. Mini-MOXIE turns power into oxygen, slower in a dust storm |
+  | Mars | Ingenuity | +15 power. The jetpack uses less power |
+  | Europa | Radiation vault | Vault armor: halves radiation anywhere, but slower and drains power |
+  | Europa | Ice borehole (Juno) | The brown cracks become radiation-quiet spots |
+  | Titan | Huygens pebbles | +15 power. The heater uses less power |
+  | Titan | Glide (Dragonfly) | The wings sink slower |
+
+  The mission report lists your suit mods and the strongest real flare you have ridden out in shelter.
+- For teachers: every visit appends one line of JSON to `ngss_telemetry/<date>.jsonl` in the game's data folder (`Application.persistentDataPath`). It records the survival decisions behind MS-PS4-2 (shielding), MS-ETS1-1 (trading power for oxygen or protection) and MS-ESS1-2 (real gravity), for example seconds spent in shelter during a storm, oxygen made with MOXIE and ice melted.
 - The trip starts with a rocket launch modelled on NASA's Artemis I (SLS on Mobile Launcher 1 at pad 39B).
 - A quiz of up to three questions and a three-star mission report at the end of every visit.
 
@@ -26,6 +42,7 @@ Open the project in **Unity 6000.3.22f1** (Unity 6.3 LTS, URP), open any scene a
 | Move | WASD or arrows, Shift to run | Drag on the left side of the screen |
 | Jump / jetpack | Space, hold in the air for the jetpack (glide on Titan) | Jump button, hold for the jetpack |
 | Scan a discovery | E | SCAN button |
+| Suit mod on/off, melt ice | E away from the base | Tool button |
 | Camera | Q / R or right mouse drag, wheel to zoom | Drag the screen, pinch to zoom |
 | Pause | Esc | Pause button |
 

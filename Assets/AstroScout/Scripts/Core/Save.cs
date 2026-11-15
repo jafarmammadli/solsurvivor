@@ -63,6 +63,44 @@ namespace AstroScout
             if (v > Best(world)) { PlayerPrefs.SetInt(P + "best_" + world, v); PlayerPrefs.Save(); }
         }
 
+        // Scan-to-Survive suit mods: unlocked by scanning a discovery, kept for every later visit
+        public static bool HasMod(string k) { return !string.IsNullOrEmpty(k) && PlayerPrefs.GetInt(P + "mod_" + k, 0) == 1; }
+
+        public static void SetMod(string k, bool on = true)
+        {
+            if (on) PlayerPrefs.SetInt(P + "mod_" + k, 1); else PlayerPrefs.DeleteKey(P + "mod_" + k);
+            PlayerPrefs.Save();
+        }
+
+        // strongest real solar event ridden out in shelter: "X9.0|3 Oct 2024|0.98" (empty = none yet)
+        public static string BestFlare { get { return PlayerPrefs.GetString(P + "bestflare", ""); } }
+
+        public static void SetBestFlare(string label, System.DateTime t, float strength)
+        {
+            if (SpaceWeather.IsTest) return;   // a made-up dev flare is never a record
+            var old = BestFlare.Split('|');
+            float s;
+            if (old.Length == 3 && float.TryParse(old[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s) && s >= strength) return;
+            PlayerPrefs.SetString(P + "bestflare", label + "|" + t.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                strength.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+        }
+
+        // "X9.0 (3 Oct 2024)" or null
+        public static string BestFlareText { get { var p = BestFlare.Split('|'); return p.Length == 3 ? p[0] + " (" + p[1] + ")" : null; } }
+
+        // NGSS learning evidence for teachers: one JSON line per visit in <persistentDataPath>/ngss_telemetry/<date>.jsonl
+        public static void LogNgss(string json)
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(Application.persistentDataPath, "ngss_telemetry");
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(dir, System.DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".jsonl"), json + "\n");
+            }
+            catch (System.Exception e) { Debug.Log("[Save] NGSS log skipped: " + e.Message); }   // read-only disk / WebGL: the game goes on
+        }
+
         public static void ResetAll()
         {
             foreach (var w in Data.Worlds)
@@ -71,6 +109,8 @@ namespace AstroScout
                 PlayerPrefs.DeleteKey(P + "stars_" + w.id);
                 PlayerPrefs.DeleteKey(P + "best_" + w.id);
             }
+            foreach (var k in Data.Mods) PlayerPrefs.DeleteKey(P + "mod_" + k);
+            PlayerPrefs.DeleteKey(P + "bestflare");
             PlayerPrefs.DeleteKey(P + "tutorial");
             PlayerPrefs.Save();
         }

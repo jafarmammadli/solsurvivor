@@ -304,12 +304,15 @@ namespace AstroScout
         // slow (~300 km/s) is weak, 2000+ km/s is extreme
         public static float CmeStrength(float kms) { return Mathf.Lerp(0.2f, 1f, Mathf.Clamp01((kms - 300f) / 1700f)); }
 
-        static bool ParseTime(string s, out DateTime t)
+        // DONKI has typo years ("0023-12-24T20:16Z" in Dec 2023 records): an event from year 23 would sort first and push
+        // every Real Sun replay storm thousands of years away, so anything before 2000 or in the future is dropped.
+        public static bool ParseTime(string s, out DateTime t)
         {
             t = default(DateTime);
             if (string.IsNullOrEmpty(s)) return false;
-            return DateTime.TryParse(s.Replace("Z", ""), CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out t);
+            if (!DateTime.TryParse(s.Replace("Z", ""), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out t)) return false;
+            return t.Year >= 2000 && t <= DateTime.UtcNow.AddDays(2);
         }
 
         // ---------------------------------------------------------- saved last result

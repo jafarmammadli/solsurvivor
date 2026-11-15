@@ -26,6 +26,15 @@ namespace AstroScout
                 Check(Data.Get(w.id) == w, w.id + ": unique id");
                 Check(!string.IsNullOrEmpty(w.lesson), w.id + ": has a lesson");
                 Check(Data.Planet(w.id) != null && Data.Planet(w.id).worldId == w.id, w.id + ": reachable from the map");
+                // Scan-to-Survive: every mod has its texts; a world's tool is a mod of its own discoveries
+                bool toolOk = w.tool == null;
+                foreach (var d in w.disc)
+                {
+                    if (string.IsNullOrEmpty(d.mod)) continue;
+                    Check(Loc.T("mod_" + d.mod) != "mod_" + d.mod && Loc.T("modgot_" + d.mod) != "modgot_" + d.mod, w.id + "/" + d.kind + ": mod has Loc texts");
+                    if (d.mod == w.tool) toolOk = true;
+                }
+                Check(toolOk, w.id + ": tool is unlocked by one of its discoveries");
                 foreach (var d in w.disc)
                 {
                     var q = Quiz.For(w.id, d.kind);
@@ -38,6 +47,9 @@ namespace AstroScout
             Check(SpaceWeather.FlareStrength("C1.0") < SpaceWeather.FlareStrength("M1.0") && SpaceWeather.FlareStrength("M9.9") < SpaceWeather.FlareStrength("X1.0"), "flare classes are ordered");
             Check(SpaceWeather.FlareStrength("X9.0") <= 1f && SpaceWeather.FlareStrength("Q2") < 0f && SpaceWeather.FlareStrength("") < 0f, "flare class parsing");
             Check(Mathf.Abs(Mathf.Lerp(5f, 10f, SpaceWeather.FlareStrength("M5.0")) - 8f) < 0.6f, "M-class storm stays near the balanced 8x");
+            System.DateTime pt;
+            Check(!SpaceWeather.ParseTime("0023-12-24T20:16Z", out pt) && SpaceWeather.ParseTime("2023-12-24T20:16Z", out pt) && pt.Year == 2023, "DONKI typo years are dropped");
+            Check(Data.Mods.Count == new System.Collections.Generic.HashSet<string>(Data.Mods).Count, "suit mod keys are unique");
             // real-timing replay: in time order, never closer than one storm cycle
             var plan = SpaceWeather.Replay(90f);
             Check(plan.Count > 0 && Mathf.Approximately(plan[0].Key, 90f), "replay starts at the first storm time");

@@ -23,6 +23,7 @@ namespace AstroScout
         float walkPhase, lastStepPhase, flapCooldown, landSquash;
         float hSpeed, gaitAmp, runBlend, airBlend;   // animation blend weights (smoothed, so poses never snap)
         public float speed01;
+        public float speedMul = 1f, glideSink = -1f;   // suit mods (Mission): Vault Armor slows you, Dragonfly glide sinks slower
         public int flaps;
 
         public System.Action OnJump;
@@ -157,7 +158,7 @@ namespace AstroScout
             float mag = Mathf.Clamp01(wish.magnitude);
             if (mag > 0.001f) wish /= wish.magnitude;
             bool run = GameInput.Run && !frozen;
-            float topSpeed = (run ? RunSpeed : WalkSpeed) * (vest ? 0.78f : 1f) * (dusty ? 0.6f : 1f) * mag;
+            float topSpeed = (run ? RunSpeed : WalkSpeed) * (vest ? 0.78f : 1f) * (dusty ? 0.6f : 1f) * speedMul * mag;
             if (gliding) topSpeed = Mathf.Max(topSpeed, 6.5f * Mathf.Max(0.35f, mag));
 
             Vector3 hv = new Vector3(vel.x, 0, vel.z);
@@ -187,7 +188,7 @@ namespace AstroScout
                 if (titanWings)
                 {
                     if (jumpDown && flapCooldown <= 0f && flaps < 4) { vel.y = Mathf.Min(vel.y + 2.4f, 4f); flaps++; flapCooldown = 0.35f; Sfx.Whoosh(); }
-                    if (jumpHeld && airTime > 0.15f) { gliding = true; if (vel.y < -1.0f) vel.y = Mathf.MoveTowards(vel.y, -1.0f, 12f * dt); glideTime += dt; }
+                    if (jumpHeld && airTime > 0.15f) { gliding = true; if (vel.y < glideSink) vel.y = Mathf.MoveTowards(vel.y, glideSink, 12f * dt); glideTime += dt; }
                 }
                 else if (canJet && jumpHeld && airTime > 0.22f && hasPower && transform.position.y < w.land.Height(transform.position.x, transform.position.z) + JetCeiling)
                 {

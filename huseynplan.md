@@ -14,10 +14,21 @@ Everything of yours is merged: the QA pass, the UI restyle and `huseyn/juice`. F
 
 - [ ] **Full loop on today's `main`, all 4 worlds.** The juice pass, the restyle and Seymur's Artemis launch, star map and quiz only met each other in `main` at 01:13. Run `bot careful` on each world plus one Moon run by hand through the real buttons. Zero Console errors, Self Check passes. Tell Jafar the result.
 - [ ] **One real Wi-Fi-off run.** Turn the adapter off (not the `offline` command, not `donki_test.txt`). Press Play, Moon, `storm`: the tag says "saved data", no Console errors, no stall at start. Then once more after `reset` so there is no saved result: it must show the built-in X9.0 of 3 Oct 2024. The pitch says "offline it says so on screen"; nobody has seen that happen for real.
-- [ ] **Bug: a made-up flare is still printed as real.** `DevHooks.cs:90`: `flare X5.0` sets `IsTest`, so the tag says "saved data", but the line still reads "Real flare: X5.0 on <today> (NASA DONKI)" (`HUD.cs:463` prints `flare_real` for any event). Easiest fix in your file: make the dev command log a warning and keep it out of anything recorded; or ask Jafar for a "TEST" text when `SpaceWeather.IsTest`. Until then the rule is: demo and video use plain `storm` or `flare X9.0` (the real built-in event) only.
-- [ ] **Bug: the find chime plays twice.** `Mission.cs:90` calls `Sfx.Found()` and `Game.cs:257` calls `Sfx.Found(pitch)` for the same find, a moment apart. Keep the pitched one.
+- [x] (fixed 15 Nov by Jafar, `jafar/scan-to-survive`: HUD shows "Test flare … (simulated, not NASA data)" + TEST tag when `IsTest`) **Bug: a made-up flare is still printed as real.** `DevHooks.cs:90`: `flare X5.0` sets `IsTest`, so the tag says "saved data", but the line still reads "Real flare: X5.0 on <today> (NASA DONKI)" (`HUD.cs:463` prints `flare_real` for any event). Easiest fix in your file: make the dev command log a warning and keep it out of anything recorded; or ask Jafar for a "TEST" text when `SpaceWeather.IsTest`. Until then the rule is: demo and video use plain `storm` or `flare X9.0` (the real built-in event) only.
+- [x] (fixed 15 Nov by Jafar: `Mission.Discover` no longer plays it) **Bug: the find chime plays twice.** `Mission.cs:90` calls `Sfx.Found()` and `Game.cs:257` calls `Sfx.Found(pitch)` for the same find, a moment apart. Keep the pitched one.
 - [ ] **Check the "fast" goal and the storm on the Moon by hand.** "Back at base under 3:00" with half the finds, while the first storm comes at 90–110 s and lasts about 45 s with its warning. Make sure both can happen in one human run; change only numbers.
 - [ ] **Q&A:** you answer the DONKI questions. The five bullets below (§0) go into Jafar's Q&A sheet as they are. Add one line on the Real Sun option (what "replay" means, one real day = how many seconds).
+
+**Heads-up (15 Nov, Jafar, branch `jafar/scan-to-survive`):** Jafar edited your files for Scan-to-Survive. Changes:
+- `Data.cs`: `DiscoveryDef.mod/o2Gain/powGain`, `WorldDef.tool`, `Data.Mods`.
+- `Mission.cs`: suit mods, `Action()`, `NearestShelter()`, NGSS log in `Finish`.
+- `Save.cs`: `HasMod/SetMod`, `BestFlare`, `LogNgss`.
+- `SpaceWeather.ParseTime`: drops typo years like `0023-…`.
+- `DevHooks`: `mod all|none|<key>`.
+- `SelfCheck`: new checks.
+- `Astronaut`: `speedMul`, `glideSink`.
+
+Please merge `origin/main` into your branch once it lands.
 
 Known and left alone (no action): `Data.AllClear` is a banner text that lives in `Data.cs`, not `Loc.cs`. The game is English only, so it stays.
 

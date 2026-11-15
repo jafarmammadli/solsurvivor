@@ -152,9 +152,13 @@ namespace AstroScout
                         var p = g.astro != null ? g.astro.transform.position : Vector3.zero;
                         Debug.Log("[AstroScout] mode=" + g.mode + " pos=" + p + " o2=" + g.mission.o2.ToString("F1") + " power=" + g.mission.power.ToString("F1") + " dose=" + g.mission.dose.ToString("F1") +
                                   " found=" + (g.world != null ? g.world.FoundCount() : 0) + " rescues=" + g.mission.rescues + " t=" + g.mission.elapsed.ToString("F0") + " touch=" + GameInput.TouchMode + " vest=" + (g.astro != null && g.astro.vest) + " paused=" + g.paused + " photo=" + g.photoMode + " fps=" + (1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime)).ToString("F0") + " screen=" + Screen.width + "x" + Screen.height +
-                                  " score=" + g.mission.score + " combo=" + g.mission.combo + " perfects=" + g.mission.perfects + " goals=" + string.Join(",", System.Array.ConvertAll(g.mission.goalDone, x => x ? "1" : "0")) + " saved=" + g.mission.doseSaved.ToString("F1"));
+                                  " score=" + g.mission.score + " combo=" + g.mission.combo + " perfects=" + g.mission.perfects + " goals=" + string.Join(",", System.Array.ConvertAll(g.mission.goalDone, x => x ? "1" : "0")) + " saved=" + g.mission.doseSaved.ToString("F1") +
+                                  " mods=" + string.Join(",", Data.Mods.FindAll(Save.HasMod).ToArray()) + " tool=" + g.mission.Tool + " toolOn=" + g.mission.toolOn + " atIce=" + g.mission.AtIce + " bestFlare=" + Save.BestFlare);
                         break;
                     }
+                case "mod": // mod all | mod none | mod shield : unlock / clear Scan-to-Survive suit mods without scanning
+                    foreach (var k in Data.Mods) if (a.Length < 2 || a[1] == "all" || a[1] == "none" || a[1] == k) Save.SetMod(k, a.Length < 2 || a[1] != "none");
+                    break;
                 case "wait": break;
                 case "shot": break;
                 default: Debug.LogWarning("[AstroScout] unknown dev command: " + a[0]); break;

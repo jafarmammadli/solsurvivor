@@ -372,7 +372,12 @@ namespace AstroScout
             if (sAnim != null) g.StopCoroutine(sAnim);
             sAnim = g.StartCoroutine(SummaryAnim(w, m, got));
             sRescue.text = Loc.F("sum_rescues", m.rescues);
-            sLesson.text = w.def.lesson;
+            // Scan-to-Survive: suit mods unlocked here and the strongest real flare ever ridden out, one extra line
+            var mods = new System.Collections.Generic.List<string>();
+            foreach (var d in w.def.disc) if (!string.IsNullOrEmpty(d.mod) && Save.HasMod(d.mod)) mods.Add(Loc.T("mod_" + d.mod));
+            string extra = mods.Count > 0 ? Loc.F("sum_mods", string.Join(", ", mods.ToArray())) : "";
+            if (w.def.hazard == Hazard.SolarStorm && Save.BestFlareText != null) extra += (extra.Length > 0 ? "  ·  " : "") + Loc.F("sum_flare", Save.BestFlareText);
+            sLesson.text = w.def.lesson + (extra.Length > 0 ? "\n" + extra : "");
             UI.SetLabel(sMap, Loc.T("to_map")); UI.SetLabel(sAgain, Loc.T("again"));
             UI.Focus(sMap);
         }

@@ -17,7 +17,7 @@ namespace AstroScout
         // Bip
         RectTransform bubble; Text bubbleText; float bubbleUntil; bool bubbleTouch; readonly List<string> queue = new List<string>();
         public RectTransform touchGroup; GameObject scanBtnGo; RectTransform scanPrompt; Text scanPromptText, scanKey; Image scanKeyImg;
-        Image scanRing; Button vestBtn, finishBtn;
+        Image scanRing; Button vestBtn, finishBtn, toolBtn;
         // key hints (desktop)
         RectTransform keys; CanvasGroup keysGroup; string keysShown;
         // alert slot: storm banner with the real-flare strip under it
@@ -45,7 +45,7 @@ namespace AstroScout
         const float M = Theme.Margin;
         const float CompassW = 680f, CompassH = 60f, AlertW = 820f, BubbleMaxW = 900f;
 
-        public void Build(System.Action onPause, System.Action onVest, System.Action onFinish)
+        public void Build(System.Action onPause, System.Action onVest, System.Action onFinish, System.Action onTool)
         {
             root = UI.Fill(UI.Root, "HUD");
 
@@ -184,7 +184,9 @@ namespace AstroScout
             // base buttons (only near the vest rack / inside the base)
             vestBtn = UI.Btn(root, "Vest", "", BtnStyle.Secondary, new Vector2(0.5f, 0), new Vector2(-270, 330), new Vector2(500, 92), onVest, "shield", 30);
             finishBtn = UI.Btn(root, "Finish", "", BtnStyle.Good, new Vector2(0.5f, 0), new Vector2(270, 330), new Vector2(500, 92), onFinish, "check", 30);
-            vestBtn.gameObject.SetActive(false); finishBtn.gameObject.SetActive(false);
+            // suit mod / ice extraction (Scan-to-Survive): same slot as the vest button, which only shows inside the base
+            toolBtn = UI.Btn(root, "Tool", "", BtnStyle.Secondary, new Vector2(0.5f, 0), new Vector2(-270, 330), new Vector2(500, 92), onTool, "shield", 30);
+            vestBtn.gameObject.SetActive(false); finishBtn.gameObject.SetActive(false); toolBtn.gameObject.SetActive(false);
 
             // ---- touch controls: bottom-left stick, bottom-right jump + scan
             touchGroup = UI.Fill(root, "Touch");
@@ -370,7 +372,7 @@ namespace AstroScout
             // solar storm coming or on: the compass points to the nearest shelter instead
             bool shelterMode = !returnMode && world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2 && !m.sheltered;
             bool homeMode = returnMode || shelterMode;
-            Vector3 home = shelterMode ? world.NearestShelter(a.transform.position) : Vector3.zero;
+            Vector3 home = shelterMode ? m.NearestShelter(a.transform.position) : Vector3.zero;
             Poi near = world.NearestUnfound(a.transform.position);
             for (int i = 0; i < world.pois.Count; i++)
             {
@@ -454,16 +456,25 @@ namespace AstroScout
             if (m.atVest) UI.SetLabel(vestBtn, (a.vest ? Loc.T("vest_on") : Loc.T("vest_off")) + (touch ? "" : Loc.T("key_e")));
             UI.SetBtnColor(vestBtn, a.vest ? BtnStyle.Good : BtnStyle.Secondary);
             finishBtn.gameObject.SetActive(m.inBase && found > 0 && !m.locked);
+            bool atIce = m.IceNow; string tool = m.Tool;
+            bool toolShow = !m.inBase && !m.locked && m.candidate == null && (atIce || tool != null);
+            toolBtn.gameObject.SetActive(toolShow);
+            if (toolShow)
+            {
+                UI.SetLabel(toolBtn, (atIce ? Loc.T("ice_extract") : Loc.T("mod_" + tool) + ": " + Loc.T(m.toolOn ? "tool_on" : "tool_off")) + (touch ? "" : Loc.T("key_e")));
+                UI.SetBtnColor(toolBtn, atIce || m.toolOn ? BtnStyle.Good : BtnStyle.Secondary);
+            }
 
             // real flare line: up for as long as the solar storm warning or the storm itself
             bool flareOn = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2;
             if (flareOn && (flareDirty || !flare.gameObject.activeSelf))
             {
                 flareDirty = false;
-                flareText.text = Loc.F(SpaceWeather.IsFlare ? "flare_real" : "cme_real", SpaceWeather.Label,
+                // a dev "flare" with a made-up class is labelled as a test, never as NASA data
+                flareText.text = Loc.F(SpaceWeather.IsTest ? "flare_test" : SpaceWeather.IsFlare ? "flare_real" : "cme_real", SpaceWeather.Label,
                     SpaceWeather.PeakUtc.ToString(Save.RealStorms ? "d MMM yyyy, HH:mm 'UTC'" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture));
-                flareTag.text = Loc.T(!SpaceWeather.IsLive ? "tag_saved" : SpaceWeather.ArrivingNow ? "tag_now" : "tag_live");
-                flareTagImg.color = SpaceWeather.IsLive ? Theme.Good : Theme.TextDim;
+                flareTag.text = Loc.T(SpaceWeather.IsTest ? "tag_test" : !SpaceWeather.IsLive ? "tag_saved" : SpaceWeather.ArrivingNow ? "tag_now" : "tag_live");
+                flareTagImg.color = SpaceWeather.IsTest ? Theme.Warn : SpaceWeather.IsLive ? Theme.Good : Theme.TextDim;
                 UI.FitPill(flareTagImg, flareTag, 14f);
             }
             if (flare.gameObject.activeSelf != flareOn) flare.gameObject.SetActive(flareOn);
@@ -616,7 +627,7 @@ namespace AstroScout
             // tags over the base and the cave: always within 70 m, orange when a storm is coming or on
             bool alarm = world.def.hazard == Hazard.SolarStorm && m.hazardPhase >= 1 && m.hazardPhase <= 2;
             Tag(baseTag, baseTagT, world.Ground(world.padCenter.x, world.padCenter.y) + Vector3.up * 3.2f, a, alarm, m.inBase, alarm ? Loc.T("shelter").ToUpperInvariant() : Loc.T("shelter_base"));
-            if (world.pit != null) Tag(caveTag, caveTagT, world.Ground(world.pit.c.x, world.pit.c.y) + Vector3.up * (world.pit.depth + 2f), a, alarm, cave, null);
+            if (world.pit != null && Save.HasMod("pin")) Tag(caveTag, caveTagT, world.Ground(world.pit.c.x, world.pit.c.y) + Vector3.up * (world.pit.depth + 2f), a, alarm, cave, null);
             else caveTag.gameObject.SetActive(false);
         }
 

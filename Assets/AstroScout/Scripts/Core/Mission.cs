@@ -30,6 +30,18 @@ namespace AstroScout
         float lakeCd, boundaryCd, devilCd;
         bool saidO2Low, saidO2Crit, saidPowLow, saidRad, saidDark, saidCold, saidPlume, saidAll, saidRain, tipCompass, saidJetEmpty, saidVestHint;
 
+        // Scan-to-Survive: suit mods unlocked by discoveries (Data: DiscoveryDef.mod, WorldDef.tool; Save.HasMod)
+        public bool toolOn;
+        public int iceExtracts;
+        public float shieldSec, armorSec, moxieO2, stormSecTotal, stormShelterTotal;   // for the NGSS log
+        public const float IceCooldown = 20f;
+        float iceCd; string modSay;
+        Poi cracks;
+        public string Tool { get { return w.def.tool != null && Save.HasMod(w.def.tool) ? w.def.tool : null; } }
+        public bool AtIce { get { var p = a.transform.position; return w.psr != null && Save.HasMod("ice") && w.InDark(p) && !w.InPit(p); } }
+        // the action melts ice only when it would help; otherwise it falls through to the suit mod (so the shield still toggles in the crater)
+        public bool IceNow { get { return AtIce && iceCd <= 0f && o2 < 95f; } }
+
         public System.Action<Poi> OnDiscover;
         public System.Action OnDoseFull, OnRescueLimit;
 
@@ -38,6 +50,8 @@ namespace AstroScout
             o2 = 100f; power = 100f; dose = 0f; rescues = 0; newFinds = 0; powerOuts = 0; elapsed = 0f;
             score = 0; combo = 1; perfects = 0; stormsSurvived = 0; doseSaved = 0f; goalDone = new bool[3]; lastFindAt = -999f; glideRun = 0f;
             locked = false; scanning = false; over = false; stormActive = false; dustActive = false; hazardPhase = 0;
+            toolOn = false; iceExtracts = 0; shieldSec = armorSec = moxieO2 = stormSecTotal = stormShelterTotal = 0f; iceCd = 0f; modSay = null;
+            cracks = w.pois.Find(q => q.def.kind == "cracks");
             // first hazard comes at a random time so it isn't the same every visit.
             // Moon's storm stays late (>= 90 s) so the first world still feels like a tutorial.
             hazardTimer = w.def.hazard == Hazard.SolarStorm ? Random.Range(90f, 110f) : w.def.hazard == Hazard.DustStorm ? Random.Range(80f, 115f) : 9999f;
@@ -87,7 +101,9 @@ namespace AstroScout
             hud.Points(pts, combo > 1 ? Loc.F("pts_combo", combo) : Loc.T("pts_find"));
             if (p.def.kind == "vault" && a.vest) Goal("vault_vest");
             w.SetFoundLook(p);
-            Sfx.Found();
+            // the chime is played by Game.DiscoveryRoutine (pitched up per find); playing it here too made it sound twice
+            o2 = Mathf.Min(100f, o2 + p.def.o2Gain); power = Mathf.Min(100f, power + p.def.powGain);
+            if (!string.IsNullOrEmpty(p.def.mod)) { Save.SetMod(p.def.mod); modSay = Loc.T("modgot_" + p.def.mod); }
             if (OnDiscover != null) OnDiscover(p);
         }
 
@@ -112,12 +128,32 @@ namespace AstroScout
         // Goals that can only be judged at the end, plus the "came back with air" bonus.
         public void Finish(bool failed)
         {
+            LogNgss(failed);
             if (failed) return;
             int found = w.FoundCount(), total = w.pois.Count;
             if (elapsed < 180f && found * 2 >= total) Goal("fast");
             if (found >= total && rescues == 0) Goal("all_no_rescue");
             if (w.def.starDose > 0f && dose < w.def.starDose && found * 2 >= total) Goal("low_dose");
             if (o2 > 30f) Award(200, "pts_o2");
+        }
+
+        // One line of learning evidence per visit (Save.LogNgss): the survival decisions behind three NGSS ideas.
+        [System.Serializable] class NgssRecord
+        {
+            public string utc, world, outcome, mods; public float gravity, seconds; public int found, total, rescues, stormsSurvived, iceExtracts;
+            public float stormSec, stormShelterSec, doseSaved, dose, shieldSec, armorSec, moxieO2;
+            public string[] standards = { "MS-PS4-2: shielding against solar radiation (pit / shield / vault)", "MS-ETS1-1: trading power for oxygen or protection", "MS-ESS1-2: moving under each world's real gravity" };
+        }
+
+        void LogNgss(bool failed)
+        {
+            var mods = new System.Collections.Generic.List<string>();
+            foreach (var d in w.def.disc) if (!string.IsNullOrEmpty(d.mod) && Save.HasMod(d.mod)) mods.Add(d.mod);
+            Save.LogNgss(JsonUtility.ToJson(new NgssRecord {
+                utc = System.DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture), world = w.def.id, outcome = failed ? "failed" : "finished",
+                mods = string.Join(",", mods.ToArray()), gravity = w.def.gravity, seconds = elapsed, found = w.FoundCount(), total = w.pois.Count, rescues = rescues,
+                stormsSurvived = stormsSurvived, iceExtracts = iceExtracts, stormSec = stormSecTotal, stormShelterSec = stormShelterTotal, doseSaved = doseSaved, dose = dose,
+                shieldSec = shieldSec, armorSec = armorSec, moxieO2 = moxieO2 }));
         }
 
         // Shelter panel numbers
@@ -137,8 +173,34 @@ namespace AstroScout
 
         public void AfterCard(Poi p)
         {
+            if (modSay != null) { hud.Say(modSay, true); modSay = null; Sfx.Perfect(); }
             hud.Say(p.def.bipFound);
             if (!saidAll && w.FoundCount() >= w.pois.Count) { saidAll = true; hud.Say(Data.BipAllFound); }
+        }
+
+        // E / F / the tool button away from the base: crack oxygen out of polar ice, else switch the suit mod
+        public void Action()
+        {
+            if (over || locked) return;
+            if (IceNow || (AtIce && Tool == null))
+            {
+                if (iceCd > 0f) { hud.Say(Loc.F("ice_wait", Mathf.CeilToInt(iceCd)), true); return; }
+                if (o2 >= 95f) { hud.Say(Loc.T("ice_full"), true); return; }
+                if (power < 8f) { hud.Say(Data.BipPowerLow, true); return; }
+                iceCd = IceCooldown; iceExtracts++;
+                o2 = Mathf.Min(100f, o2 + 15f); power -= 8f;
+                hud.Say(Loc.T("ice_done"), true); Sfx.Refill();
+                return;
+            }
+            if (Tool == null) return;
+            toolOn = !toolOn;
+            hud.Say(Loc.T("mod_" + Tool) + ": " + Loc.T(toolOn ? "tool_on" : "tool_off"), true);
+        }
+
+        // where the storm compass points: the cave only once the LRO pit discovery has pinned it
+        public Vector3 NearestShelter(Vector3 p)
+        {
+            return w.pit == null || Save.HasMod("pin") ? w.NearestShelter(p) : w.Ground(w.padCenter.x, w.padCenter.y);
         }
 
         public void ToggleVest()
@@ -159,7 +221,10 @@ namespace AstroScout
             float o2k = w.def.o2Drain * (a.vest ? 1.15f : 1f) * (power <= 0f ? 1.4f : 1f);
             float o2Use = (0.30f + a.speed01 * 0.45f + (a.jetting ? 0.2f : 0f) + (a.gliding ? 0.1f : 0f)) * o2k;
             o2Back = 0.75f * o2k;
-            float jet = a.jetting ? 6f * (a.gravity + 4.5f) / 6.1f : 0f;
+            float jet = a.jetting ? 6f * (a.gravity + 4.5f) / 6.1f * (Save.HasMod("rotor") ? 0.7f : 1f) : 0f;
+            string tool = toolOn ? Tool : null;
+            bool inPit = w.InPit(p);
+            iceCd -= dt;
             if (inBase)
             {
                 if (o2 < 99f || power < 99f) { if (Mathf.Repeat(elapsed, 3f) < dt) Sfx.Refill(); }
@@ -171,8 +236,15 @@ namespace AstroScout
             else
             {
                 o2 -= o2Use * dt;
-                power -= (w.def.heater + (w.InDark(p) ? 0.35f : 0f) + jet) * dt;
+                // the shaded pit floor stays near +17 C (LRO): heater and lamp barely work there
+                float heat = (w.def.heater * (Save.HasMod("insul") ? 0.6f : 1f) + (w.InDark(p) ? 0.35f : 0f)) * (inPit ? 0.2f : 1f);
+                float toolPow = tool == "shield" ? 0.5f : tool == "moxie" ? 0.6f : tool == "armor" ? 0.4f : 0f;
+                power -= (heat + jet + toolPow) * dt;
+                if (tool == "moxie" && power > 0f) { float g = 0.5f * (dustActive ? 0.4f : 1f) * dt; o2 += g; moxieO2 += g; }
             }
+            if (power <= 0f && toolOn) { toolOn = false; tool = null; hud.Say(Loc.T("tool_nopower"), true); }
+            a.speedMul = tool == "armor" ? 0.85f : 1f;
+            a.glideSink = Save.HasMod("glide") ? -0.6f : -1f;
             bool wasOut = power <= 0f;
             o2 = Mathf.Clamp(o2, 0f, 100f); power = Mathf.Clamp(power, 0f, 100f);
             if (power <= 0f && !wasOut) powerOuts++;
@@ -183,9 +255,13 @@ namespace AstroScout
             // the storm multiplier ramps back down during the all-clear phase instead of snapping off
             float storm = stormActive ? SpaceWeather.StormRadMult : hazardPhase == 3 && w.def.hazard == Hazard.SolarStorm ? Mathf.Lerp(1f, SpaceWeather.StormRadMult, hazardTimer / ClearTime) : 1f;
             float rate = w.def.radRate * (a.vest ? VestRad : 1f) * storm;
+            if (tool == "shield" || tool == "armor") rate *= 0.5f;
+            if (cracks != null && Save.HasMod("quiet") && (cracks.pos - p).sqrMagnitude < 64f) rate *= 0.3f;   // radiation-quiet crevice
+            if (tool == "shield" && !inBase) shieldSec += dt;
+            if (tool == "armor" && !inBase) armorSec += dt;
             if (!sheltered) dose += rate * dt;
             else doseSaved += rate * dt;
-            if (stormActive) { stormTime += dt; if (sheltered) stormShelter += dt; }
+            if (stormActive) { stormTime += dt; stormSecTotal += dt; if (sheltered) { stormShelter += dt; stormShelterTotal += dt; } }
 
             // Titan: one long glide is a goal
             glideRun = a.gliding ? glideRun + dt : 0f;
@@ -244,6 +320,7 @@ namespace AstroScout
                 // E / X also works the base buttons, so keyboard and gamepad players can use them
                 if (atVest) ToggleVest();
                 else if (inBase && w.FoundCount() > 0) Game.I.FinishMission();
+                else if (!inBase) Action();
             }
             else if (scanning && GameInput.ScanDown && scanProgress > 0.05f)
             {
@@ -363,7 +440,7 @@ namespace AstroScout
                         if (hazardTimer <= 0f)
                         {
                             hazardPhase = 3; hazardTimer = ClearTime; stormActive = false; w.streaks.Set(false);
-                            if (stormTime > 1f && stormShelter >= stormTime * 0.6f) { stormsSurvived++; Award(300, "pts_storm"); Goal("storm_shelter"); }
+                            if (stormTime > 1f && stormShelter >= stormTime * 0.6f) { stormsSurvived++; Award(300, "pts_storm"); Goal("storm_shelter"); if (SpaceWeather.IsFlare) Save.SetBestFlare(SpaceWeather.Label, SpaceWeather.PeakUtc, SpaceWeather.Strength); }
                             hud.SetBanner(Data.AllClear, AllClearCol); hud.Say(Data.BipStormEnd);
                         }
                     }

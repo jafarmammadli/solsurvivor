@@ -13,6 +13,9 @@ namespace AstroScout
         public string title, text, data, source;
         public string bipFound;         // what Bip says right after the card closes
         public string[] steps;          // the explainer's 3 beats, shown as numbered chips under the animation
+        // Scan-to-Survive: what the find does for you right now, and the suit mod it unlocks for good (Loc "mod_<k>", "modgot_<k>")
+        public float o2Gain, powGain;
+        public string mod;
     }
 
     public class WorldDef
@@ -54,6 +57,7 @@ namespace AstroScout
         public string tip, lesson;                       // extra Bip line at start, lesson in the report
         public string[] goals;                      // 3 bonus goals (keys, see Mission.Goal / Loc "goal_<key>")
         public string shelterFact, caveFact;        // real line on the shelter panel (base / cave)
+        public string tool;                         // the suit mod you can switch on/off here (a "mod" of one of this world's discoveries), or null
     }
 
     public class PlanetInfo
@@ -102,7 +106,7 @@ namespace AstroScout
                 distance = "384,400 km",
                 travelSize = 40f, starDose = 40f,
                 lesson = "Lesson: shelter stops radiation during a storm, but you lose exploring time.",
-                goals = new[] { "storm_shelter", "all_no_rescue", "fast" },
+                goals = new[] { "storm_shelter", "all_no_rescue", "fast" }, tool = "shield",
                 shelterFact = "Real: NASA's Artemis plans cover Moon habitats with a few metres of soil (regolith) to block radiation.",
                 caveFact = "Real: NASA's LRO photographed a 100 m pit in Mare Tranquillitatis. In 2024 radar showed it opens into a cave: a natural storm shelter.",
                 disc = new[]
@@ -119,19 +123,19 @@ namespace AstroScout
                         data = "384,400 km  →  1.3 s",
                         source = "NASA Moon Fact Sheet (Earth–Moon distance)",
                         bipFound = "On Mars a reply can take up to 44 minutes. You'll see!" },
-                    new DiscoveryDef { kind = "ice", steps = new[] { "Low Sun", "Crater in shadow", "Ice stays frozen" }, pos = new Vector2(-62, 28), label = "Shadowed crater",
+                    new DiscoveryDef { kind = "ice", o2Gain = 25f, mod = "ice", steps = new[] { "Low Sun", "Crater in shadow", "Ice stays frozen" }, pos = new Vector2(-62, 28), label = "Shadowed crater",
                         title = "Ice in eternal shadow",
                         text = "The Moon's axis is barely tilted, so sunlight never reaches the floors of some polar craters. It never gets warmer than −157 °C there, so water ice survives. Ice can become water, oxygen to breathe and rocket fuel.",
                         data = "colder than −157 °C",
                         source = "NASA/JPL: Ice at the Moon's poles (2018)",
                         bipFound = "The helmet lamp uses power in the dark. Let's not stay too long!" },
-                    new DiscoveryDef { kind = "pit", steps = new[] { "Hot day, cold night", "Inside: +17 °C", "Rock blocks radiation" }, pos = new Vector2(60, -26), label = "Cave",
+                    new DiscoveryDef { kind = "pit", powGain = 10f, mod = "pin", steps = new[] { "Hot day, cold night", "Inside: +17 °C", "Rock blocks radiation" }, pos = new Vector2(60, -26), label = "Cave",
                         title = "A Moon pit — a natural shelter",
                         text = "Moon days reach +127 °C and nights −173 °C. But the shaded floors of some pits stay near +17 °C all the time. The rock also blocks radiation — future astronauts might live in places like this.",
                         data = "+17 °C  ·  more than 200 pits",
                         source = "NASA LRO: Temperatures in Moon pits (2022)",
                         bipFound = "Remember: if a solar storm comes, run to this cave or to the base!" },
-                    new DiscoveryDef { kind = "dust", steps = new[] { "Earth sand: round", "Moon dust: sharp", "No wind or water" }, pos = new Vector2(-28, -58), label = "Dust sample",
+                    new DiscoveryDef { kind = "dust", mod = "shield", steps = new[] { "Earth sand: round", "Moon dust: sharp", "No wind or water" }, pos = new Vector2(-28, -58), label = "Dust sample",
                         title = "Moon dust is sharp as glass",
                         text = "There is no wind or water on the Moon, so dust grains never get smoothed — they stay sharp like tiny bits of glass. This dust wore down Apollo astronauts' boots and clung to their gear.",
                         data = "Wind: none  ·  Water: none",
@@ -170,7 +174,7 @@ namespace AstroScout
                 distance = "55–401 million km",
                 radioMin = 3, radioMax = 22, ambient = "wind", ambientVol = 0.25f, travelSize = 60f, starDose = 25f,
                 lesson = "Lesson: dust storms cut solar power — plan your energy.",
-                goals = new[] { "devil", "all_no_rescue", "fast" },
+                goals = new[] { "devil", "all_no_rescue", "fast" }, tool = "moxie",
                 shelterFact = "Real: Curiosity's RAD instrument measured about 0.7 mSv a day on Mars. Soil piled on a habitat cuts that a lot.",
                 disc = new[]
                 {
@@ -198,13 +202,13 @@ namespace AstroScout
                         data = "Lake: 35 km wide",
                         source = "NASA/JPL Perseverance: Jezero lake (2023)",
                         bipFound = "Each layer is a page — the history book of Mars!" },
-                    new DiscoveryDef { kind = "moxie", steps = new[] { "CO2 air in", "Split it", "Oxygen out" }, pos = new Vector2(10, 16), label = "Oxygen machine",
+                    new DiscoveryDef { kind = "moxie", o2Gain = 20f, mod = "moxie", steps = new[] { "CO2 air in", "Split it", "Oxygen out" }, pos = new Vector2(10, 16), label = "Oxygen machine",
                         title = "Oxygen from Martian air",
                         text = "Martian air is mostly carbon dioxide (CO₂). The MOXIE device on Perseverance split it to make pure oxygen — 122 grams in total, about what a small dog breathes in 10 hours. Future astronauts could make air and rocket fuel this way.",
                         data = "122 g of oxygen  ·  16 runs",
                         source = "NASA/JPL: MOXIE completes its mission (2023)",
                         bipFound = "Carrying oxygen from Earth is hard — making it on the spot is smart!" },
-                    new DiscoveryDef { kind = "heli", steps = new[] { "Thin air", "Fast blades", "It flies!" }, pos = new Vector2(56, 40), label = "Helicopter",
+                    new DiscoveryDef { kind = "heli", powGain = 15f, mod = "rotor", steps = new[] { "Thin air", "Fast blades", "It flies!" }, pos = new Vector2(56, 40), label = "Helicopter",
                         title = "First flight on another planet",
                         text = "A small helicopter called Ingenuity flew 72 times on Mars: more than 128 minutes, 17 km, up to 24 meters high. Mars air is about 100 times thinner than Earth's, so flying was very hard.",
                         data = "72 flights  ·  17 km",
@@ -237,7 +241,7 @@ namespace AstroScout
                 distance = "588–968 million km",
                 radioMin = 33, radioMax = 54, starDose = 60f,
                 lesson = "Lesson: the shield vest cuts radiation, but it's heavy and uses oxygen faster.",
-                goals = new[] { "vault_vest", "low_dose", "fast" },
+                goals = new[] { "vault_vest", "low_dose", "fast" }, tool = "armor",
                 shelterFact = "Real: Jupiter's radiation is so strong that Europa Clipper keeps its electronics inside a thick metal vault, like this base.",
                 disc = new[]
                 {
@@ -253,7 +257,7 @@ namespace AstroScout
                         data = "33–54 minutes",
                         source = "NASA Europa Clipper; NASA Jupiter Fact Sheet",
                         bipFound = "While we wait for a reply, I'll sing a song. Beep-beep-beep..." },
-                    new DiscoveryDef { kind = "ocean", steps = new[] { "Ice shell", "Salty ocean", "2× Earth's water" }, pos = new Vector2(46, 30), label = "Ice borehole",
+                    new DiscoveryDef { kind = "ocean", mod = "quiet", steps = new[] { "Ice shell", "Salty ocean", "2× Earth's water" }, pos = new Vector2(46, 30), label = "Ice borehole",
                         title = "An ocean under the ice",
                         text = "Under Europa's ice shell there is a huge salty ocean. It may hold twice as much water as all of Earth's oceans! The Juno spacecraft measured the ice to be about 29 km thick in one region.",
                         data = "Ice ≈ 29 km  ·  Ocean 60–150 km deep",
@@ -271,7 +275,7 @@ namespace AstroScout
                         data = "12 kg/s  ·  ≈1,000 tons/day",
                         source = "NASA Juno: Oxygen on Europa (2024)",
                         bipFound = "But this oxygen is very thin — you still need your suit to breathe." },
-                    new DiscoveryDef { kind = "vault", steps = new[] { "Jupiter looks huge", "Strong radiation", "Vault protects" }, pos = new Vector2(64, -34), label = "Radiation vault",
+                    new DiscoveryDef { kind = "vault", mod = "armor", steps = new[] { "Jupiter looks huge", "Strong radiation", "Vault protects" }, pos = new Vector2(64, -34), label = "Radiation vault",
                         title = "Giant Jupiter and strong radiation",
                         text = "Jupiter in the sky looks 24 times wider than the Moon looks from Earth. Its magnetic field is 20,000 times stronger than Earth's and creates very strong radiation. Europa Clipper hides its electronics in a 1 cm thick aluminum \"vault\".",
                         data = "Magnetic field: Earth × 20,000",
@@ -308,7 +312,7 @@ namespace AstroScout
                 shelterFact = "Real: Titan is −179 °C. NASA's Dragonfly will stay warm with a nuclear power source and thick insulation.",
                 disc = new[]
                 {
-                    new DiscoveryDef { kind = "fly", steps = new[] { "Thick air", "Weak gravity", "Wings work!" }, auto = true, label = "Glide!",
+                    new DiscoveryDef { kind = "fly", mod = "glide", steps = new[] { "Thick air", "Weak gravity", "Wings work!" }, auto = true, label = "Glide!",
                         title = "Flying is easy on Titan",
                         text = "Titan's gravity is 1/7 of Earth's and its air is 4 times denser. So flying needs very little energy. NASA's flying robot Dragonfly will arrive on Titan in 2034.",
                         data = "Air: 4 × denser  ·  Gravity: 1/7",
@@ -338,7 +342,7 @@ namespace AstroScout
                         data = "95% nitrogen  ·  5% methane",
                         source = "NASA Titan Facts",
                         bipFound = "Saturn is right above us, but the haze hides it!" },
-                    new DiscoveryDef { kind = "pebbles", steps = new[] { "Huygens drops", "Landed in 2005", "Round ice pebbles" }, pos = new Vector2(64, -4), label = "Ice pebbles",
+                    new DiscoveryDef { kind = "pebbles", powGain = 15f, mod = "insul", steps = new[] { "Huygens drops", "Landed in 2005", "Round ice pebbles" }, pos = new Vector2(64, -4), label = "Ice pebbles",
                         title = "Where Huygens landed",
                         text = "In 2005 the Huygens probe landed on Titan — the first landing in the outer solar system. Its pictures showed ice pebbles a few centimeters across. At −179 °C water ice is as hard as rock, and the ground is like wet sand.",
                         data = "Landing: 14 January 2005",
@@ -403,6 +407,12 @@ namespace AstroScout
         // Team decision (hackathon): every world open so judges can jump anywhere. Set to false for unlock gating (UnlockNeed finds on the previous world).
         public static bool UnlockAll = true;
         public static bool Unlocked(string id) { if (UnlockAll) return true; var p = Previous(id); return p == null || Save.FoundCount(p.id) >= UnlockNeed; }
+
+        // every suit mod key in the game (Save.ResetAll, DevHooks "mod all")
+        public static System.Collections.Generic.List<string> Mods
+        {
+            get { var l = new System.Collections.Generic.List<string>(); foreach (var w in Worlds) foreach (var d in w.disc) if (!string.IsNullOrEmpty(d.mod)) l.Add(d.mod); return l; }
+        }
 
         public static int MaxDisc { get { int m = 0; foreach (var w in Worlds) m = Mathf.Max(m, w.disc.Length); return m; } }
 
