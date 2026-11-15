@@ -429,8 +429,8 @@ namespace AstroScout
             bool touch = GameInput.TouchMode;
             touchGroup.gameObject.SetActive(touch && (!m.locked || m.scanning));   // stick stays usable to cancel a scan
             keys.gameObject.SetActive(!touch);
-            // full strength while learning, quieter once the tutorial is done
-            keysGroup.alpha = Mathf.MoveTowards(keysGroup.alpha, tut < 4 ? 1f : 0.7f, dt);
+            // full strength while learning, quieter once the tutorial is done, gone 20 s into a mission so the corner is clean (they come back on every landing)
+            keysGroup.alpha = Mathf.MoveTowards(keysGroup.alpha, tut < 4 ? 1f : m.elapsed < 20f ? 0.7f : 0f, dt);
             bool canScan = m.candidate != null && !m.scanning;
             scanBtnGo.SetActive((canScan || m.scanning) && touch);
             scanPrompt.gameObject.SetActive(canScan && !touch);

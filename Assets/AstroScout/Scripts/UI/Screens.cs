@@ -70,9 +70,9 @@ namespace AstroScout
 
             tPlay = UI.Btn(title, "Play", "", BtnStyle.Primary, TL, new Vector2(cx, -430), new Vector2(colW, 124), () => g.GoMap(), "play", 54);
             tJournal = UI.Btn(title, "Journal", "", BtnStyle.Secondary, TL, new Vector2(cx, -572), new Vector2(colW, 96), () => ShowJournal(), "book", 34);
-            float half = (colW - Theme.S2) * 0.5f;
-            tSound = UI.Btn(title, "Sound", "", BtnStyle.Secondary, TL, new Vector2(x + half * 0.5f, -692), new Vector2(half, 88), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
-            tReal = UI.Btn(title, "RealSun", "", BtnStyle.Secondary, TL, new Vector2(x + half * 1.5f + Theme.S2, -692), new Vector2(half, 88), () => { Save.RealStorms = !Save.RealStorms; Relabel(); }, "clock", 28);
+            float sw = (colW - Theme.S2) * 0.5f, rw = colW - Theme.S2 - sw;
+            tSound = UI.Btn(title, "Sound", "", BtnStyle.Secondary, TL, new Vector2(x + sw * 0.5f, -692), new Vector2(sw, 88), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 28);
+            tReal = UI.Btn(title, "RealSun", "", BtnStyle.Secondary, TL, new Vector2(x + sw + Theme.S2 + rw * 0.5f, -692), new Vector2(rw, 88), () => { Save.RealStorms = !Save.RealStorms; Relabel(); }, "clock", 28);
 
             tSuit = UI.Label(title, "SuitLbl", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(x + 260, -800), new Vector2(colW, 40), true);
             for (int i = 0; i < 6; i++)
@@ -265,9 +265,9 @@ namespace AstroScout
             pResume = UI.Btn(p, "Resume", "", BtnStyle.Primary, TC, new Vector2(0, -198), new Vector2(w, 108), () => g.ClosePause(), "play", 40);
             pMap = UI.Btn(p, "Map", "", BtnStyle.Secondary, TC, new Vector2(0, -326), new Vector2(w, 96), () => { HidePause(); g.GoMap(); }, "map", 32);
             pTitleBtn = UI.Btn(p, "Title", "", BtnStyle.Secondary, TC, new Vector2(0, -444), new Vector2(w, 96), () => { HidePause(); g.GoTitle(); }, "home", 32);
-            float half = (w - Theme.S2) * 0.5f;
-            pSound = UI.Btn(p, "Sound", "", BtnStyle.Ghost, TC, new Vector2(-(half + Theme.S2) * 0.5f, -566), new Vector2(half, 88), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 26);
-            pReal = UI.Btn(p, "RealSun", "", BtnStyle.Ghost, TC, new Vector2((half + Theme.S2) * 0.5f, -566), new Vector2(half, 88), () => { Save.RealStorms = !Save.RealStorms; Relabel(); }, "clock", 26);
+            float sw = (w - Theme.S2) * 0.5f, rw = w - Theme.S2 - sw;
+            pSound = UI.Btn(p, "Sound", "", BtnStyle.Ghost, TC, new Vector2(-w * 0.5f + sw * 0.5f, -566), new Vector2(sw, 88), () => { g.SetSound(!Save.Sound); Relabel(); }, "sound", 26);
+            pReal = UI.Btn(p, "RealSun", "", BtnStyle.Ghost, TC, new Vector2(w * 0.5f - rw * 0.5f, -566), new Vector2(rw, 88), () => { Save.RealStorms = !Save.RealStorms; Relabel(); }, "clock", 26);
         }
 
         public void ShowPause() { pause.gameObject.SetActive(true); pause.SetAsLastSibling(); Relabel(); UI.Focus(pResume); }
@@ -306,12 +306,13 @@ namespace AstroScout
                 sStarTxt[i] = UI.Label(pt, "Star", "", TextStyle.Body, Theme.Text, TextAnchor.MiddleLeft, TL, new Vector2(colR + 64 + 305, y), new Vector2(610, 60));
                 sStarTxt[i].fontSize = 27;
             }
-            sDose = UI.Label(pt, "Dose", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(colR + colW * 0.5f, -484), new Vector2(colW, 38));
-            sRescue = UI.Label(pt, "Rescue", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(colR + colW * 0.5f, -522), new Vector2(colW, 38));
-            var lb = UI.Surface(pt, "Lesson", PanelStyle.Paper, TL, TL, new Vector2(colR, -560), new Vector2(colW, 126), null, Theme.RadiusSm);
+            sDose = UI.Label(pt, "Dose", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(colR + colW * 0.5f, -458), new Vector2(colW, 34));
+            sRescue = UI.Label(pt, "Rescue", "", TextStyle.Small, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(colR + colW * 0.5f, -492), new Vector2(colW, 34));
+            var lb = UI.Surface(pt, "Lesson", PanelStyle.Paper, TL, TL, new Vector2(colR, -522), new Vector2(colW, 164), null, Theme.RadiusSm);
             UI.Icon(lb.transform, "info", Theme.Ink, new Vector2(0, 0.5f), new Vector2(36, 0), 40);
-            sLesson = UI.TxtOn(UI.Fill(lb.transform, "T", 70, 10, 20, 10), "", 24, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
-            sLesson.resizeTextForBestFit = true; sLesson.resizeTextMinSize = 18; sLesson.resizeTextMaxSize = 24;
+            sLesson = UI.TxtOn(UI.Fill(lb.transform, "T", 70, 6, 20, 6), "", 24, Theme.Ink, TextAnchor.MiddleLeft, UI.Bold);
+            sLesson.resizeTextForBestFit = true; sLesson.resizeTextMinSize = 19; sLesson.resizeTextMaxSize = 24;
+            sLesson.verticalOverflow = VerticalWrapMode.Truncate;   // best fit only shrinks when the text may not overflow: three lines used to spill out of the box
 
             // score (counts up), NEW BEST / "beat N", bonus goals: bottom-left under the discoveries
             UI.Label(pt, "Score label", Loc.T("sum_score").ToUpperInvariant(), TextStyle.Tag, Theme.TextDim, TextAnchor.MiddleLeft, TL, new Vector2(pad + 150, -650), new Vector2(300, 30));

@@ -421,7 +421,12 @@ namespace AstroScout
                 lr.sizeDelta = new Vector2(avail, size.y - 8f); lr.anchoredPosition = Vector2.zero;
                 label.alignment = TextAnchor.MiddleCenter; return;
             }
-            float tw = Mathf.Min(UI.TextWidth(label) + 2f, avail - iconSize - Gap);
+            // Best fit wraps before it shrinks, so a short button got a two-line label ("Real Sun:" / "on").
+            // Cap the size so the label fits on one line instead.
+            float full = UI.TextWidth(label) + 2f, room = avail - iconSize - Gap;
+            if (size.y < 100f && label.resizeTextForBestFit)
+                label.resizeTextMaxSize = full > room ? Mathf.Max(label.resizeTextMinSize, Mathf.FloorToInt(label.fontSize * room / full * 0.97f)) : label.fontSize;
+            float tw = Mathf.Min(full, room);
             float group = iconSize + Gap + tw, x0 = left ? -size.x * 0.5f + Pad : -group * 0.5f;
             icon.anchoredPosition = new Vector2(x0 + iconSize * 0.5f, 0);
             lr.sizeDelta = new Vector2(tw, size.y - 8f);

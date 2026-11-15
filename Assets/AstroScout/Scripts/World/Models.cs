@@ -126,10 +126,10 @@ namespace AstroScout
             h.door = door.transform;
         }
 
-        static void FloorLight(Transform p, Vector3 at, float range)
+        static void FloorLight(Transform p, Vector3 at, float range, float intensity = 2.2f)
         {
             var l = Gfx.Obj("Hab light", p, at).AddComponent<Light>();
-            l.type = LightType.Point; l.range = range; l.intensity = 2.2f; l.shadows = LightShadows.None;
+            l.type = LightType.Point; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
             l.color = Gfx.Hex("#ffe2b8");
         }
 
@@ -379,7 +379,7 @@ namespace AstroScout
             Desk(h, -1.35f, 1.6f, 90f);
             Bunk(h, -0.85f, 3.85f, 0f, acc, true);
             Bunk(h, 0.85f, 3.85f, 0f, acc, true);
-            FloorLight(r, new Vector3(0, 3f, -1f), 10f);
+            FloorLight(r, new Vector3(0, 3f, -1f), 12f, 7f);   // the low polar Sun never reaches the floor: the lamp is the only light in here
             const float iw = 1.85f, iz = L * 0.5f - 0.15f;
             h.poly = new[] { new Vector2(-iw, -iz), new Vector2(-0.75f, -iz), new Vector2(-0.75f, -L * 0.5f - 2f), new Vector2(0.75f, -L * 0.5f - 2f),
                              new Vector2(0.75f, -iz), new Vector2(iw, -iz), new Vector2(iw, iz), new Vector2(-iw, iz) };
